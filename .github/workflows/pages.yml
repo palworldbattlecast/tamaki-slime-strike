@@ -6,65 +6,41 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  enable-pages:
+  deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Decode base64 assets and commit binaries
+      - name: Stage site files
         run: |
-          python3 <<'PY'
-          import base64
-          import pathlib
-          root = pathlib.Path(".")
-          count = 0
-          for path in sorted(root.rglob("*.b64")):
-              dest = path.with_name(path.name[:-4])
-              data = base64.b64decode(path.read_text().encode("ascii"))
-              dest.parent.mkdir(parents=True, exist_ok=True)
-              dest.write_bytes(data)
-              path.unlink()
-              count += 1
-              print(f"decoded {path} -> {dest} ({len(data)} bytes)")
-          print(f"decoded {count} files")
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No binary changes to commit"
-          else
-            git commit -m "Add decoded binary models and icon"
-            git push
-          fi
+          mkdir -p _site/models
+          cp -a index.html game.js icon.png manifest.json .nojekyll _site/
+          cp -a models/*.glb _site/models/
+          ls -la _site _site/models
 
-      - name: Enable GitHub Pages from main branch root
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          REPO="${{ github.repository }}"
-          if gh api "repos/${REPO}/pages" >/tmp/pages.json 2>/tmp/pages.err; then
-            echo "Pages already exists; ensuring source is main /"
-            cat /tmp/pages.json
-            gh api --method PUT "repos/${REPO}/pages" \
-              -H "Accept: application/vnd.github+json" \
-              -f build_type='legacy' \
-              -f source[branch]='main' \
-              -f source[path]='/'
-          else
-            echo "Creating Pages site from main /"
-            cat /tmp/pages.err || true
-            gh api --method POST "repos/${REPO}/pages" \
-              -H "Accept: application/vnd.github+json" \
-              -f build_type='legacy' \
-              -f source[branch]='main' \
-              -f source[path]='/'
-          fi
-          echo "Pages configuration:"
-          gh api "repos/${REPO}/pages"
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
