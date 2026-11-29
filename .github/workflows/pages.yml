@@ -8,18 +8,10 @@ on:
 permissions:
   contents: write
   pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  deploy:
+  enable-pages:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,20 +43,28 @@ jobs:
             git push
           fi
 
-      - name: Stage site files
+      - name: Enable GitHub Pages from main branch root
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p _site/models
-          cp -a index.html game.js icon.png manifest.json .nojekyll _site/
-          cp -a models/*.glb _site/models/
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-      - name: Deploy Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          if gh api "repos/${REPO}/pages" >/tmp/pages.json 2>/tmp/pages.err; then
+            echo "Pages already exists; ensuring source is main /"
+            cat /tmp/pages.json
+            gh api --method PUT "repos/${REPO}/pages" \
+              -H "Accept: application/vnd.github+json" \
+              -f build_type='legacy' \
+              -f source[branch]='main' \
+              -f source[path]='/'
+          else
+            echo "Creating Pages site from main /"
+            cat /tmp/pages.err || true
+            gh api --method POST "repos/${REPO}/pages" \
+              -H "Accept: application/vnd.github+json" \
+              -f build_type='legacy' \
+              -f source[branch]='main' \
+              -f source[path]='/'
+          fi
+          echo "Pages configuration:"
+          gh api "repos/${REPO}/pages"
