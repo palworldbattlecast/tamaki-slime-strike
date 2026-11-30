@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as AU from './audio.js';
-import { FILES as MAP_FILES, loadMap, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads } from './map.js';
+import { FILES as MAP_FILES, loadMap, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -86,7 +86,7 @@ const BOOSTS = {
 };
 const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) / 5) * 5;
 const bt = (k) => (state.boost && state.boost[k]) || 0;
-const dmgMult = () => 1 + 0.15 * bt('dmg');
+const dmgMult = () => (state.mode === 'arena' ? 1 : 1 + 0.15 * bt('dmg'));
 const coinMult = () => 1 + 0.2 * bt('coin');
 // shield: one linear progression, each purchase upgrades to the next step
 const SHIELD_STEPS = [
@@ -924,7 +924,7 @@ function ensureBeretta() {
 function hurt(amt) {
   if (state.phase !== 'play' || state.downT > 0) return;
   state.hitT = 0;
-  amt *= 1 - 0.06 * bt('red');
+  if (state.mode !== 'arena') amt *= 1 - 0.06 * bt('red');
   if (state.shield > 0) {
     const ab = Math.min(state.shield, amt);
     state.shield -= ab; amt -= ab;
@@ -1454,7 +1454,7 @@ function update(dt) {
     z.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(a * 2));
   });
 
-  const wdef = ws(state.equipped);
+  const wdef = state.mode === 'arena' ? WEAPON_DEFS[state.equipped] : ws(state.equipped);
   target = null; let best = wdef.range * wdef.range;
   if (alive && state.mode === 'arena') {
     for (const e of livingCombatants()) {
@@ -1615,7 +1615,7 @@ function update(dt) {
       const b = new THREE.Mesh(isJav ? new THREE.CapsuleGeometry(0.07, 0.38, 3, 6) : bulletGeo, isJav || isR ? rocketMat : pl ? plasmaMat : bulletMat);
       b.position.copy(muzzle); scene.add(b);
       if (isJav) b.scale.set(1, 1, 1); else if (isR) b.scale.set(1.6, 1.6, 1.6); else if (pl) b.scale.setScalar(1.35);
-      const dmg = wdef.dmg * dmgMult(), splash = wdef.splash, wid = state.equipped;
+      const dmg = shotDamage(state.equipped), splash = wdef.splash, wid = state.equipped;
       if (isJav) {
         const lock = target ? bodyCenter(target, new THREE.Vector3()).setY(0.15) : muzzle.clone().addScaledVector(new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)), Math.min(10, wdef.range));
         lock.y = 0.15;
@@ -1634,6 +1634,7 @@ function update(dt) {
     flash.position.copy(muzzle); flash.visible = true; flash.scale.setScalar(0.8 + Math.random() * 0.6); flashT = 0.05;
     flashLight.position.copy(muzzle); flashLight.intensity = 6;
     state.shots++;
+    if (state.mode === 'arena') markShot(player.position.x, player.position.z);
     ensureBeretta();
   } else if (playing && (input.fire || (input.auto && target)) && wammo.mag <= 0 && wammo.reserve > 0 && reloadT <= 0) {
     startReload(wdef.reload); updateHud();
@@ -1989,7 +1990,7 @@ function update(dt) {
 
 
 // ---------- reusable fighter / bot AI (arena + later friend mode) + SR / profile ----------
-const ARENA_CAST = ['commander', 'dizze', 'loftie', 'wuki'];
+const ARENA_CAST = Object.keys(CHAR_DEFS);
 const ARENA_GUNS = ['glock', 'deagle', 'mp5', 'ak47', 'aug', 'tac_sniper', 'rpg7'];
 const ARENA_VIEW = 18;
 const ARENA_RESPAWN = 3;
@@ -1997,8 +1998,18 @@ const ARENA_FRAG = 30;
 const ARENA_GUN_T = 16;
 const ARENA_AMMO_T = 22;
 const ARENA_UTIL_T = 36;
+// Arena-only body damage vs 100 HP fighters. Wave WEAPON_DEFS.dmg is unchanged.
+// TTK: sniper 2, deagle 3, AK/AUG 6, glock/m9 7, MP5 8, RPG direct kill.
+// No headshot/crit system exists; these are body shots.
+const ARENA_DMG = { m9: 15, glock: 15, deagle: 34, mp5: 13, ak47: 17, aug: 17, tac_sniper: 50, rpg7: 120 };
+function shotDamage(wid) {
+  if (state.mode === 'arena') return ARENA_DMG[wid] != null ? ARENA_DMG[wid] : WEAPON_DEFS[wid].dmg;
+  return ws(wid).dmg * dmgMult();
+}
+let lastShotPos = null;
+function markShot(x, z) { lastShotPos = { x, z, at: performance.now() }; }
 const SR_START = 1000;
-const SR_DELTA = [30, 18, 8, -12, -18];
+const SR_DELTA = [30, 18, 8, -8, -12, -16, -18];
 const SR_TIERS = [
   { id: 'slayer', name: 'SLIME SLAYER', min: 1700, emblem: 'gold' },
   { id: 'super', name: 'SUPER SLIME', min: 1400, emblem: 'plat' },
@@ -2126,7 +2137,8 @@ function combatants() {
 function livingCombatants() { return combatants().filter((f) => f.downT <= 0); }
 
 function farSpawn(avoid) {
-  const pads = (window.__map && window.__map.spawns && window.__map.spawns.length) ? window.__map.spawns : streetPads();
+  const nodes = getNavNodes();
+  const pads = (nodes && nodes.length) ? nodes : ((window.__map && window.__map.spawns && window.__map.spawns.length) ? window.__map.spawns : streetPads());
   let best = pads[0] || { x: 0, z: 12 }, bestD = -1;
   for (const p of pads) {
     let md = 1e9;
@@ -2180,6 +2192,7 @@ function createArenaBot(charId, spawn) {
     slots: ['m9'], equipped: 'm9', ammo: {}, guns: {}, weaponHold: null,
     fireCd: 0, reloadT: 0, bloom: 0, downT: 0, kills: 0, deaths: 0,
     yaw: Math.random() * Math.PI * 2, wander: null, aimId: null, reactT: 0,
+    path: null, pathI: 0, goalX: null, goalZ: null, moveAcc: 0, moveDist: 0, stuckLong: 0, standoffT: 0, strafeSign: Math.random() < 0.5 ? 1 : -1, lostT: 99, rearming: false,
     speed: 4.6, shadow: blob(1.1),
   };
   for (const id of WPN_ORDER) bot.ammo[id] = { mag: 0, reserve: 0 };
@@ -2221,7 +2234,7 @@ function killFeed(killer, victim, wid) {
 
 function placeLoot(item) {
   const i = pickPadIndex(item);
-  const p = item.points[i];
+  const p = snapToNav(item.points[i].x, item.points[i].z);
   item.ready = true;
   if (item.mesh) { item.mesh.position.set(p.x, item.kind === 'gun' ? 0.55 : 0.45, p.z); item.mesh.visible = true; }
   if (item.glow) { item.glow.position.set(p.x, 0.04, p.z); item.glow.visible = true; }
@@ -2233,7 +2246,12 @@ function hideLoot(item) {
 }
 function setupArenaLoot() {
   clearArenaLoot();
-  const pads = shuffle(streetPads().slice());
+  const raw = (getNavNodes() && getNavNodes().length) ? getNavNodes().map((n) => ({ x: n.x, z: n.z })) : streetPads().map((p) => snapToNav(p.x, p.z));
+  const seen = new Set();
+  const pads = shuffle(raw.filter((p) => {
+    const k = p.x.toFixed(1) + ',' + p.z.toFixed(1);
+    if (seen.has(k)) return false; seen.add(k); return true;
+  }));
   const take = (n) => pads.splice(0, n);
   const glowCol = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false });
   for (const id of ARENA_GUNS) {
@@ -2365,14 +2383,119 @@ function fireFromBot(bot) {
     b.position.copy(muzzle); scene.add(b);
     if (isR) b.scale.setScalar(1.6);
     const spd = isR ? 22 : 32;
-    bullets.push({ mesh: b, v: dir.multiplyScalar(spd), life: (wdef.range * 1.15) / spd, dmg: wdef.dmg, splash: wdef.splash, wid: bot.equipped, kind: isR ? 'rocket' : 'bullet', smoke: isR ? [] : null, smokeT: 0, src: bot.id });
+    bullets.push({ mesh: b, v: dir.multiplyScalar(spd), life: (wdef.range * 1.15) / spd, dmg: shotDamage(bot.equipped), splash: wdef.splash, wid: bot.equipped, kind: isR ? 'rocket' : 'bullet', smoke: isR ? [] : null, smokeT: 0, src: bot.id });
   }
   bot.bloom = Math.min(2, bot.bloom + wdef.recoil);
+  markShot(bot.obj.position.x, bot.obj.position.z);
 }
 function botStartReload(bot) {
   const d = WEAPON_DEFS[bot.equipped], a = bot.ammo[bot.equipped];
   if (!d || bot.reloadT > 0 || a.mag >= d.mag || a.reserve <= 0) return;
   bot.reloadT = d.reload;
+}
+
+function botAmmoLeft(bot) {
+  let n = 0;
+  for (const id of bot.slots) {
+    const a = bot.ammo[id];
+    if (a) n += (a.mag || 0) + (a.reserve || 0);
+  }
+  return n;
+}
+function botNeedsRearm(bot) {
+  const a = bot.ammo[bot.equipped], d = WEAPON_DEFS[bot.equipped];
+  if (!a || !d) return true;
+  const have = (a.mag || 0) + (a.reserve || 0);
+  if (have <= 0) return true;
+  if (have <= Math.max(4, Math.floor(d.mag * 0.25))) return true;
+  return botAmmoLeft(bot) <= 0;
+}
+function nearestLoot(bot, kinds, readyOnly) {
+  let best = null, bd = 1e9;
+  for (const it of arenaLoot) {
+    if (!it.mesh) continue;
+    if (readyOnly && !it.ready) continue;
+    if (kinds && kinds.length && kinds.indexOf(it.kind) < 0 && !(it.kind === 'gun' && kinds.indexOf('gun') >= 0)) continue;
+    const d = Math.hypot(it.mesh.position.x - bot.obj.position.x, it.mesh.position.z - bot.obj.position.z);
+    if (d < bd) { bd = d; best = it; }
+  }
+  return best;
+}
+function botSetPath(bot, x, z) {
+  const g = snapToNav(x, z);
+  bot.goalX = g.x; bot.goalZ = g.z;
+  bot.path = navPath(bot.obj.position.x, bot.obj.position.z, g.x, g.z);
+  bot.pathI = 0;
+}
+function botDetour(bot) {
+  const nodes = getNavNodes();
+  if (!nodes || !nodes.length) return;
+  const i = nearestNav(bot.obj.position.x, bot.obj.position.z);
+  const n = nodes[i];
+  const links = (n && n.links) || [];
+  if (!links.length) return;
+  const curI = bot.path && bot.path[bot.pathI] ? bot.path[bot.pathI].i : -1;
+  const opts = links.filter((j) => j !== curI);
+  const j = (opts.length ? opts : links)[(Math.random() * (opts.length || links.length)) | 0];
+  const nb = nodes[j];
+  const rest = (bot.goalX != null) ? navPath(nb.x, nb.z, bot.goalX, bot.goalZ) : [];
+  bot.path = [{ x: nb.x, z: nb.z, i: j }].concat(rest);
+  bot.pathI = 0;
+}
+function botNudgeNav(bot) {
+  const s = snapToNav(bot.obj.position.x, bot.obj.position.z);
+  bot.obj.position.x = s.x; bot.obj.position.z = s.z;
+  constrain(bot.obj, 0.45);
+  if (bot.goalX != null) botSetPath(bot, bot.goalX, bot.goalZ);
+}
+function moveAlong(obj, tx, tz, speed, dt, rad) {
+  let st = steerSeek(obj.position.x, obj.position.z, tx, tz, 2.5);
+  const look = 1.35;
+  const hit = segmentHit(obj.position.x, obj.position.z, obj.position.x + st.x * look, obj.position.z + st.z * look, 0.9);
+  if (hit) {
+    const ax = -hit.nz, az = hit.nx;
+    const wantX = tx - obj.position.x, wantZ = tz - obj.position.z;
+    const sign = (ax * wantX + az * wantZ) >= 0 ? 1 : -1;
+    let sx = ax * sign, sz = az * sign;
+    if (segmentHit(obj.position.x, obj.position.z, obj.position.x + sx * look, obj.position.z + sz * look, 0.9)) {
+      sx = -sx; sz = -sz;
+    }
+    st = { x: sx, z: sz };
+  }
+  const len = Math.hypot(st.x, st.z) || 1;
+  obj.position.x += (st.x / len) * speed * dt;
+  obj.position.z += (st.z / len) * speed * dt;
+  constrain(obj, rad);
+}
+function botFollowPath(bot, speed, dt) {
+  if (!bot.path || bot.pathI >= bot.path.length) {
+    if (bot.goalX != null && Math.hypot(bot.goalX - bot.obj.position.x, bot.goalZ - bot.obj.position.z) > 1.2) {
+      botSetPath(bot, bot.goalX, bot.goalZ);
+    } else return false;
+  }
+  const wp = bot.path[Math.min(bot.pathI, bot.path.length - 1)];
+  if (!wp) return false;
+  if (Math.hypot(wp.x - bot.obj.position.x, wp.z - bot.obj.position.z) < 1.35) {
+    bot.pathI++;
+    if (bot.pathI >= bot.path.length) return bot.goalX != null && Math.hypot(bot.goalX - bot.obj.position.x, bot.goalZ - bot.obj.position.z) > 1.2;
+  }
+  const t = bot.path[Math.min(bot.pathI, bot.path.length - 1)] || wp;
+  moveAlong(bot.obj, t.x, t.z, speed, dt, 0.45);
+  return true;
+}
+function roamNode(nearX, nearZ) {
+  const nodes = getNavNodes();
+  if (!nodes || !nodes.length) return snapToNav((nearX || 0) + (Math.random() - 0.5) * 18, (nearZ || 0) + (Math.random() - 0.5) * 18);
+  const inner = nodes.filter((n) => Math.abs(n.x) < 30 && Math.abs(n.z) < 30);
+  const base = inner.length ? inner : nodes;
+  if (nearX == null) return base[(Math.random() * base.length) | 0];
+  const picks = [];
+  for (const n of base) {
+    const d = Math.hypot(n.x - nearX, n.z - nearZ);
+    if (d > 6 && d < 28) picks.push(n);
+  }
+  const pool = picks.length ? picks : base;
+  return pool[(Math.random() * pool.length) | 0];
 }
 
 function tickBot(bot, dt) {
@@ -2393,71 +2516,131 @@ function tickBot(bot, dt) {
       const take = Math.min(need, a.reserve); a.mag += take; a.reserve -= take;
     }
   }
+  const a = bot.ammo[bot.equipped], ddef = WEAPON_DEFS[bot.equipped];
+  if (a && a.mag <= 0 && a.reserve > 0 && bot.reloadT <= 0) botStartReload(bot);
+
   const others = livingCombatants().filter((c) => c !== bot);
   let vis = null, visD = ARENA_VIEW + 1;
   for (const o of others) {
-    const d = Math.hypot(o.obj.position.x - bot.obj.position.x, o.obj.position.z - bot.obj.position.z);
-    if (d < visD && canSee(bot, o)) { vis = o; visD = d; }
+    const dist = Math.hypot(o.obj.position.x - bot.obj.position.x, o.obj.position.z - bot.obj.position.z);
+    if (dist < visD && canSee(bot, o)) { vis = o; visD = dist; }
   }
   const visId = vis ? (vis.isPlayer ? 'player' : vis.id) : null;
-  if (visId !== bot.aimId) { bot.aimId = visId; bot.reactT = vis ? (0.25 + Math.random() * 0.2) : 0; }
+  if (vis) {
+    bot.lostX = vis.obj.position.x; bot.lostZ = vis.obj.position.z; bot.lostT = 0;
+    if (visId !== bot.aimId) {
+      const fresh = bot.aimId !== visId;
+      bot.aimId = visId;
+      if (fresh) bot.reactT = 0.18 + Math.random() * 0.18;
+    }
+  } else {
+    bot.lostT = (bot.lostT || 0) + dt;
+    if (bot.lostT > 2.2) bot.aimId = null;
+  }
   if (bot.reactT > 0) bot.reactT -= dt;
 
-  let tx = null, tz = null, wantGun = bot.slots.length < 2 || bot.equipped === 'm9';
-  const low = bot.hp + bot.shield < 40;
-  const dry = bot.slots.every((id) => bot.ammo[id].mag <= 0 && bot.ammo[id].reserve <= 0);
-  if (low || dry || wantGun) {
-    let best = null, bd = 28;
-    for (const it of arenaLoot) {
-      if (!it.ready || !it.mesh) continue;
-      const useful = (it.kind === 'health' && low) || (it.kind === 'ammo' && dry) || (it.kind === 'shield' && low) || (it.kind === 'gun' && wantGun);
-      if (!useful) continue;
-      const d = Math.hypot(it.mesh.position.x - bot.obj.position.x, it.mesh.position.z - bot.obj.position.z);
-      if (d < bd) { bd = d; best = it; }
+  const dry = botAmmoLeft(bot) <= 0;
+  const rearm = dry || botNeedsRearm(bot);
+  const lowHp = bot.hp + bot.shield < 40;
+  const range = (ddef && ddef.range) || 8;
+  const canShoot = !!(vis && bot.reactT <= 0 && bot.reloadT <= 0 && a && a.mag > 0 && visD <= range * 1.12);
+  if (canShoot) bot.standoffT = 0;
+  else if (vis && a && a.mag > 0 && !canShoot) bot.standoffT = (bot.standoffT || 0) + dt;
+  else if (vis && dry) bot.standoffT = 0;
+  else bot.standoffT = 0;
+
+  let gx = null, gz = null, urgent = false, speed = bot.speed;
+  if (rearm) {
+    urgent = true; speed = bot.speed + 0.7;
+    const kinds = dry ? ['ammo', 'gun'] : ['ammo', 'gun'];
+    const loot = nearestLoot(bot, kinds, true);
+    if (loot) { gx = loot.mesh.position.x; gz = loot.mesh.position.z; bot.rearming = true; }
+    else {
+      // don't camp a pad that's still on cooldown — roam and check again
+      if (!bot.wander || Math.hypot((bot.wander.x || 0) - bot.obj.position.x, (bot.wander.z || 0) - bot.obj.position.z) < 1.6) {
+        bot.wander = roamNode(bot.obj.position.x, bot.obj.position.z);
+      }
+      if (bot.wander) { gx = bot.wander.x; gz = bot.wander.z; }
+      bot.rearming = true;
     }
-    if (best) { tx = best.mesh.position.x; tz = best.mesh.position.z; }
+  } else bot.rearming = false;
+  if (!urgent && lowHp) {
+    const h = nearestLoot(bot, ['health', 'shield'], true);
+    if (h) { gx = h.mesh.position.x; gz = h.mesh.position.z; urgent = true; }
   }
-  if (vis && !(low && tx != null && visD > 8)) {
+  if (!urgent && vis) {
     const ang = Math.atan2(vis.obj.position.x - bot.obj.position.x, vis.obj.position.z - bot.obj.position.z);
-    bot.yaw = angLerp(bot.yaw, ang, Math.min(1, dt * 8));
-    if (visD > 8) { tx = vis.obj.position.x; tz = vis.obj.position.z; }
-    else if (visD < 3.2) {
-      tx = bot.obj.position.x - Math.sin(ang) * 4;
-      tz = bot.obj.position.z - Math.cos(ang) * 4;
+    bot.yaw = angLerp(bot.yaw, ang, Math.min(1, dt * 9));
+    if (bot.standoffT > 1.5) {
+      bot.strafeSign = -(bot.strafeSign || 1);
+      bot.standoffT = 0;
+      const side = roamNode(bot.obj.position.x + Math.cos(ang) * 8, bot.obj.position.z - Math.sin(ang) * 8);
+      gx = side.x; gz = side.z;
+    } else if (visD > range * 0.85) {
+      gx = vis.obj.position.x; gz = vis.obj.position.z;
+    } else if (visD < 3.0) {
+      gx = bot.obj.position.x - Math.sin(ang) * 5;
+      gz = bot.obj.position.z - Math.cos(ang) * 5;
     } else {
-      const side = Math.sin(performance.now() / 500 + bot.yaw) * 0.9;
-      tx = bot.obj.position.x + Math.cos(ang) * side;
-      tz = bot.obj.position.z - Math.sin(ang) * side;
+      if (!bot.strafeSign) bot.strafeSign = Math.random() < 0.5 ? 1 : -1;
+      const side = roamNode(vis.obj.position.x + Math.cos(ang) * bot.strafeSign * 8, vis.obj.position.z - Math.sin(ang) * bot.strafeSign * 8);
+      gx = side.x; gz = side.z;
     }
-  } else if (tx == null) {
-    if (!bot.wander || Math.hypot(bot.wander.x - bot.obj.position.x, bot.wander.z - bot.obj.position.z) < 1.4) {
-      const pads = streetPads();
-      bot.wander = pads[(Math.random() * pads.length) | 0] || { x: bot.obj.position.x + 6, z: bot.obj.position.z };
+  } else if (!urgent && bot.lostT < 2.2 && bot.lostX != null) {
+    gx = bot.lostX; gz = bot.lostZ;
+    bot.yaw = angLerp(bot.yaw, Math.atan2(gx - bot.obj.position.x, gz - bot.obj.position.z), Math.min(1, dt * 6));
+  } else if (!urgent) {
+    const hear = lastShotPos && (performance.now() - lastShotPos.at < 8000) ? lastShotPos : null;
+    if (!bot.wander || Math.hypot((bot.wander.x || 0) - bot.obj.position.x, (bot.wander.z || 0) - bot.obj.position.z) < 1.6) {
+      const cx = hear ? hear.x : (others[0] ? others[0].obj.position.x : bot.obj.position.x);
+      const cz = hear ? hear.z : (others[0] ? others[0].obj.position.z : bot.obj.position.z);
+      bot.wander = roamNode(cx, cz);
     }
-    tx = bot.wander.x; tz = bot.wander.z;
-    bot.yaw = angLerp(bot.yaw, Math.atan2(tx - bot.obj.position.x, tz - bot.obj.position.z), Math.min(1, dt * 6));
+    gx = bot.wander.x; gz = bot.wander.z;
+    bot.yaw = angLerp(bot.yaw, Math.atan2(gx - bot.obj.position.x, gz - bot.obj.position.z), Math.min(1, dt * 6));
+  } else if (gx != null) {
+    bot.yaw = angLerp(bot.yaw, Math.atan2(gx - bot.obj.position.x, gz - bot.obj.position.z), Math.min(1, dt * 7));
   }
-  let moving = false;
-  if (tx != null) {
-    const st = steerSeek(bot.obj.position.x, bot.obj.position.z, tx, tz, 2.5);
-    bot.obj.position.x += st.x * bot.speed * dt;
-    bot.obj.position.z += st.z * bot.speed * dt;
-    constrain(bot.obj, 0.45);
-    moving = true;
+
+  if (gx != null) {
+    const same = bot.goalX != null && Math.hypot(bot.goalX - gx, bot.goalZ - gz) < 2.2;
+    if (!same) botSetPath(bot, gx, gz);
+  }
+
+  const ox = bot.obj.position.x, oz = bot.obj.position.z;
+  const moving = botFollowPath(bot, speed, dt);
+  if (!moving && gx != null) {
+    moveAlong(bot.obj, gx, gz, speed, dt, 0.45);
   }
   bot.obj.rotation.y = bot.yaw;
   if (bot.shadow) bot.shadow.position.set(bot.obj.position.x, 0.02, bot.obj.position.z);
 
-  const a = bot.ammo[bot.equipped], d = WEAPON_DEFS[bot.equipped];
-  if (a && a.mag <= 0 && a.reserve > 0 && bot.reloadT <= 0) botStartReload(bot);
-  const shooting = !!(vis && bot.reactT <= 0 && bot.reloadT <= 0 && a && a.mag > 0);
-  if (shooting) fireFromBot(bot);
-  playAction(bot.char, shooting ? 'Run_and_Shoot' : (moving ? 'Running' : 'Idle_9'), 0.12, false, bot);
+  bot.moveAcc = (bot.moveAcc || 0) + dt;
+  if (bot.stuckX == null) { bot.stuckX = ox; bot.stuckZ = oz; }
+  if (bot.moveAcc >= 1) {
+    const net = Math.hypot(bot.obj.position.x - (bot.stuckX || ox), bot.obj.position.z - (bot.stuckZ || oz));
+    if (net < 0.5) {
+      bot.stuckLong = (bot.stuckLong || 0) + bot.moveAcc;
+      botDetour(bot);
+      if (bot.stuckLong >= 2.5) {
+        const n = roamNode(bot.obj.position.x, bot.obj.position.z);
+        if (n) { bot.obj.position.x = n.x; bot.obj.position.z = n.z; constrain(bot.obj, 0.45); }
+        bot.wander = roamNode(n ? n.x : bot.obj.position.x, n ? n.z : bot.obj.position.z);
+        if (bot.wander) botSetPath(bot, bot.wander.x, bot.wander.z);
+        bot.stuckLong = 0;
+      }
+    } else bot.stuckLong = 0;
+    bot.moveAcc = 0; bot.stuckX = bot.obj.position.x; bot.stuckZ = bot.obj.position.z;
+  }
+
+  if (canShoot) fireFromBot(bot);
+  const ran = Math.hypot(bot.obj.position.x - ox, bot.obj.position.z - oz) > 0.002;
+  playAction(bot.char, canShoot ? 'Run_and_Shoot' : (ran ? 'Running' : 'Idle_9'), 0.12, false, bot);
 
   if (bot.char && bot.weaponHold && bot.char.hand) {
     bot.obj.updateMatrixWorld(true);
     bot.char.hand.matrixWorld.decompose(handPos, handQ, tmpS);
-    aimEuler.set(shooting ? 0 : 0.35, bot.obj.rotation.y + (shooting ? 0 : 0.15), 0, 'YXZ');
+    aimEuler.set(canShoot ? 0 : 0.35, bot.obj.rotation.y + (canShoot ? 0 : 0.15), 0, 'YXZ');
     bot.weaponHold.quaternion.setFromEuler(aimEuler);
     bot.weaponHold.position.copy(handPos).add(handOffP.clone().applyQuaternion(bot.weaponHold.quaternion));
     bot.weaponHold.visible = true;
@@ -2560,7 +2743,7 @@ function startArena() {
   state.downT = 0;
   arenaFeeds = [];
   const feed = $('arenafeed'); if (feed) feed.innerHTML = '';
-  const roster = state.spectate ? ['tamaki', 'commander', 'dizze', 'loftie', 'wuki'] : ARENA_CAST.filter((id) => id !== state.char);
+  const roster = state.spectate ? ARENA_CAST.slice() : ARENA_CAST.filter((id) => id !== state.char);
   const used = [];
   if (state.spectate) {
     if (curChar && curChar.model.parent === player) player.remove(curChar.model);
@@ -2613,8 +2796,9 @@ function clearArena(keepMode) {
 function standings() {
   return combatants().slice().sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || (a.name || '').localeCompare(b.name || ''));
 }
+let arenaSimulating = false;
 function endArena() {
-  if (arenaEnded) return;
+  if (arenaEnded || arenaSimulating) return;
   arenaEnded = true;
   state.phase = 'dead';
   playControls(false);
@@ -2747,7 +2931,7 @@ function renderProfile() {
 }
 function renderSpecLobby() {
   const el = $('speclobby'); if (!el) return;
-  el.innerHTML = ['tamaki', 'commander', 'dizze', 'loftie', 'wuki'].map((id) => {
+  el.innerHTML = ARENA_CAST.map((id) => {
     const sr = getSR(id), tier = srTier(sr);
     const gold = tier.id === 'slayer' ? ' tier-slayer' : '';
     return `<div class="specard">${emblemHtml(sr, 'lg')}<div><b class="${gold}">${CHAR_DEFS[id].name}</b><span>${tier.name}</span><span>SR ${sr}</span></div></div>`;
@@ -2762,13 +2946,38 @@ function refreshStartScreen() {
   if (box) box.innerHTML = `${emblemHtml(sr, 'lg')} <span>YOUR SR ${sr}</span> <span class="${tier.id === 'slayer' ? 'tier-slayer' : ''}">${tier.name}</span>`;
   document.querySelectorAll('#chars button').forEach((b) => {
     const id = b.dataset.char;
-    const ai = ARENA_CAST.includes(id);
-    const val = ai ? getSR(id) : getSR('player');
+    const val = getSR(id);
     const t = srTier(val);
     const label = CHAR_DEFS[id] ? CHAR_DEFS[id].name : id;
-    b.innerHTML = `${label}<small>${emblemHtml(val)} ${ai ? 'AI ' : ''}SR ${val}</small>`;
+    b.innerHTML = `${label}<small>${emblemHtml(val)} AI SR ${val}</small>`;
     b.classList.toggle('on', id === state.char);
   });
+}
+
+function simArenaStuck(seconds) {
+  const rec = {};
+  for (const f of fighters) rec[f.id] = { maxStill: 0, still: 0, acc: 0, x: f.obj.position.x, z: f.obj.position.z };
+  const dt = 0.05, steps = Math.ceil(seconds / dt);
+  const prevPhase = state.phase, prevEnded = arenaEnded, prevMode = state.mode, prevT = state.arenaT;
+  state.mode = 'arena'; state.phase = 'play'; arenaEnded = false; arenaSimulating = true; state.arenaT = 9999;
+  for (let i = 0; i < steps; i++) {
+    tickArena(dt);
+    arenaEnded = false; state.phase = 'play';
+    for (const f of fighters) {
+      if (f.downT > 0) { rec[f.id].x = f.obj.position.x; rec[f.id].z = f.obj.position.z; rec[f.id].acc = 0; rec[f.id].still = 0; continue; }
+      rec[f.id].acc += dt;
+      if (rec[f.id].acc >= 1) {
+        const d = Math.hypot(f.obj.position.x - rec[f.id].x, f.obj.position.z - rec[f.id].z);
+        if (d < 0.5) rec[f.id].still += rec[f.id].acc;
+        else rec[f.id].still = 0;
+        rec[f.id].maxStill = Math.max(rec[f.id].maxStill, rec[f.id].still);
+        rec[f.id].x = f.obj.position.x; rec[f.id].z = f.obj.position.z; rec[f.id].acc = 0;
+      }
+    }
+  }
+  state.phase = prevPhase; arenaEnded = prevEnded; state.mode = prevMode; state.arenaT = prevT; arenaSimulating = false;
+  const maxStill = Math.max(0, ...Object.values(rec).map((r) => r.maxStill));
+  return { seconds, maxStill, bots: rec, failed: maxStill > 3 };
 }
 
 function hitArenaTargets(b, ox, oz, wall) {

@@ -670,7 +670,8 @@ async function loadCityMap(loadFn, scene) {
     }
   }
 
-  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, currentMapId, MAPS };
+  buildStreetNav();
+  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, navNodes, getNavNodes, nearestNav, navPath, snapToNav, buildStreetNav, currentMapId, MAPS };
   return true;
 }
 
@@ -686,6 +687,91 @@ export function streetPads() {
     }
   }
   return out;
+}
+
+// Coarse street-network graph for arena (and later friend-mode) pathing.
+const navNodes = [];
+export function getNavNodes() { return navNodes; }
+export function buildStreetNav() {
+  navNodes.length = 0;
+  const idxOf = Object.create(null);
+  const key = (ix, iz) => ix + ',' + iz;
+  for (let iz = I0; iz <= I1; iz++) {
+    for (let ix = I0; ix <= I1; ix++) {
+      if (!isStreet(ix, iz)) continue;
+      const sx = ix * TILE, sz = iz * TILE;
+      const r = resolvePos(sx, sz, 0.5);
+      const x = Math.hypot(r.x - sx, r.z - sz) < 2.8 ? r.x : sx;
+      const z = Math.hypot(r.x - sx, r.z - sz) < 2.8 ? r.z : sz;
+      idxOf[key(ix, iz)] = navNodes.length;
+      navNodes.push({ x, z, ix, iz, links: [] });
+    }
+  }
+  for (const n of navNodes) {
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const j = idxOf[key(n.ix + dx, n.iz + dz)];
+      if (j == null || n.links.includes(j)) continue;
+      n.links.push(j);
+      const o = navNodes[j];
+      if (!o.links.includes(navNodes.indexOf(n))) {
+        // indexOf each time is ok for ~65 nodes at build
+      }
+    }
+  }
+  // ensure undirected
+  for (let i = 0; i < navNodes.length; i++) {
+    for (const j of navNodes[i].links) {
+      if (!navNodes[j].links.includes(i)) navNodes[j].links.push(i);
+    }
+  }
+  return navNodes;
+}
+export function nearestNav(x, z) {
+  let best = 0, bd = 1e9;
+  for (let i = 0; i < navNodes.length; i++) {
+    const d = (navNodes[i].x - x) * (navNodes[i].x - x) + (navNodes[i].z - z) * (navNodes[i].z - z);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+export function snapToNav(x, z) {
+  if (!navNodes.length) return { x, z };
+  const n = navNodes[nearestNav(x, z)];
+  return { x: n.x, z: n.z };
+}
+export function navPath(ax, az, bx, bz) {
+  if (!navNodes.length) return [{ x: bx, z: bz }];
+  const s = nearestNav(ax, az), g = nearestNav(bx, bz);
+  if (s === g) return [{ x: navNodes[g].x, z: navNodes[g].z, i: g }];
+  const N = navNodes.length;
+  const open = [s];
+  const came = new Int32Array(N).fill(-1);
+  const gS = new Float32Array(N).fill(Infinity);
+  const fS = new Float32Array(N).fill(Infinity);
+  const inOpen = new Uint8Array(N);
+  const heur = (i) => Math.hypot(navNodes[i].x - navNodes[g].x, navNodes[i].z - navNodes[g].z);
+  gS[s] = 0; fS[s] = heur(s); inOpen[s] = 1;
+  while (open.length) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (fS[open[i]] < fS[open[bi]]) bi = i;
+    const cur = open.splice(bi, 1)[0];
+    inOpen[cur] = 0;
+    if (cur === g) break;
+    for (const nb of navNodes[cur].links) {
+      const step = Math.hypot(navNodes[nb].x - navNodes[cur].x, navNodes[nb].z - navNodes[cur].z);
+      const tg = gS[cur] + step;
+      if (tg + 1e-6 < gS[nb]) {
+        came[nb] = cur; gS[nb] = tg; fS[nb] = tg + heur(nb);
+        if (!inOpen[nb]) { open.push(nb); inOpen[nb] = 1; }
+      }
+    }
+  }
+  if (came[g] === -1 && s !== g) return [{ x: navNodes[g].x, z: navNodes[g].z, i: g }];
+  const path = [];
+  let c = g, k = 0;
+  while (c !== -1 && k++ < N + 2) { path.push({ x: navNodes[c].x, z: navNodes[c].z, i: c }); c = came[c]; }
+  path.reverse();
+  return path;
 }
 
 // Map registry so later themes (Christmas dome, etc.) can register without rewriting callers.
