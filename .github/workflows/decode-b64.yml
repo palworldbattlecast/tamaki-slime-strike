@@ -19,21 +19,38 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Decode base64 assets and commit binaries
+      - name: Decode base64 assets (models, audio, chunked parts) and commit binaries
         run: |
           python3 <<'PY'
-          import base64
-          import pathlib
+          import base64, pathlib, re, collections
           root = pathlib.Path(".")
           count = 0
+          # single-file assets: name.ext.b64
           for path in sorted(root.rglob("*.b64")):
               dest = path.with_name(path.name[:-4])
-              data = base64.b64decode(path.read_text().encode("ascii"))
+              data = base64.b64decode(path.read_text().strip().encode("ascii"))
               dest.parent.mkdir(parents=True, exist_ok=True)
               dest.write_bytes(data)
               path.unlink()
               count += 1
               print(f"decoded {path} -> {dest} ({len(data)} bytes)")
+          # chunked assets (big audio etc.): name.ext.b64.part1of3, part2of3, ...
+          groups = collections.defaultdict(dict)
+          for path in root.rglob("*.b64.part*"):
+              m = re.match(r"(.+)\.b64\.part(\d+)of(\d+)$", path.name)
+              if m:
+                  groups[(path.parent, m.group(1), int(m.group(3)))][int(m.group(2))] = path
+          for (parent, name, total), parts in sorted(groups.items(), key=lambda kv: str(kv[0])):
+              if len(parts) != total:
+                  print(f"waiting for parts of {parent / name}: {len(parts)}/{total}")
+                  continue
+              text = "".join(parts[i].read_text().strip() for i in range(1, total + 1))
+              data = base64.b64decode(text.encode("ascii"))
+              (parent / name).write_bytes(data)
+              for p in parts.values():
+                  p.unlink()
+              count += 1
+              print(f"decoded {total} parts -> {parent / name} ({len(data)} bytes)")
           print(f"decoded {count} files")
           PY
           git config user.name "github-actions[bot]"
@@ -42,6 +59,9 @@ jobs:
           if git diff --cached --quiet; then
             echo "No binary changes to commit"
           else
-            git commit -m "Add decoded binary gun models"
-            git push
+            git commit -m "Add decoded binary assets"
+            for i in 1 2 3 4 5; do
+              git pull --rebase origin main && git push && break
+              sleep 5
+            done
           fi
