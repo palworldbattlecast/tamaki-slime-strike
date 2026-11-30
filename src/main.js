@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as AU from './audio.js';
-import { FILES as MAP_FILES, loadMap, constrain, spawnEnemyPos, segmentHit, blockedBetween } from './map.js';
+import { FILES as MAP_FILES, loadMap, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween } from './map.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -176,17 +176,21 @@ const SLIME_FILES = {
   pink: 'models/slime_pink.glb',
   yellow: 'models/slime_yellow.glb',
   purple: 'models/slime_purple.glb',
+  white: 'models/slime_white.glb',
 };
+// face: yaw added to atan2(dx,dz). 0 = model face is +Z (toward a camera at +Z when rot=0).
 const SLIME = {
-  blue:   { h: 1.25, hp: (w) => 2 + Math.floor(w * 0.7), spd: 1.7, spdW: 0.15, gold: [3, 5], score: 10, shadow: 1.3, sc: 0.9, atk: 8, color: 0x4fb8ff },
-  green:  { h: 1.25, hp: (w) => 3 + Math.floor(w * 0.6), spd: 1.7, spdW: 0.15, gold: [5, 8], score: 14, shadow: 1.3, sc: 0.9, atk: 0, color: 0x66ff88 },
-  red:    { h: 1.40, hp: (w) => 5 + Math.floor(w * 1.1), spd: 2.6, spdW: 0.22, gold: [8, 12], score: 20, shadow: 1.6, sc: 1.05, atk: 12, color: 0xff4466 },
-  pink:   { h: 1.30, hp: (w) => 3 + Math.floor(w * 0.75), spd: 1.5, spdW: 0.12, gold: [8, 12], score: 18, shadow: 1.35, sc: 0.95, atk: 0, color: 0xff6ab5 },
-  yellow: { h: 1.20, hp: (w) => 4 + Math.floor(w * 0.85), spd: 2.4, spdW: 0.16, gold: [10, 15], score: 22, shadow: 1.9, sc: 1.05, atk: 0, color: 0xffe14a, fly: 3.25 },
-  purple: { h: 1.85, hp: (w) => 14 + Math.floor(w * 2.2), spd: 0.85, spdW: 0.06, gold: [16, 22], score: 32, shadow: 2.3, sc: 1.5, atk: 16, color: 0x9a4dff, tank: true },
+  blue:   { h: 1.25, hp: (w) => 2 + Math.floor(w * 0.7), spd: 1.7, spdW: 0.15, gold: [3, 5], score: 10, shadow: 1.3, sc: 0.9, atk: 8, color: 0x4fb8ff, face: 0 },
+  green:  { h: 1.25, hp: (w) => 3 + Math.floor(w * 0.6), spd: 1.7, spdW: 0.15, gold: [5, 8], score: 14, shadow: 1.3, sc: 0.9, atk: 0, color: 0x66ff88, face: 0 },
+  red:    { h: 1.40, hp: (w) => 5 + Math.floor(w * 1.1), spd: 2.6, spdW: 0.22, gold: [8, 12], score: 20, shadow: 1.6, sc: 1.05, atk: 12, color: 0xff4466, face: 0 },
+  pink:   { h: 1.30, hp: (w) => 3 + Math.floor(w * 0.75), spd: 1.5, spdW: 0.12, gold: [8, 12], score: 18, shadow: 1.35, sc: 0.95, atk: 0, color: 0xff6ab5, face: 0 },
+  yellow: { h: 1.20, hp: (w) => 4 + Math.floor(w * 0.85), spd: 2.4, spdW: 0.16, gold: [10, 15], score: 22, shadow: 1.9, sc: 1.05, atk: 0, color: 0xffe14a, fly: 3.25, face: 0 },
+  purple: { h: 1.85, hp: (w) => 14 + Math.floor(w * 2.2), spd: 0.85, spdW: 0.06, gold: [16, 22], score: 32, shadow: 2.3, sc: 1.5, atk: 16, color: 0x9a4dff, tank: true, face: 0 },
+  white:  { h: 1.30, hp: (w) => 3 + Math.floor(w * 0.7), spd: 1.35, spdW: 0.11, gold: [6, 10], score: 16, shadow: 1.35, sc: 0.95, atk: 0, color: 0xf2f0ea, face: 0 },
 };
 const SLIME_IDS = Object.keys(SLIME_FILES);
-const ALIVE_CAP = 18;
+const ALIVE_CAP = 28;
+const RANGED = { green: 1, pink: 1, white: 1 };
 
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -244,7 +248,7 @@ const state = {
   shots: 0, kills: 0, coins: 0, char: resolveChar(Q.get('char') || 'tamaki'),
   slots: ['m9'], equipped: 'm9', ammo: {}, upg: {}, shopT: 0, pending: null, shield: 0, shieldMax: 0, hitT: 99, emoting: false,
   boost: {}, shStep: -1, waveBonus: 0,
-  charmT: 0, charmFrom: null, charmImmune: 0,
+  charmT: 0, charmFrom: null, charmImmune: 0, sleepT: 0, statusImmune: 0,
 };
 function resetAmmo() {
   state.ammo = {};
@@ -480,8 +484,9 @@ function killSpit(b, splat) {
   scene.remove(b.mesh);
   if (b.spit) { for (const t of b.spit.trail) scene.remove(t); scene.remove(b.spit.ring); scene.remove(b.spit.tgt); b.spit.tgt.material.dispose(); }
   if (b.kiss) { for (const t of b.kiss.trail) scene.remove(t); }
+  if (b.puff) { for (const t of b.puff.trail) scene.remove(t); }
   if (b.smoke) { for (const t of b.smoke) scene.remove(t); }
-  if (splat) burst(b.mesh.position, b.kiss ? 0xff6ab5 : 0x8cff3a, b.kiss ? 14 : 12, 3.5);
+  if (splat) burst(b.mesh.position, b.puff ? 0xd8d4ee : b.kiss ? 0xff6ab5 : 0x8cff3a, b.puff ? 10 : b.kiss ? 14 : 12, 3.2);
 }
 
 function makeHeartMesh(color = 0xff4fa3, s = 1) {
@@ -501,6 +506,27 @@ function spawnKiss(origin, dir, from) {
   const trailMat = new THREE.MeshBasicMaterial({ color: 0xff8ad4, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
   const trail = [0.7, 0.5, 0.32].map((k) => { const t = makeHeartMesh(0xff8ad4, k); t.children.forEach((c) => { c.material = trailMat; }); t.position.copy(origin); scene.add(t); return t; });
   eBullets.push({ mesh, v: dir.multiplyScalar(5.2), life: 3.5, kiss: { trail, hist: [], t: 0, from } });
+}
+
+const puffMat = new THREE.MeshBasicMaterial({ color: 0xe8e4f8, transparent: true, opacity: 0.72, depthWrite: false, fog: false });
+const puffTrailMat = new THREE.MeshBasicMaterial({ color: 0xc8c4e0, transparent: true, opacity: 0.4, depthWrite: false, fog: false });
+const puffGeo = new THREE.SphereGeometry(0.28, 10, 8);
+function makePuffCloud(s = 1, mat = puffMat) {
+  const g = new THREE.Group();
+  const spots = [[0, 0, 0, 1], [0.22, 0.12, 0.08, 0.7], [-0.2, 0.08, -0.1, 0.65], [0.05, 0.2, -0.16, 0.55], [-0.08, -0.1, 0.18, 0.5]];
+  for (const [x, y, z, k] of spots) {
+    const m = new THREE.Mesh(puffGeo, mat);
+    m.position.set(x, y, z); m.scale.setScalar(k);
+    g.add(m);
+  }
+  g.scale.setScalar(s);
+  return g;
+}
+function spawnPuff(origin, dir) {
+  const mesh = makePuffCloud(1.15);
+  mesh.position.copy(origin); scene.add(mesh);
+  const trail = [0.85, 0.62, 0.42].map((k) => { const t = makePuffCloud(k, puffTrailMat); t.position.copy(origin); scene.add(t); return t; });
+  eBullets.push({ mesh, v: dir.multiplyScalar(2.55), life: 4.6, puff: { trail, hist: [], t: 0 } });
 }
 
 const blastFx = [];
@@ -564,11 +590,51 @@ const charmHearts = [];
     h.visible = false; scene.add(h); charmHearts.push(h);
   }
 })();
-function setCharm(from, dur = 2) {
-  if (state.charmImmune > 0 || state.charmT > 0) return;
-  state.charmT = dur; state.charmFrom = from; state.charmImmune = 0;
+function makeZed() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 64, 64);
+  g.font = '900 48px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#c9d8ff'; g.strokeStyle = '#2a3358'; g.lineWidth = 5;
+  g.strokeText('Z', 32, 34); g.fillText('Z', 32, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  m.visible = false; scene.add(m);
+  return m;
 }
-function clearCharm() { state.charmT = 0; state.charmFrom = null; state.charmImmune = 1.15; }
+const sleepZs = [makeZed(), makeZed(), makeZed()];
+function statusActive() { return state.charmT > 0 || state.sleepT > 0; }
+function canApplyStatus() { return !statusActive() && (state.statusImmune || 0) <= 0 && (state.charmImmune || 0) <= 0; }
+function setSleepFx(on) {
+  const el = $('sleeptint');
+  if (el) el.classList.toggle('on', !!on);
+  sleepZs.forEach((z) => { z.visible = !!on; });
+}
+function clearStatuses(silent) {
+  const had = statusActive();
+  state.charmT = 0; state.charmFrom = null;
+  state.sleepT = 0;
+  setSleepFx(false);
+  if (had && !silent) {
+    state.statusImmune = 1.15;
+    state.charmImmune = 1.15;
+  }
+}
+function setCharm(from, dur = 2) {
+  if (!canApplyStatus()) return false;
+  state.charmT = dur; state.charmFrom = from; state.charmImmune = 0; state.statusImmune = 0;
+  return true;
+}
+function setSleep(dur) {
+  if (!canApplyStatus()) return false;
+  state.sleepT = dur != null ? dur : 2 + Math.random() * 0.5;
+  setSleepFx(true);
+  return true;
+}
+function clearCharm() { if (state.charmT > 0) clearStatuses(); }
+function clearSleep() { if (state.sleepT > 0) clearStatuses(); }
 
 function dropCargo(e) {
   if (!e.carrying) return;
@@ -700,6 +766,8 @@ fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); input.fire 
 const fireUp = () => { input.fire = false; fireBtn.classList.remove('on'); };
 fireBtn.addEventListener('pointerup', fireUp); fireBtn.addEventListener('pointercancel', fireUp); fireBtn.addEventListener('pointerleave', fireUp);
 $('auto').addEventListener('pointerdown', (e) => { e.preventDefault(); input.auto = !input.auto; $('auto').classList.toggle('on', input.auto); });
+$('reload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); requestReload(); });
+
 const keys = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
@@ -708,7 +776,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'KeyQ') swapWeapon();
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && state.phase === 'play' && !wheel.open) openWheel(null); }
   if (e.code === 'KeyG') doEmote();
+  if (e.code === 'KeyR' && !e.repeat) requestReload();
 });
+
 window.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Space') input.fire = false; if (e.code === 'Tab' && wheel.open) { e.preventDefault(); closeWheel(true); } });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => {
@@ -718,7 +788,7 @@ document.addEventListener('touchmove', (e) => {
 document.addEventListener('dblclick', (e) => e.preventDefault());
 
 function playControls(on) {
-  ['hud', 'fire', 'auto', 'swap', 'emote', 'stickhint', 'pause', 'ammo'].forEach((id) => $(id).classList.toggle('hidden', !on));
+  ['hud', 'fire', 'auto', 'swap', 'reload', 'emote', 'stickhint', 'pause', 'ammo'].forEach((id) => $(id).classList.toggle('hidden', !on));
   if (!on) { stick.style.display = 'none'; input.stickId = null; input.mx = input.my = 0; input.fire = false; }
 }
 
@@ -732,7 +802,7 @@ function startGame() {
   state.score = 0; state.wave = 0; state.hp = state.maxHp; state.shots = 0; state.kills = 0;
   state.coins = Q.has('coins') ? +Q.get('coins') : 0;
   state.upg = {}; state.slots = ['m9']; state.equipped = 'm9'; state.pending = null; state.shield = 0; state.shieldMax = 0; state.hitT = 99; state.emoting = false;
-  state.charmT = 0; state.charmFrom = null; state.charmImmune = 0;
+  clearStatuses(true); state.charmImmune = 0; state.statusImmune = 0;
   resetAmmo();
   player.position.set(0, 0, 0); player.rotation.y = 0;
   setCharacter(state.char, false);
@@ -846,15 +916,16 @@ function giveWeapon(id) {
 }
 
 function wavePlan(w) {
-  if (Q.has('fast')) return { blue: 2, green: 0, red: 0, pink: 0, yellow: 0, purple: 0 };
-  const total = Math.min(40, 8 + w * 4); // w1=12, w5=28, w10=40
-  const counts = { blue: 0, green: 0, red: 0, pink: 0, yellow: 0, purple: 0 };
-  if (w >= 2) counts.green = Math.min(1 + Math.floor((w - 2) * 0.7), Math.floor(total * 0.28));
+  if (Q.has('fast')) return { blue: 2, green: 0, red: 0, pink: 0, yellow: 0, purple: 0, white: 0 };
+  const total = Math.min(60, 12 + w * 5); // w1=17, w5=37, w9=57, w10=60
+  const counts = { blue: 0, green: 0, red: 0, pink: 0, yellow: 0, purple: 0, white: 0 };
+  if (w >= 2) counts.green = Math.min(1 + Math.floor((w - 2) * 0.7), Math.floor(total * 0.24));
   if (w >= 3) counts.pink = Math.min(1 + Math.floor((w - 3) * 0.5), 3);
-  if (w >= 4) counts.red = Math.min(1 + Math.floor((w - 4) * 0.7), Math.floor(total * 0.22));
+  if (w >= 4) counts.white = Math.min(1 + Math.floor((w - 4) * 0.5), 3);
+  if (w >= 4) counts.red = Math.min(1 + Math.floor((w - 4) * 0.7), Math.floor(total * 0.2));
   if (w >= 5) counts.yellow = Math.min(1 + Math.floor((w - 5) * 0.4), 2);
   if (w >= 6) counts.purple = Math.min(1 + Math.floor((w - 6) * 0.35), 2);
-  const used = counts.green + counts.red + counts.pink + counts.yellow + counts.purple;
+  const used = counts.green + counts.red + counts.pink + counts.yellow + counts.purple + counts.white;
   counts.blue = Math.max(0, total - used);
   return counts;
 }
@@ -878,7 +949,7 @@ function spawnEnemy(kind, at) {
   const m = proto.clone(true);
   m.traverse((o) => { if (o.isMesh && o.material) o.material = o.material.clone(); });
   obj.add(m);
-  const p = at || spawnEnemyPos(player.position.x, player.position.z);
+  const p = at || spawnAroundPlayer(player.position.x, player.position.z, 14, 26, 0.65);
   const fly = def.fly || 0;
   obj.position.set(p.x, at && at.y != null ? at.y : fly, p.z);
   const sc = def.sc + Math.random() * 0.2 + Math.min(state.wave * 0.025, 0.25);
@@ -891,6 +962,7 @@ function spawnEnemy(kind, at) {
     phase: Math.random() * 6, hitT: 0, r: slimeSize[kind].r * sc, h: slimeSize[kind].h,
     shadow: blob(def.shadow * sc), dying: 0, atkCd: 0.5 + Math.random(),
     falling: !!(at && at.falling), vy: at && at.falling ? 0 : 0,
+    yaw: null, rush: 0,
   };
   if (kind === 'yellow') {
     const cargo = slimeProto.blue.clone(true);
@@ -957,9 +1029,18 @@ function updateHud() {
   $('ammo').classList.toggle('reloading', reloadT > 0);
   $('ammocount').classList.toggle('low', reloadT <= 0 && a.mag <= Math.max(1, Math.floor(w.mag * 0.25)));
   $('ammocount').classList.toggle('empty', a.mag <= 0 && a.reserve <= 0 && !d.infinite);
+  const rb = $('reload');
+  if (rb) {
+    const busy = reloadT > 0;
+    const noReserve = !d.infinite && a.reserve <= 0;
+    rb.classList.toggle('on', busy);
+    rb.classList.toggle('disabled', !busy && (a.mag >= w.mag || noReserve));
+  }
 }
 
+
 function gameOver() {
+  clearStatuses(true);
   state.phase = 'dead';
   if (weaponHold) weaponHold.visible = false;
   playAction(curChar, 'Dead', 0.1, true);
@@ -1230,6 +1311,21 @@ const handOffP = new THREE.Vector3(0, 0.02, -0.05);
 let bloom = 0, glT = 0;
 let fireCd = 0, flashT = 0, target = null, faceAngle = 0, reloadT = 0, reloadMax = 1;
 function startReload(t) { reloadT = t; reloadMax = t; AU.reloadClick(false); }
+function canManualReload() {
+  if (state.phase !== 'play' || state.sleepT > 0) return false;
+  if (reloadT > 0) return false;
+  const w = ws(state.equipped), a = state.ammo[state.equipped], d = WEAPON_DEFS[state.equipped];
+  if (a.mag >= w.mag) return false;
+  if (!d.infinite && a.reserve <= 0) return false;
+  return true;
+}
+function requestReload() {
+  if (!canManualReload()) return false;
+  startReload(ws(state.equipped).reload);
+  updateHud();
+  return true;
+}
+
 
 function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 
@@ -1247,7 +1343,11 @@ function update(dt) {
   if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1;
   const mag = Math.min(1, Math.hypot(mx, my));
   let moving = false;
-  if (playing && state.charmT > 0) {
+  const asleep = playing && state.sleepT > 0;
+  if (playing && state.sleepT > 0) {
+    state.sleepT -= dt;
+    if (state.sleepT <= 0) clearSleep();
+  } else if (playing && state.charmT > 0) {
     state.charmT -= dt;
     const src = state.charmFrom;
     if (!src || src.dying) { clearCharm(); }
@@ -1272,7 +1372,10 @@ function update(dt) {
     constrain(player, 0.45);
     faceAngle = Math.atan2(vx, vz); moving = true;
   }
-  if (playing) state.charmImmune = Math.max(0, (state.charmImmune || 0) - dt);
+  if (playing) {
+    state.charmImmune = Math.max(0, (state.charmImmune || 0) - dt);
+    state.statusImmune = Math.max(0, (state.statusImmune || 0) - dt);
+  }
   const chOn = state.charmT > 0;
   charmHearts.forEach((h, i) => {
     h.visible = chOn;
@@ -1280,6 +1383,15 @@ function update(dt) {
     const a = performance.now() / 1000 * 2.6 + i * 1.26;
     h.position.set(player.position.x + Math.cos(a) * 0.45, 1.55 + Math.sin(a * 1.7 + i) * 0.22, player.position.z + Math.sin(a) * 0.45);
     h.rotation.y += dt * 4;
+  });
+  const zzOn = state.sleepT > 0;
+  sleepZs.forEach((z, i) => {
+    z.visible = zzOn;
+    if (!zzOn) return;
+    const a = performance.now() / 1000 * 1.6 + i * 0.9;
+    z.position.set(player.position.x + 0.15 + i * 0.18, 1.85 + i * 0.22 + Math.sin(a) * 0.08, player.position.z + 0.1);
+    z.lookAt(camera.position);
+    z.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(a * 2));
   });
 
   const wdef = ws(state.equipped);
@@ -1292,7 +1404,7 @@ function update(dt) {
     if (d2 < best && !blockedBetween(player.position.x, player.position.z, e.obj.position.x, e.obj.position.z, Math.max(0.9, aimY * 0.7))) { best = d2; target = e; }
   }
   const wammo = state.ammo[state.equipped];
-  const canShoot = playing && reloadT <= 0 && (wammo.mag > 0 || wdef.infinite);
+  const canShoot = playing && !asleep && reloadT <= 0 && (wammo.mag > 0 || wdef.infinite);
   const shooting = playing && canShoot && (input.fire || (input.auto && target));
   if (shooting && target) faceAngle = Math.atan2(target.obj.position.x - player.position.x, target.obj.position.z - player.position.z);
   if (state.phase !== 'dead') player.rotation.y = angLerp(player.rotation.y, faceAngle, Math.min(1, dt * 14));
@@ -1565,15 +1677,31 @@ function update(dt) {
         b.mesh.rotation.z = Math.sin(k.t * 8) * 0.35;
         b.mesh.rotation.y += dt * 6;
       }
-      const wall = segmentHit(b.mesh.position.x - b.v.x * dt, b.mesh.position.z - b.v.z * dt, b.mesh.position.x, b.mesh.position.z, b.mesh.position.y);
+      if (b.puff) {
+        const pf = b.puff; pf.t += dt;
+        b.mesh.position.y += Math.sin(pf.t * 3) * dt * 0.25;
+        const pulse = 1 + Math.sin(pf.t * 5) * 0.12;
+        b.mesh.scale.setScalar(pulse);
+        b.mesh.rotation.y += dt * 1.4;
+        pf.hist.unshift(b.mesh.position.clone()); if (pf.hist.length > 10) pf.hist.length = 10;
+        pf.trail.forEach((tr, i) => { const h = pf.hist[Math.min(pf.hist.length - 1, (i + 1) * 2)]; if (h) { tr.position.copy(h); tr.scale.setScalar(0.85 - i * 0.18); } });
+      }
+      const wallY = b.mesh.position.y;
+      const wall = (b.puff && wallY > 0.85) ? null : segmentHit(b.mesh.position.x - b.v.x * dt, b.mesh.position.z - b.v.z * dt, b.mesh.position.x, b.mesh.position.z, wallY);
       if (wall) {
         b.mesh.position.set(wall.x, b.mesh.position.y, wall.z);
         killSpit(b, true); eBullets.splice(i, 1);
         continue;
       }
       const dx = b.mesh.position.x - player.position.x, dz = b.mesh.position.z - player.position.z, dy = b.mesh.position.y - 0.9;
-      if (playing && dx * dx + dz * dz + dy * dy < (b.kiss ? 1.05 : 0.7) ** 2) {
+      const hitR = b.puff ? 1.15 : b.kiss ? 1.05 : 0.7;
+      if (playing && dx * dx + dz * dz + dy * dy < hitR * hitR) {
         if (b.kiss) { setCharm(b.kiss.from, 2); killSpit(b, true); }
+        else if (b.puff) {
+          hurt(8 + state.wave * 0.4);
+          if (Math.random() < 0.3) setSleep();
+          killSpit(b, true);
+        }
         else { hurt(10); killSpit(b, true); }
         eBullets.splice(i, 1);
         continue;
@@ -1592,8 +1720,9 @@ function update(dt) {
           const live = (k) => enemies.filter((e) => e.kind === k && !e.dying).length;
           if (kind === 'yellow' && live('yellow') >= 2) kind = 'blue';
           if (kind === 'purple' && live('purple') >= 2) spawnQueue.unshift('purple'), kind = 'blue';
+          if (kind === 'white' && live('white') >= 3) kind = 'blue';
           spawnEnemy(kind);
-          spawnTimer = Math.max(0.4, 1.05 - state.wave * 0.06);
+          spawnTimer = Math.max(0.18, 0.52 - state.wave * 0.025);
         }
       }
     }
@@ -1627,36 +1756,49 @@ function update(dt) {
     } else if (e.fly) {
       o.position.y = e.fly + Math.sin(e.phase) * 0.28;
       e.model.position.y = slimeProto[e.kind].position.y;
-      e.model.scale.set(ps.x * (1 + hop * 0.04), ps.y, ps.z * (1 + hop * 0.04));
+      e.model.scale.set(ps.x * (1 + hop * 0.05), ps.y, ps.z * (1 + hop * 0.05));
     } else {
-      e.model.position.y = slimeProto[e.kind].position.y + hop * (e.tank ? 0.12 : 0.35);
-      e.model.scale.set(ps.x * (1 + (1 - hop) * 0.12), ps.y * (0.88 + hop * 0.18), ps.z * (1 + (1 - hop) * 0.12));
+      e.model.position.y = slimeProto[e.kind].position.y + hop * (e.tank ? 0.16 : 0.42);
+      e.model.scale.set(ps.x * (1 + (1 - hop) * 0.16), ps.y * (0.84 + hop * 0.22), ps.z * (1 + (1 - hop) * 0.16));
     }
     let move = 0;
     if (playing && !e.falling) {
-      if (e.kind === 'green') {
-        const ideal = 8.2;
+      if (e.kind === 'green' || e.kind === 'white') {
+        const ideal = e.kind === 'white' ? 7.4 : 8.2;
         if (dist > ideal + 1.0) move = e.speed * (0.4 + hop * 0.8);
         else if (dist < ideal - 1.2) move = -e.speed * 0.9;
         else move = 0;
-        o.position.x += -dz / dist * e.speed * 0.35 * dt;
-        o.position.z += dx / dist * e.speed * 0.35 * dt;
+        const strafe = 0.32;
+        const sx = -dz / dist * e.speed * strafe * dt, sz = dx / dist * e.speed * strafe * dt;
+        if (!segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, 0.9)) {
+          o.position.x += sx; o.position.z += sz;
+        }
         e.atkCd -= dt;
-        if (e.atkCd <= 0 && dist < 14) {
-          e.atkCd = 1.7 + Math.random() * 0.5;
-          const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.7;
-          const dir = new THREE.Vector3(player.position.x - o.position.x, 0.9 - origin.y, player.position.z - o.position.z).normalize();
-          spawnSpit(origin, dir, player.position);
+        if (e.atkCd <= 0 && dist < (e.kind === 'white' ? 13 : 14)) {
+          if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, 1.0)) e.atkCd = 0.4;
+          else if (e.kind === 'white') {
+            e.atkCd = 2.4 + Math.random() * 0.7;
+            const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.75;
+            const dir = new THREE.Vector3(player.position.x - o.position.x, 1.0 - origin.y, player.position.z - o.position.z).normalize();
+            spawnPuff(origin, dir);
+          } else {
+            e.atkCd = 1.7 + Math.random() * 0.5;
+            const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.7;
+            const dir = new THREE.Vector3(player.position.x - o.position.x, 0.9 - origin.y, player.position.z - o.position.z).normalize();
+            spawnSpit(origin, dir, player.position);
+          }
         }
       } else if (e.kind === 'pink') {
         const ideal = 5.8;
         if (dist > ideal + 1.0) move = e.speed * (0.4 + hop * 0.8);
         else if (dist < ideal - 1.0) move = -e.speed * 0.8;
         else move = 0;
-        o.position.x += -dz / dist * e.speed * 0.3 * dt;
-        o.position.z += dx / dist * e.speed * 0.3 * dt;
+        const sx = -dz / dist * e.speed * 0.3 * dt, sz = dx / dist * e.speed * 0.3 * dt;
+        if (!segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, 0.9)) {
+          o.position.x += sx; o.position.z += sz;
+        }
         e.atkCd -= dt;
-        if (e.atkCd <= 0 && dist < 12 && state.charmT <= 0 && state.charmImmune <= 0) {
+        if (e.atkCd <= 0 && dist < 12 && canApplyStatus()) {
           if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, 1.0)) e.atkCd = 0.35;
           else {
             e.atkCd = 4.2 + Math.random() * 0.8;
@@ -1674,8 +1816,12 @@ function update(dt) {
       } else {
         if (dist > e.r + 0.35) move = e.speed * (0.4 + hop * (e.tank ? 0.35 : 0.9));
       }
-      o.position.x += (dx / dist) * move * dt;
-      o.position.z += (dz / dist) * move * dt;
+      const seek = e.fly ? { x: dx / dist, z: dz / dist } : steerSeek(o.position.x, o.position.z, player.position.x, player.position.z, 2.6);
+      if (dist > 22) e.rush = 1.55;
+      else if (dist < 16) e.rush = 0;
+      const spdMul = e.rush || 1;
+      o.position.x += seek.x * move * spdMul * dt;
+      o.position.z += seek.z * move * spdMul * dt;
     }
     if (e.kv && !e.tank) {
       o.position.x += e.kv.x * dt; o.position.z += e.kv.z * dt;
@@ -1683,20 +1829,32 @@ function update(dt) {
       if (Math.abs(e.kv.x) + Math.abs(e.kv.z) < 0.05) e.kv = null;
     } else if (e.kv && e.tank) e.kv = null;
     constrain(o, e.r);
-    o.rotation.y = Math.atan2(dx, dz) - Math.PI / 2;
+    const faceOff = (SLIME[e.kind] && SLIME[e.kind].face) || 0;
+    const wantYaw = Math.atan2(dx, dz) + faceOff;
+    e.yaw = e.yaw == null ? wantYaw : angLerp(e.yaw, wantYaw, Math.min(1, dt * 8));
+    o.rotation.y = e.yaw;
     for (const f of enemies) {
       if (f === e || f.dying) continue;
       if (e.fly && !f.fly) continue;
       if (!e.fly && f.fly) continue;
-      const sx = o.position.x - f.obj.position.x, sz = o.position.z - f.obj.position.z, sd = Math.hypot(sx, sz), min = e.r + f.r;
-      if (sd > 0.001 && sd < min) { o.position.x += (sx / sd) * (min - sd) * 0.5; o.position.z += (sz / sd) * (min - sd) * 0.5; }
+      const sx = o.position.x - f.obj.position.x, sz = o.position.z - f.obj.position.z, sd = Math.hypot(sx, sz), min = e.r + f.r + 0.28;
+      if (sd > 0.001 && sd < min) { o.position.x += (sx / sd) * (min - sd) * 0.65; o.position.z += (sz / sd) * (min - sd) * 0.65; }
     }
     constrain(o, e.r);
+    if (playing && !e.fly && !e.falling && !e.dying) {
+      const remain = enemies.filter((x) => !x.dying).length + spawnQueue.length;
+      if (remain <= 4 && dist > 24) {
+        const np = spawnAroundPlayer(player.position.x, player.position.z, 14, 20, e.r);
+        burst(tmpV.copy(o.position).setY(0.4), 0xc9d8ff, 8, 3);
+        o.position.x = np.x; o.position.z = np.z;
+        burst(tmpV.copy(o.position).setY(0.4), 0xc9d8ff, 8, 3);
+      }
+    }
     e.shadow.position.set(o.position.x, 0.02, o.position.z);
     const sh = (SLIME[e.kind] || SLIME.blue).shadow * o.scale.x * (e.fly ? 1.15 : (1 - hop * 0.3));
     e.shadow.scale.setScalar(sh * (e.fly ? Math.max(0.55, 1.15 - o.position.y * 0.05) : 1));
-    if (e.kind !== 'green' && e.kind !== 'pink') e.atkCd -= dt;
-    if (playing && !e.fly && !e.falling && e.kind !== 'green' && e.kind !== 'pink' && dist < e.r + 0.55 && e.atkCd <= 0) {
+    if (!RANGED[e.kind]) e.atkCd -= dt;
+    if (playing && !e.fly && !e.falling && !RANGED[e.kind] && dist < e.r + 0.55 && e.atkCd <= 0) {
       e.atkCd = e.tank ? 1.05 : 0.8;
       hurt(((SLIME[e.kind] && SLIME[e.kind].atk) || 8) + state.wave);
       if (!e.tank) { player.position.x -= (dx / dist) * 0.6; player.position.z -= (dz / dist) * 0.6; }

@@ -160,6 +160,48 @@ export function spawnEnemyPos(px, pz, minDist = 11) {
   return resolvePos(px + 12, pz, 0.6);
 }
 
+/** Pick a valid ground point on a ring around the player (default 14–26). */
+export function spawnAroundPlayer(px, pz, minR = 14, maxR = 26, r = 0.65) {
+  let best = null, bestScore = -Infinity;
+  for (let i = 0; i < 32; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const rad = minR + Math.random() * (maxR - minR);
+    const x = px + Math.cos(ang) * rad, z = pz + Math.sin(ang) * rad;
+    const p = resolvePos(x, z, r);
+    const d = Math.hypot(p.x - px, p.z - pz);
+    if (d < minR - 2.5 || d > maxR + 4) continue;
+    if (Math.hypot(p.x - x, p.z - z) > 2.4) continue;
+    const blocked = blockedBetween(px, pz, p.x, p.z, 1.0);
+    const score = (blocked ? 0 : 6) + (d >= minR && d <= maxR ? 2 : 0) + Math.random();
+    if (score > bestScore) { bestScore = score; best = p; }
+  }
+  return best || spawnEnemyPos(px, pz, minR);
+}
+
+/** Steering direction toward a target that slides around blockers instead of hugging them. */
+export function steerSeek(x, z, tx, tz, look = 2.5) {
+  let dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1;
+  dx /= d; dz /= d;
+  const hit = segmentHit(x, z, x + dx * look, z + dz * look, 0.9);
+  if (!hit) return { x: dx, z: dz };
+  const options = [];
+  const wx = -hit.nz, wz = hit.nx;
+  for (const sign of [1, -1]) {
+    const sx = wx * sign, sz = wz * sign;
+    if (!segmentHit(x, z, x + sx * look, z + sz * look, 0.9))
+      options.push({ x: sx, z: sz, pref: dx * sx + dz * sz + 0.15 });
+  }
+  for (const ang of [0.6, -0.6, 1.15, -1.15, 1.7, -1.7]) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const sx = dx * c - dz * s, sz = dx * s + dz * c;
+    if (!segmentHit(x, z, x + sx * look, z + sz * look, 0.9))
+      options.push({ x: sx, z: sz, pref: 1 - Math.abs(ang) * 0.28 });
+  }
+  options.sort((a, b) => b.pref - a.pref);
+  if (options.length) return { x: options[0].x, z: options[0].z };
+  return { x: hit.nx, z: hit.nz };
+}
+
 function sitBottom(obj) {
   obj.updateMatrixWorld(true);
   _box.setFromObject(obj);
@@ -438,7 +480,7 @@ function place(scene, obj, x, z, rot, opts = {}) {
   return obj;
 }
 
-export async function loadMap(loadFn, scene) {
+async function loadCityMap(loadFn, scene) {
   obstacles.length = 0;
   spawns.length = 0;
   cars.length = 0;
@@ -628,6 +670,17 @@ export async function loadMap(loadFn, scene) {
     }
   }
 
-  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, spawns, cars, resolvePos, constrain, spawnEnemyPos, segmentHit, blockedBetween };
+  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, currentMapId, MAPS };
   return true;
+}
+
+// Map registry so later themes (Christmas dome, etc.) can register without rewriting callers.
+export const MAPS = {
+  city: { id: 'city', name: 'Chinatown', files: FILES, load: loadCityMap },
+};
+export let currentMapId = 'city';
+export async function loadMap(loadFn, scene, id) {
+  const def = MAPS[id] || MAPS[currentMapId] || MAPS.city;
+  currentMapId = def.id;
+  return def.load(loadFn, scene);
 }

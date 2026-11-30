@@ -42,7 +42,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 #scorep span{color:#fff27a}#wavep span{color:#7dffcf}#coinp span{color:#ffd24a}
 .pop{animation:pop .3s ease-out}
 @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
-#ammo{position:fixed;right:calc(26px + var(--sr));bottom:calc(166px + var(--sb));display:flex;align-items:center;gap:8px;padding:5px 12px 5px 8px;border-radius:16px;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.55));border:2px solid rgba(255,255,255,.55);text-align:right;pointer-events:none;z-index:4}
+#ammo{position:fixed;right:calc(26px + var(--sr));bottom:calc(214px + var(--sb));display:flex;align-items:center;gap:8px;padding:5px 12px 5px 8px;border-radius:16px;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.55));border:2px solid rgba(255,255,255,.55);text-align:right;pointer-events:none;z-index:4}
 #ammotxt{display:flex;flex-direction:column;align-items:flex-end}
 #ammoname{font-size:11px;font-weight:900;letter-spacing:.12em;color:var(--cc);text-shadow:0 1px 2px #000}
 #ammocount{font-weight:900;line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.6);white-space:nowrap}
@@ -64,6 +64,13 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 #auto{position:fixed;right:calc(146px + var(--sr));bottom:calc(70px + var(--sb));padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.6);font-weight:800;font-size:13px;pointer-events:auto;touch-action:none;z-index:5}
 #auto.on{background:rgba(80,200,140,.55)}
 #swap{position:fixed;right:calc(146px + var(--sr));bottom:calc(118px + var(--sb));padding:9px 12px;min-width:52px;text-align:center;border-radius:14px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.6);font-weight:800;font-size:13px;pointer-events:auto;touch-action:none;z-index:5}
+#reload{position:fixed;right:calc(146px + var(--sr));bottom:calc(166px + var(--sb));padding:9px 12px;min-width:72px;text-align:center;border-radius:14px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.6);font-weight:800;font-size:13px;letter-spacing:.04em;pointer-events:auto;touch-action:none;z-index:5;color:#fff}
+#reload.on{background:rgba(255,200,80,.5);border-color:#ffe08a}
+#reload.disabled{opacity:.4}
+@media (max-height:360px){
+  #ammo{bottom:calc(200px + var(--sb))}
+  #reload{bottom:calc(156px + var(--sb));padding:7px 10px;font-size:12px;min-width:64px}
+}
 #pause{position:fixed;left:50%;top:calc(8px + var(--st));transform:translateX(-50%);width:44px;height:36px;border-radius:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.7);font-weight:900;font-size:16px;pointer-events:auto;touch-action:none;z-index:8;color:#fff;letter-spacing:1px}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,12,20,.6);text-align:center;padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl));z-index:7}
 .screen h1{margin:0 0 4px;font-size:40px;font-weight:900;letter-spacing:.04em;text-shadow:0 3px 12px #000}
@@ -78,6 +85,8 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 @media (orientation:portrait) and (max-width:900px){#rotate{display:flex}}
 #loading{font-size:13px;opacity:.8;margin-top:8px}
 #flash{position:fixed;inset:0;background:rgba(255,0,40,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:6}
+#sleeptint{position:fixed;inset:0;background:radial-gradient(ellipse at center,rgba(40,50,110,.22),rgba(8,10,28,.58));opacity:0;pointer-events:none;transition:opacity .35s;z-index:5}
+#sleeptint.on{opacity:1}
 #start{align-items:flex-start;text-align:left;padding-left:calc(40px + var(--sl));background:linear-gradient(90deg,rgba(8,12,20,.8) 0%,rgba(8,12,20,.48) 46%,rgba(8,12,20,0) 70%)}
 #chars{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px;max-width:560px}
 #chars button{padding:8px 12px;border-radius:12px;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.35);color:#fff;font-weight:800;font-size:12px;letter-spacing:.04em}
@@ -312,6 +321,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <body>
 <canvas id="c"></canvas>
 <div id="flash"></div>
+<div id="sleeptint"></div>
 <div id="hud" class="hidden">
   <div id="top">
     <div id="hpwrap"><div id="badge">T</div><div id="hpcol"><div id="hpname"><span id="hplbl">TAMAKI</span><span id="hptext">100</span></div><div id="shbar" class="hidden"><div id="shfill"></div></div><div id="hpbar"><div id="hpghost"></div><div id="hpfill"></div></div></div></div>
@@ -328,6 +338,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="stick"><div id="knob"></div></div>
 <button id="pause" class="hidden">II</button>
 <div id="emote" class="hidden">EMOTE</div>
+<div id="reload" class="hidden">RELOAD</div>
 <div id="swap" class="hidden">SWAP</div>
 <div id="auto" class="hidden on">AUTO</div>
 <div id="fire" class="hidden">FIRE</div>
@@ -335,7 +346,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   <button class="backbtn" data-back="menu">◀ BACK</button>
   <h1>CHOOSE YOUR FIGHTER</h1><h2>Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
   <p>Left thumb: drag to move · AUTO aims and fires</p>
-  <p>Hold FIRE to shoot · SWAP guns · pause at the top</p>
+  <p>Hold FIRE to shoot · SWAP guns · RELOAD or R · pause at the top</p>
   <div id="chars">
     <button data-char="tamaki" class="on">TAMAKI</button>
     <button data-char="ruby">RUBY</button>
