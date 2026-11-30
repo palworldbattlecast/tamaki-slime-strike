@@ -237,6 +237,101 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .ach em.no{color:#ccc;opacity:.6}
 @media (max-height:430px){.widepanel{max-height:88vh}#statbody{height:62vh}.backbtn{padding:6px 12px;font-size:11px}}
 
+.mbtn.play{grid-column:auto;font-size:18px}
+.mbtn.play.arena{background:linear-gradient(180deg,#ff8a6a,#e23d4d);color:#fff;text-shadow:0 2px 0 rgba(80,0,20,.45)}
+.mbtn.spec{background:linear-gradient(180deg,#7ee0ff,#3a8bff);color:#0a2040;text-shadow:none}
+.mbtn.prof{background:linear-gradient(180deg,#e8c4ff,#9b5de5)}
+#arenarecord{grid-column:1/-1;margin:-2px 0 2px;font-size:11px;font-weight:800;letter-spacing:.1em;opacity:.95;text-shadow:0 2px 0 #000}
+#startsr{margin:0 0 8px;font-size:13px;font-weight:800;letter-spacing:.08em;display:flex;align-items:center;justify-content:flex-start;gap:8px}
+#chars button{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1}
+#chars button small{font-size:9px;font-weight:800;letter-spacing:.06em;opacity:.9;display:flex;align-items:center;gap:3px}
+
+#arenahud{position:fixed;inset:0;pointer-events:none;z-index:4}
+#arenatimer{position:fixed;left:50%;top:calc(48px + var(--st));transform:translateX(-50%);font-weight:900;font-size:20px;letter-spacing:.1em;text-shadow:0 2px 6px #000;padding:2px 12px;border-radius:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.55)}
+#arenaboard{position:fixed;right:calc(10px + var(--sr));top:calc(8px + var(--st));min-width:150px;max-width:46vw;padding:4px 6px 5px;border-radius:10px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.5);font-weight:800;z-index:4}
+#arenaboard .ar{display:flex;align-items:center;gap:4px;font-size:11px;line-height:1.3;white-space:nowrap}
+#arenaboard .ar.me{background:rgba(255,242,122,.18);border-radius:6px;padding:0 3px}
+#arenaboard .ar .nm{flex:1;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#arenaboard .ar .srn{font-size:9px;opacity:.85;min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}#arenaboard .ar .fr{color:#fff27a;font-variant-numeric:tabular-nums;min-width:1.4em;text-align:right}
+#arenafeed{position:fixed;left:calc(12px + var(--sl));top:calc(62px + var(--st));width:min(250px,40vw);font-size:11px;font-weight:800;text-shadow:0 1px 3px #000;z-index:4}
+#arenafeed div{margin:2px 0;background:rgba(0,0,0,.4);padding:2px 7px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#downmsg{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);font-size:26px;font-weight:900;letter-spacing:.1em;text-shadow:0 3px 10px #000;z-index:6;pointer-events:none;text-align:center}
+#specbar{position:fixed;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:8px;z-index:6;pointer-events:auto}
+#specbar button,#specprev,#specnext{padding:8px 14px;border-radius:14px;border:2px solid rgba(255,255,255,.75);background:rgba(0,0,0,.5);color:#fff;font-weight:900;font-size:13px;font-family:inherit;pointer-events:auto;touch-action:none}
+#speclbl{min-width:160px;text-align:center;font-weight:900;font-size:13px;letter-spacing:.06em;text-shadow:0 2px 6px #000;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.5);border-radius:12px;padding:6px 10px}
+#specprev{position:fixed;left:calc(10px + var(--sl));top:52%;transform:translateY(-50%);z-index:6}
+#specnext{position:fixed;right:calc(10px + var(--sr));top:52%;transform:translateY(-50%);z-index:6}
+@media (max-height:400px){
+  #arenatimer{font-size:16px;top:calc(44px + var(--st));padding:1px 10px}
+  #arenaboard{min-width:132px}
+  #arenaboard .ar{font-size:10px}
+  #speclbl{font-size:11px;min-width:140px;padding:4px 8px}
+  #specprev,#specnext{padding:7px 11px;font-size:12px}
+}
+
+.emb{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:8px;font-weight:900;flex:0 0 auto;border:1.5px solid rgba(255,255,255,.75);line-height:1}
+.emb.lg{width:28px;height:28px;font-size:13px;border-width:2px}
+.emb.bronze{background:radial-gradient(circle at 35% 30%,#f0c090,#8a4b1a);color:#3a2208}
+.emb.silver{background:radial-gradient(circle at 35% 30%,#fff,#7d8694);color:#1a1c22}
+.emb.plat{background:radial-gradient(circle at 35% 30%,#f4eaff,#7a4dff);color:#fff}
+.emb.gold{background:radial-gradient(circle at 35% 30%,#fff6b0,#e8a200);color:#5a3a00;box-shadow:0 0 8px #ffd24a}
+.tier-slayer{color:#ffd24a;text-shadow:0 0 8px rgba(255,210,74,.7)}
+.srd{color:#7dffcf}.srd.neg{color:#ff6b7a}
+
+#overboard{width:min(440px,92vw);margin:8px auto 0;text-align:left}
+#overboard .ar{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.3);margin:4px 0;font-weight:800}
+#overboard .ar.me{background:rgba(255,242,122,.16);border:2px solid rgba(255,242,122,.5)}
+#overboard .pl{width:18px;text-align:center}
+#overboard .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#overboard .fr{min-width:2em;text-align:right;color:#fff27a}
+
+.slimecard{width:100%;border-radius:16px;overflow:hidden;border:3px solid #fff;text-align:left;box-shadow:0 5px 0 rgba(0,0,0,.28);background:#1a1228}
+.sc-banner{height:52px;padding:8px 12px;font-weight:900;letter-spacing:.14em;display:flex;align-items:flex-end;font-size:13px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.sc-body{padding:8px 10px;background:rgba(0,0,0,.45)}
+.sc-row{display:flex;align-items:center;gap:8px}
+.sc-meta{flex:1;min-width:0}
+.sc-name{font-size:18px;font-weight:900;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-tier{font-size:11px;font-weight:800;letter-spacing:.1em;opacity:.95}
+.sc-sr{font-size:13px;font-weight:900}
+.sc-fav{font-size:10px;font-weight:800;letter-spacing:.08em;text-align:right;opacity:.95}
+.sc-guns{display:flex;gap:6px;margin-top:8px}
+.sc-guns .sg{flex:1;background:rgba(255,255,255,.1);border-radius:8px;padding:3px;text-align:center}
+.sc-guns img{width:100%;height:28px;object-fit:contain;display:block}
+.sc-guns b{display:block;font-size:8px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ncard-rookie{background:linear-gradient(120deg,#1b4332,#74c69d 55%,#2d6a4f)}
+.ncard-blood{background:linear-gradient(120deg,#4a0510,#ff4d6d 50%,#7a1020)}
+.ncard-hunter{background:linear-gradient(120deg,#3d2b1f,#c4a574 55%,#6b4f2a)}
+.ncard-survivor{background:linear-gradient(120deg,#0b3d4a,#5eead4 55%,#155e75)}
+.ncard-legend{background:linear-gradient(120deg,#1a1030,#7c3aed 45%,#f0abfc)}
+.ncard-arsenal{background:linear-gradient(120deg,#1c1c1c,#94a3b8 50%,#334155)}
+.ncard-drip{background:linear-gradient(120deg,#3b0764,#ff4fd8 50%,#fb7185)}
+.ncard-kaboom{background:linear-gradient(120deg,#7c2d12,#fb923c 50%,#facc15)}
+.ncard-slayercard{background:linear-gradient(120deg,#422006,#ffe08a 50%,#b45309)}
+
+#profbody{display:flex;gap:12px;flex:1;min-height:0;text-align:left}
+#profcard{width:min(340px,42%);flex:0 0 auto}
+#profedit{flex:1;min-width:0;overflow:auto}
+#profedit label{display:block;font-size:10px;font-weight:900;letter-spacing:.12em;margin:8px 0 4px;opacity:.85}
+#pname{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;font-weight:900;font-size:16px;font-family:inherit;letter-spacing:.06em}
+#favrow,#showrow,#cardrow{display:flex;flex-wrap:wrap;gap:5px}
+#favrow button,#showrow button,.ncpick{padding:5px 8px;border-radius:10px;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.3);color:#fff;font-weight:800;font-size:11px;font-family:inherit}
+#favrow button.on,#showrow button.on,.ncpick.on{border-color:#fff;box-shadow:0 0 0 2px #ffd24a}
+.ncpick{min-width:88px;height:36px;display:flex;align-items:flex-end;padding:4px 6px;font-size:9px;letter-spacing:.08em}
+.ncpick.lock{opacity:.45}
+#showrow button img{width:64px;height:28px;object-fit:contain;display:block}
+#gunpick{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#gunpick button{padding:3px;border-radius:8px;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.3);color:#fff;font-size:9px;font-weight:800;font-family:inherit}
+#gunpick img{width:56px;height:24px;object-fit:contain;display:block}
+#speclobby{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0;flex:1;min-height:0;overflow:auto}
+.specard{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;background:rgba(0,0,0,.3);border:2px solid rgba(255,255,255,.35);text-align:left}
+.specard b{display:block;font-size:13px;letter-spacing:.06em}
+.specard span{display:block;font-size:11px;font-weight:800;opacity:.95}
+@media (max-height:430px){
+  .sc-banner{height:40px;font-size:11px}
+  .sc-name{font-size:16px}
+  #profbody{gap:8px}
+}
+
 #shoprow.guns{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));grid-auto-rows:auto}
 .card.gun{padding:6px 8px;font-size:11px;overflow:visible;height:auto}
 .card.gun .ctop{display:flex;gap:8px;align-items:stretch}
@@ -332,6 +427,15 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
     </div>
   </div>
 </div>
+<div id="arenahud" class="hidden">
+  <div id="arenatimer">7:00</div>
+  <div id="arenaboard"></div>
+  <div id="arenafeed"></div>
+</div>
+<div id="downmsg" class="hidden"></div>
+<div id="specbar" class="hidden"><div id="speclbl">SPECTATE</div></div>
+<button id="specprev" class="hidden">◀</button>
+<button id="specnext" class="hidden">▶</button>
 <div id="ammo" class="hidden"><svg id="ring" viewBox="0 0 34 34"><circle class="bg" cx="17" cy="17" r="14"/><circle class="fg" id="ringfg" cx="17" cy="17" r="14"/></svg><div id="ammotxt"><div id="ammoname">BERETTA</div><div id="ammocount"><b>15</b><i> / ∞</i></div></div></div>
 <div id="wavebanner">WAVE 1</div>
 <div id="stickhint" class="hidden">MOVE</div>
@@ -344,7 +448,8 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="fire" class="hidden">FIRE</div>
 <div id="start" class="screen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <h1>CHOOSE YOUR FIGHTER</h1><h2>Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
+  <h1>CHOOSE YOUR FIGHTER</h1><h2 id="startmode">Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
+  <div id="startsr"></div>
   <p>Left thumb: drag to move · AUTO aims and fires</p>
   <p>Hold FIRE to shoot · SWAP guns · RELOAD or R · pause at the top</p>
   <div id="chars">
@@ -360,8 +465,9 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   <div id="loading">0%</div>
 </div>
 <div id="over" class="screen hidden">
-  <h1>GAME OVER</h1><h2>Score <span id="fscore">0</span> · Wave <span id="fwave">1</span></h2>
+  <h1 id="overtitle">GAME OVER</h1><h2 id="oversub">Score <span id="fscore">0</span> · Wave <span id="fwave">1</span></h2>
   <p id="best"></p>
+  <div id="overboard" class="hidden"></div>
   <div class="pbrow"><button id="restart" class="btn">RETRY</button><button id="overmenu" class="btn ghost">MAIN MENU</button></div>
 </div>
 <div id="paused" class="screen hidden">
@@ -398,12 +504,43 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="menu" class="menuscreen hidden">
   <h1 class="logo mlogo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span></h1>
   <div class="mgrid">
-    <button class="mbtn play" data-go="start">▶ PLAY</button>
+    <button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button>
+    <button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button>
+    <div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div>
+    <button class="mbtn spec" data-go="spectate">👁 SPECTATE</button>
+    <button class="mbtn prof" data-go="profile">👤 PROFILE</button>
     <button class="mbtn" data-go="start">CHARACTERS</button>
     <button class="mbtn" data-go="armory">🔫 ARMORY</button>
     <button class="mbtn" data-go="stats">STATS</button>
     <button class="mbtn" data-go="achievements">ACHIEVEMENTS</button>
     <button class="mbtn" data-go="settings">SETTINGS</button>
+  </div>
+</div>
+<div id="profile-screen" class="menuscreen hidden">
+  <button class="backbtn" data-back="menu">◀ BACK</button>
+  <div class="panel widepanel"><h1>PROFILE</h1>
+    <div id="profbody">
+      <div id="profcard"></div>
+      <div id="profedit" class="scrolly">
+        <label for="pname">DISPLAY NAME</label>
+        <input id="pname" maxlength="16" spellcheck="false" autocomplete="off" placeholder="PLAYER">
+        <label>FAVORITE SLIME SLAYER</label>
+        <div id="favrow"></div>
+        <label>SHOWCASE GUNS</label>
+        <div id="showrow"></div>
+        <div id="gunpick" class="hidden"></div>
+        <label>NAME CARD</label>
+        <div id="cardrow"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="spectate-screen" class="menuscreen hidden">
+  <button class="backbtn" data-back="menu">◀ BACK</button>
+  <div class="panel widepanel"><h1>SPECTATE ARENA</h1>
+    <p>Watch an all-AI free-for-all. Cycle cameras with ◀ ▶ or Q / E / arrows.</p>
+    <div id="speclobby"></div>
+    <div class="pbrow"><button id="specstart" class="btn">WATCH</button></div>
   </div>
 </div>
 <div id="stats-screen" class="menuscreen hidden">

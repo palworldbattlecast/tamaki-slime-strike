@@ -670,8 +670,22 @@ async function loadCityMap(loadFn, scene) {
     }
   }
 
-  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, currentMapId, MAPS };
+  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, currentMapId, MAPS };
   return true;
+}
+
+// Mid-street and intersection pads used by Arena pickups and spawns.
+export function streetPads() {
+  const out = [];
+  for (let iz = I0; iz <= I1; iz++) {
+    for (let ix = I0; ix <= I1; ix++) {
+      if (!isStreet(ix, iz)) continue;
+      const sx = ix * TILE, sz = iz * TILE;
+      const r = resolvePos(sx, sz, 0.7);
+      if (Math.hypot(r.x - sx, r.z - sz) < 2.8) out.push({ x: r.x, z: r.z });
+    }
+  }
+  return out;
 }
 
 // Map registry so later themes (Christmas dome, etc.) can register without rewriting callers.
