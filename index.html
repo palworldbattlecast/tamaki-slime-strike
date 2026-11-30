@@ -58,17 +58,20 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 #chars{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px;max-width:560px}
 #chars button{padding:8px 12px;border-radius:12px;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.35);color:#fff;font-weight:800;font-size:12px;letter-spacing:.04em}
 #chars button.on{background:rgba(255,80,120,.55);border-color:#fff}
-#shop{position:fixed;inset:0;z-index:9;background:rgba(8,12,20,.78);display:flex;flex-direction:column;padding:calc(6px + var(--st)) calc(12px + var(--sr)) calc(44px + var(--sb)) calc(12px + var(--sl));overflow:hidden}
-#shophead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex:0 0 auto}
+#shop{position:fixed;inset:0;z-index:9;background:rgba(8,12,20,.78);display:flex;flex-direction:column;padding:calc(6px + var(--st)) calc(12px + var(--sr)) calc(44px + var(--sb)) calc(12px + var(--sl));overflow:hidden;touch-action:pan-y;pointer-events:auto}
+#shophead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex:0 0 auto}
 #shophead h1{margin:0;font-size:18px}
 #shoptimer{font-size:22px;font-weight:900;color:#ffd24a;min-width:2em;text-align:center}
 #shopcoins{font-size:16px;font-weight:800;color:#ffd24a}
-#shoprow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(118px,auto);gap:6px;flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
-.card{min-width:0;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:4px 6px;display:flex;flex-direction:column;text-align:left;font-size:10px}
-.card img{width:100%;height:42px;object-fit:contain;pointer-events:none}
+#shoptabs{display:flex;gap:5px;flex:0 0 auto;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x;margin-bottom:6px;padding-bottom:2px}
+#shoptabs button{flex:0 0 auto;padding:9px 12px;min-height:40px;border-radius:10px;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);color:#fff;font-weight:900;font-size:11px;letter-spacing:.04em;white-space:nowrap}
+#shoptabs button.on{background:rgba(255,80,120,.6);border-color:#fff}
+#shoprow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(110px,auto);gap:5px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+.card{min-width:0;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:3px 5px;display:flex;flex-direction:column;text-align:left;font-size:10px}
+.card img{width:100%;height:32px;object-fit:contain;pointer-events:none}
 .card b{font-size:11px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .meta{opacity:.85;margin:1px 0 3px;line-height:1.2;flex:1;font-size:9px}
-.card button{border:none;border-radius:8px;padding:5px 6px;font-weight:900;font-size:11px;color:#fff;background:#ff4d7a;margin-top:2px}
+.card .meta{opacity:.85;margin:1px 0 2px;line-height:1.15;flex:1;font-size:9px}
+.card button{border:none;border-radius:8px;padding:4px 5px;font-weight:900;font-size:10px;color:#fff;background:#ff4d7a;margin-top:2px}
 .card button.ammo{background:#3dbf7a}
 .card button.util{background:#4aa8ff}
 .card button:disabled{opacity:.45}
@@ -130,6 +133,15 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
     <h1>SHOP</h1>
     <div id="shoptimer">30</div>
     <div id="shopcoins">🪙 <span id="shopcoin">0</span></div>
+  </div>
+  <div id="shoptabs">
+    <button data-tab="pistols" class="on">PISTOLS</button>
+    <button data-tab="smgs">SMGs</button>
+    <button data-tab="rifles">ASSAULT RIFLES</button>
+    <button data-tab="shotguns">SHOTGUNS</button>
+    <button data-tab="snipers">SNIPERS</button>
+    <button data-tab="launchers">LAUNCHERS</button>
+    <button data-tab="gear">GEAR</button>
   </div>
   <div id="shoprow"></div>
   <div id="shopfoot"><div id="shopmsg"></div><button id="skip" class="btn">SKIP</button></div>
