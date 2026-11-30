@@ -241,6 +241,72 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .uprow .upn{min-width:0;flex:1;line-height:1.2}
 .uprow .prev{display:block;font-style:normal;font-size:9px;color:#7dff8a;font-weight:700}
 @media (max-width:700px){#shoprow.guns{grid-template-columns:1fr}}
+
+/* r4: gun cards - plain block layout, no flex-grow, no fixed heights */
+#shoprow.guns{display:block}
+#shoprow.guns::after{content:"";display:table;clear:both}
+.gcard{box-sizing:border-box;display:inline-block;vertical-align:top;width:calc(50% - 4px);margin:0 8px 6px 0;padding:7px 8px;border-radius:12px;background:#28303c;border:2px solid #5a6475;text-align:left;color:#fff;font-size:11px}
+.gcard.owned{border-color:#ffd24a;background:#2f3340}
+.gtop{display:flex;align-items:flex-start;gap:8px}
+.gimg{flex:0 0 40%;width:40%;height:78px;border-radius:8px;background:#3a4554;overflow:hidden}
+.gimg img{display:block;width:100%;height:78px;object-fit:contain}
+.ginfo{flex:1 1 auto;min-width:0}
+.gname{font-weight:900;font-size:14px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gown{font-size:9px;color:#1a1a1a;background:#ffd24a;border-radius:4px;padding:1px 4px;vertical-align:middle}
+.gline{font-size:10px;opacity:.85;margin-top:2px;line-height:1.25}
+.gbtn{display:block;width:100%;margin-top:5px;border:none;border-radius:8px;padding:7px 6px;font-weight:900;font-size:11px;color:#fff;background:#5a6475;font-family:inherit}
+.gbtn.buy{background:#ff4d7a}
+.gbtn.ammo{background:#2fa86a}
+.gbtn:disabled{background:#4a5260;color:#aab}
+.gups{margin-top:7px;padding-top:5px;border-top:1px solid #4a5260}
+.guphd{font-size:9px;font-weight:900;letter-spacing:.1em;color:#c9a6ff;margin-bottom:3px}
+.guphd span{color:#fff;opacity:.7;margin-left:4px}
+.gup{display:flex;align-items:center;gap:6px;padding:4px 5px;margin-top:3px;border-radius:8px;background:#383050;border:1px solid #6b5a9a}
+.gup.has{background:#24453a;border-color:#2fa86a}
+.gup.locked{background:#2c3038;border-color:#454b56;color:#9aa2ae}
+.gtier{flex:0 0 auto;width:22px;text-align:center;font-size:9px;font-weight:900;border-radius:4px;background:#1a1d24;padding:2px 0}
+.gupt{flex:1 1 auto;min-width:0;line-height:1.2}
+.gupt b{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gupt small{display:block;font-size:9px;color:#8dff9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gup.locked .gupt small{color:#8a93a0}
+.gub{flex:0 0 auto;min-width:78px;border:none;border-radius:7px;padding:6px 6px;font-weight:900;font-size:10px;color:#fff;background:#8a55ee;font-family:inherit}
+.gub:disabled{background:#4a4f5c;color:#c2c8d2}
+.gub.done{background:#2fa86a;color:#fff}
+.gub.lock{background:#3a3f4a;color:#9aa2ae}
+.gcard:nth-child(2n){margin-right:0}
+@media (max-width:620px){.gcard{width:100%;margin-right:0}}
+/* r4: stats list + armory */
+#statlist{width:auto;height:60vh;flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;align-content:start;text-align:left}
+#statlist .srowgun{display:flex}
+#armbody{display:flex;gap:8px;flex:1;min-height:0;height:64vh}
+#armgrid{width:34%;display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:start}
+.armgun{display:block;padding:3px;border-radius:9px;border:2px solid transparent;background:rgba(0,0,0,.25);color:#fff;font-family:inherit;text-align:center}
+.armgun.on{border-color:#fff;background:rgba(255,255,255,.25)}
+.armgun img,.armgun .noimg{display:block;width:100%;height:40px;object-fit:contain;border-radius:6px;background:#3a4554}
+.armgun b{display:block;font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.armgun .slain{display:block;font-size:10px;font-weight:900;color:#ffd24a}
+.armgun .sk{display:block;font-size:8px;opacity:.75}
+#vname small{font-size:11px;color:#ffd24a;margin-left:6px}
+#vside{width:30%}
+#vskins{display:block}
+.skrow{display:flex;align-items:center;gap:6px;padding:4px 6px;margin-top:3px;border-radius:9px;background:rgba(0,0,0,.28);border:2px solid transparent;cursor:pointer}
+.skrow.view{border-color:#fff}
+.skrow.locked{opacity:.8}
+.skrow .sw{flex:0 0 auto;width:22px;height:22px;border-radius:50%;border:2px solid #fff;display:block}
+.skrow.locked .sw{filter:grayscale(.7) brightness(.7)}
+.skt{flex:1;min-width:0}
+.skt b{display:block;font-size:11px}
+.skt small{display:block;font-size:9px;opacity:.8}
+.skbar{height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:2px}
+.skbar i{display:block;height:4px;border-radius:2px;background:#ffd24a}
+.skb{flex:0 0 auto;border:none;border-radius:7px;padding:5px 8px;font-weight:900;font-size:10px;color:#fff;background:#ff4d7a;font-family:inherit}
+.skb.eq{background:#2fa86a}
+.skreq{flex:0 0 auto;font-size:10px;font-weight:900;color:#ffd24a}
+#vskins .skbar i{display:block;width:0;height:4px;border-radius:2px;background:#ffd24a}
+#vskins i.sw{display:block;width:22px;height:22px;border-radius:50%}
+#armory-screen .uphead{color:#fff;opacity:.9}
+#armory-screen .stats .st b{text-shadow:0 1px 2px rgba(0,0,0,.6)}
+@media (max-height:430px){#armbody{height:66vh}}
 </style>
 </head>
 <body>
@@ -307,7 +373,6 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
     <button data-tab="launchers">LAUNCHERS</button>
     <button data-tab="player" class="tx">⚡ PLAYER</button>
     <button data-tab="shields" class="tx">🛡 SHIELDS</button>
-    <button data-tab="skins" class="tx">🎨 SKINS</button>
   </div>
   <div id="shopbody"><div id="shoprow"></div><div id="shopside" class="scrolly"></div></div>
   <div id="shopfoot"><div id="shopmsg"></div><button id="skip" class="btn">SKIP</button></div>
@@ -324,6 +389,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   <div class="mgrid">
     <button class="mbtn play" data-go="start">▶ PLAY</button>
     <button class="mbtn" data-go="start">CHARACTERS</button>
+    <button class="mbtn" data-go="armory">🔫 ARMORY</button>
     <button class="mbtn" data-go="stats">STATS</button>
     <button class="mbtn" data-go="achievements">ACHIEVEMENTS</button>
     <button class="mbtn" data-go="settings">SETTINGS</button>
@@ -333,10 +399,16 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   <button class="backbtn" data-back="menu">◀ BACK</button>
   <div class="panel widepanel"><h1>STATS</h1>
     <div id="statsum"></div>
-    <div id="statbody">
-      <div id="statlist" class="scrolly"></div>
+    <div id="statlist" class="scrolly"></div>
+  </div>
+</div>
+<div id="armory-screen" class="menuscreen hidden">
+  <button class="backbtn" data-back="menu">◀ BACK</button>
+  <div class="panel widepanel"><h1>ARMORY</h1>
+    <div id="armbody">
+      <div id="armgrid" class="scrolly"></div>
       <div id="vwrap"><canvas id="viewer"></canvas><div id="vhint">◀ drag to spin ▶</div></div>
-      <div id="vside" class="scrolly"><div id="vname">BERETTA</div><div id="vinfo" class="stats"></div><div class="uphead">SKIN</div><div id="vskins"></div></div>
+      <div id="vside" class="scrolly"><div id="vname">BERETTA</div><div id="vinfo" class="stats"></div><div class="uphead">SKINS · unlock by slaying with this gun</div><div id="vskins"></div></div>
     </div>
   </div>
 </div>
