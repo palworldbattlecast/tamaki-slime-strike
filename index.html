@@ -90,7 +90,8 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 #shoptabs{display:flex;gap:5px;flex:0 0 auto;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x;margin-bottom:6px;padding-bottom:2px}
 #shoptabs button{flex:0 0 auto;padding:9px 12px;min-height:40px;border-radius:10px;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);color:#fff;font-weight:900;font-size:11px;letter-spacing:.04em;white-space:nowrap}
 #shoptabs button.on{background:rgba(255,80,120,.6);border-color:#fff}
-#shoprow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(110px,auto);gap:5px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+#shopbody{display:flex;gap:6px;flex:1 1 auto;min-height:0}
+#shoprow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;grid-auto-rows:auto;gap:5px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
 .card{min-width:0;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:3px 5px;display:flex;flex-direction:column;text-align:left;font-size:10px}
 .card img{width:100%;height:32px;object-fit:contain;pointer-events:none}
 .card b{font-size:11px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -147,6 +148,99 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .wslot.sel{transform:scale(1.14);border-color:var(--cc);background:rgba(255,255,255,.22);box-shadow:0 0 18px var(--cc)}
 .wslot.cur{border-style:dashed}
 .wslot.empty{opacity:.35}
+
+#shoptabs button.tx{background:rgba(74,168,255,.25)}
+#shoptabs button.tx.on{background:rgba(74,168,255,.75)}
+.card{cursor:pointer;position:relative}
+.card>*{flex-shrink:0}
+.card{min-height:104px}
+.chips{min-height:0}
+.card.sel{border-color:#fff;box-shadow:0 0 0 2px var(--cc),0 0 12px var(--cc)}
+.card.owned.sel{border-color:#ffd24a}
+.card.wide{min-height:96px}
+.card.locked{opacity:.5}
+.card button.boost{background:#a46bff}
+.pips{display:flex;align-items:center;gap:3px;margin:1px 0 2px}
+.pips i{width:12px;height:6px;border-radius:3px;background:rgba(255,255,255,.22)}
+.pips i.on{background:#a46bff;box-shadow:0 0 4px #a46bff}
+.pips span{font-size:9px;opacity:.8;margin-left:3px}
+.shcard b .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--shc);box-shadow:0 0 8px var(--shc);margin-right:5px;vertical-align:middle}
+.shcard.owned{border-color:var(--shc)}
+.swatch{height:30px;border-radius:7px;border:2px solid rgba(255,255,255,.6);margin-bottom:3px}
+.chips{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:10px;font-weight:900}
+.chips button{border:2px solid rgba(255,255,255,.5);border-radius:9px;background:rgba(0,0,0,.35);color:#fff;font-weight:900;font-size:10px;padding:6px 9px}
+.chips button.on{background:var(--cc);color:#111;border-color:#fff}
+#shopside{width:36%;max-width:300px;flex:0 0 auto;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.35);border-radius:12px;padding:5px 7px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;font-size:10px}
+.sidehead{font-weight:900;font-size:13px;letter-spacing:.05em;display:flex;justify-content:space-between;align-items:baseline}
+.sidehead small{font-size:9px;color:#ffd24a}
+.sidesub{font-size:11px;margin-top:3px}
+.bigthumb{width:100%;height:90px;object-fit:contain;display:block}
+.stats{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.uprow .prev{display:block}
+.stats .st{display:flex;justify-content:space-between;font-size:10px;padding:1px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.stats .st span{opacity:.75}
+.st i{font-style:normal;color:#7dff8a}
+.uphead{margin:5px 0 2px;font-weight:900;font-size:10px;letter-spacing:.08em;color:#c9a6ff}
+.uprow{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:4px 5px;margin-top:3px;border-radius:8px;background:rgba(164,107,255,.16);border:1px solid rgba(164,107,255,.5);font-size:10px;font-weight:800}
+.uprow.has{background:rgba(61,191,122,.2);border-color:#3dbf7a}
+.uprow.locked{opacity:.55}
+.uprow .tier{display:inline-block;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.35);font-size:8px;margin-right:2px}
+.uprow .prev .st{border:none;font-size:9px;padding:0}
+.uprow button{flex:0 0 auto;border:none;border-radius:8px;padding:6px 7px;font-weight:900;font-size:10px;color:#fff;background:#a46bff;min-width:72px}
+.uprow button:disabled{opacity:.55}
+.uprow button.done{background:#3dbf7a;opacity:1}
+#toast{position:fixed;left:50%;bottom:calc(64px + var(--sb));transform:translate(-50%,30px);opacity:0;z-index:30;padding:8px 18px;border-radius:14px;background:rgba(20,10,40,.85);border:2px solid #ffd24a;color:#fff;font-weight:800;font-size:13px;text-align:center;pointer-events:none;transition:transform .3s,opacity .3s;box-shadow:0 0 18px rgba(255,210,74,.5)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.widepanel{margin-top:22px;width:min(900px,92vw);max-width:none;max-height:82vh;display:flex;flex-direction:column;padding:10px 14px;box-sizing:border-box;overflow:hidden}
+.widepanel h1{font-size:20px;margin:0 0 4px}
+.scrolly{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+#statsum{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+#statsum div{flex:1;background:rgba(0,0,0,.25);border-radius:10px;padding:3px 6px}
+#statsum small{display:block;font-size:9px;font-weight:900;opacity:.8;letter-spacing:.08em}
+#statsum b{font-size:17px}
+#statbody{display:flex;gap:8px;flex:1;min-height:0;height:56vh}
+#statlist{width:34%;display:flex;flex-direction:column;gap:3px;text-align:left}
+.srowgun{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:9px;border:2px solid transparent;background:rgba(0,0,0,.22);color:#fff;font-family:inherit;text-align:left}
+.srowgun.on{border-color:#fff;background:rgba(255,255,255,.22)}
+.srowgun img{width:52px;height:26px;object-fit:contain;border-radius:5px;flex:0 0 auto}
+.srowgun span{flex:1;min-width:0}
+.srowgun b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srowgun span i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,#ffd24a,#ff6fb5);margin-top:2px;min-width:2px}
+.srowgun em{font-style:normal;font-weight:900;font-size:14px;color:#ffd24a}
+#vwrap{flex:1;position:relative;min-width:0;background:radial-gradient(circle,rgba(255,255,255,.25),rgba(0,0,0,.25));border-radius:14px}
+#viewer{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#vhint{position:absolute;bottom:4px;left:0;right:0;font-size:10px;font-weight:800;opacity:.7;pointer-events:none}
+#vside{width:28%;text-align:left}
+#vname{font-weight:900;font-size:15px;letter-spacing:.05em;margin-bottom:3px}
+#vskins{display:flex;flex-wrap:wrap;gap:4px}
+#vskins button{display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:8px;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.3);color:#fff;font-size:9px;font-weight:900;font-family:inherit}
+#vskins button.on{border-color:#fff;background:rgba(255,255,255,.25)}
+#vskins i{width:14px;height:14px;border-radius:50%;display:inline-block}
+#vskins small{font-size:10px;opacity:.75}
+#achcount{font-size:13px;opacity:.9;margin:0 0 6px}
+#achlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;text-align:left;flex:1;min-height:0}
+.ach{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:12px;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.2);opacity:.6}
+.ach.got{opacity:1;border-color:#ffd24a;background:rgba(255,210,74,.15)}
+.ach .ico{font-size:22px}
+.ach b{display:block;font-size:12px;letter-spacing:.04em}
+.ach span{display:block;font-size:10px;opacity:.85}
+.ach em{display:block;font-style:normal;font-size:10px;color:#ffd24a;font-weight:800;margin-top:1px}
+.ach em.no{color:#ccc;opacity:.6}
+@media (max-height:430px){.widepanel{max-height:88vh}#statbody{height:62vh}.backbtn{padding:6px 12px;font-size:11px}}
+
+#shoprow.guns{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));grid-auto-rows:auto}
+.card.gun{padding:6px 8px;font-size:11px;overflow:visible;height:auto}
+.card.gun .ctop{display:flex;gap:8px;align-items:stretch}
+.card.gun .ctop img{width:42%;height:auto;min-height:74px;max-height:96px;aspect-ratio:2/1;object-fit:contain;border-radius:8px;background:rgba(0,0,0,.2)}
+.card.gun .cinfo{flex:1;min-width:0;display:flex;flex-direction:column}
+.card.gun b{font-size:14px}
+.card.gun .meta{font-size:10px;flex:1}
+.card.gun .cinfo button{padding:7px 6px;font-size:11px}
+.card.gun .ups{margin-top:4px;display:flex;flex-direction:column;gap:3px}
+.card.gun .uprow{margin:0}
+.uprow .upn{min-width:0;flex:1;line-height:1.2}
+.uprow .prev{display:block;font-style:normal;font-size:9px;color:#7dff8a;font-weight:700}
+@media (max-width:700px){#shoprow.guns{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -211,9 +305,11 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
     <button data-tab="shotguns">SHOTGUNS</button>
     <button data-tab="snipers">SNIPERS</button>
     <button data-tab="launchers">LAUNCHERS</button>
-    <button data-tab="gear">GEAR</button>
+    <button data-tab="player" class="tx">⚡ PLAYER</button>
+    <button data-tab="shields" class="tx">🛡 SHIELDS</button>
+    <button data-tab="skins" class="tx">🎨 SKINS</button>
   </div>
-  <div id="shoprow"></div>
+  <div id="shopbody"><div id="shoprow"></div><div id="shopside" class="scrolly"></div></div>
   <div id="shopfoot"><div id="shopmsg"></div><button id="skip" class="btn">SKIP</button></div>
 </div>
 <div id="title" class="menuscreen">
@@ -235,11 +331,18 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 </div>
 <div id="stats-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel"><h1>STATS</h1><p id="statbest">Best score: 0</p><p id="statgames">Games played: 0</p><p id="statkills">Slimes slain: 0</p><p style="opacity:.75;margin-top:10px">Per-weapon kills and a 3D gun viewer are coming soon!</p></div>
+  <div class="panel widepanel"><h1>STATS</h1>
+    <div id="statsum"></div>
+    <div id="statbody">
+      <div id="statlist" class="scrolly"></div>
+      <div id="vwrap"><canvas id="viewer"></canvas><div id="vhint">◀ drag to spin ▶</div></div>
+      <div id="vside" class="scrolly"><div id="vname">BERETTA</div><div id="vinfo" class="stats"></div><div class="uphead">SKIN</div><div id="vskins"></div></div>
+    </div>
+  </div>
 </div>
 <div id="achievements-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel"><h1>ACHIEVEMENTS</h1><p>🏆 Coming soon!</p><p style="opacity:.75">You'll be able to tap each achievement to see the date you earned it.</p></div>
+  <div class="panel widepanel"><h1>ACHIEVEMENTS</h1><p id="achcount"></p><div id="achlist" class="scrolly"></div></div>
 </div>
 <div id="settings-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
@@ -249,6 +352,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   </div>
 </div>
 <div id="wheel" class="hidden"><div id="wring"><div id="wcenter">WEAPONS</div></div></div>
+<div id="toast"></div>
 <div id="rotate"><div class="ph"></div>Turn your phone sideways to play</div>
 <script type="module" src="game.js"></script>
 </body>
