@@ -2648,14 +2648,31 @@ function tickBot(bot, dt) {
   if (bot.plate) bot.plate.lookAt(camera.position);
 }
 
+function arenaResetLoadout(f) {
+  f.shield = 0; f.shieldMax = 0;
+  if (f.isPlayer) {
+    for (const id of WPN_ORDER) state.ammo[id] = { mag: 0, reserve: 0 };
+    state.ammo.m9 = { mag: 15, reserve: 45 };
+    state.slots = ['m9'];
+    state.shield = 0; state.shieldMax = 0;
+    if (bubble) bubble.visible = false;
+    equipWeapon('m9');
+  } else {
+    for (const id of WPN_ORDER) f.ammo[id] = { mag: 0, reserve: 0 };
+    f.ammo.m9 = { mag: 15, reserve: 45 };
+    f.slots = ['m9'];
+    botEquip(f, 'm9');
+  }
+}
 function arenaRespawn(f) {
   const avoid = livingCombatants().map((c) => c.obj.position);
   const p = farSpawn(avoid);
   f.obj.position.set(p.x, 0, p.z);
-  f.downT = 0; f.hp = f.maxHp || 100; f.shield = 0;
+  f.downT = 0; f.hp = f.maxHp || 100;
   f.obj.visible = true;
+  arenaResetLoadout(f);
   if (f.isPlayer) {
-    state.downT = 0; state.hp = state.maxHp; state.shield = 0;
+    state.downT = 0; state.hp = state.maxHp;
     player.position.set(p.x, 0, p.z);
     $('downmsg').classList.add('hidden');
     if (weaponHold) weaponHold.visible = true;
