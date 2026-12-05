@@ -88,18 +88,18 @@ const BOOSTS = {
   coin: { name: 'COIN DROP', base: 60, max: 5, desc: (t) => '+' + t * 20 + '% coins from slimes' },
   hp: { name: 'MAX HEALTH', base: 60, max: 5, desc: (t) => '+' + t * 25 + ' max HP' },
 };
-const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) / 5) * 5;
+const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) * [1.5, 1.8, 2.2, 2.6, 3.0][t] / 5) * 5;
 const bt = (k) => (state.boost && state.boost[k]) || 0;
 const dmgMult = () => (state.mode === 'arena' ? 1 : 1 + 0.15 * bt('dmg'));
 const coinMult = () => 1 + 0.2 * bt('coin');
 // shield: one linear progression, each purchase upgrades to the next step
 const SHIELD_STEPS = [
-  { name: 'BASIC SHIELD I', kind: 'Basic', max: 50, price: 70, color: 0x4aa8ff, css: '#4aa8ff' },
-  { name: 'BASIC SHIELD II', kind: 'Basic', max: 80, price: 130, color: 0x4aa8ff, css: '#4aa8ff' },
-  { name: 'KNOCKBACK SHIELD I', kind: 'Knockback', max: 100, price: 220, color: 0xff3344, css: '#ff3344', push: { every: 3, r: 2.8, f: 7, dmg: 0 } },
-  { name: 'KNOCKBACK SHIELD II', kind: 'Knockback', max: 120, price: 340, color: 0xff3344, css: '#ff3344', push: { every: 1.8, r: 3.4, f: 10, dmg: 1 } },
-  { name: 'FLAME AURA SHIELD I', kind: 'Flame Aura', max: 140, price: 500, color: 0xffa020, css: '#ffa020', push: { every: 1.8, r: 3.4, f: 10, dmg: 1 }, burn: { r: 3.0, dps: 2 } },
-  { name: 'FLAME AURA SHIELD II', kind: 'Flame Aura', max: 170, price: 720, color: 0xffa020, css: '#ffa020', push: { every: 1.4, r: 3.8, f: 12, dmg: 2 }, burn: { r: 3.8, dps: 4 } },
+  { name: 'BASIC SHIELD I', kind: 'Basic', max: 50, price: 105, color: 0x4aa8ff, css: '#4aa8ff' },
+  { name: 'BASIC SHIELD II', kind: 'Basic', max: 80, price: 210, color: 0x4aa8ff, css: '#4aa8ff' },
+  { name: 'KNOCKBACK SHIELD I', kind: 'Knockback', max: 100, price: 375, color: 0xff3344, css: '#ff3344', push: { every: 3, r: 2.8, f: 7, dmg: 0 } },
+  { name: 'KNOCKBACK SHIELD II', kind: 'Knockback', max: 120, price: 610, color: 0xff3344, css: '#ff3344', push: { every: 1.8, r: 3.4, f: 10, dmg: 1 } },
+  { name: 'FLAME AURA SHIELD I', kind: 'Flame Aura', max: 140, price: 1000, color: 0xffa020, css: '#ffa020', push: { every: 1.8, r: 3.4, f: 10, dmg: 1 }, burn: { r: 3.0, dps: 2 } },
+  { name: 'FLAME AURA SHIELD II', kind: 'Flame Aura', max: 170, price: 1585, color: 0xffa020, css: '#ffa020', push: { every: 1.4, r: 3.8, f: 12, dmg: 2 }, burn: { r: 3.8, dps: 4 } },
 ];
 const SKINS = {
   none: { name: 'DEFAULT', price: 0, css: 'linear-gradient(135deg,#777,#333)' },
