@@ -1601,7 +1601,7 @@ function update(dt) {
     else baseDir = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
     const right = new THREE.Vector3().crossVectors(baseDir, new THREE.Vector3(0, 1, 0)).normalize();
     const up = new THREE.Vector3().crossVectors(right, baseDir).normalize();
-    for (let i = 0; i < wdef.pellets; i++) {
+    for (let i = 0; i < firePellets(state.equipped); i++) {
       const dir = baseDir.clone();
       const sp = wdef.spread * (1 + bloom);
       if (wdef.pellets > 1 || sp) {
@@ -1627,7 +1627,7 @@ function update(dt) {
         bullets.push({ mesh: b, kind: 'javelin', t: 0, dur: Math.min(1.55, Math.max(0.95, 0.85 + dist * 0.035)), p0, p1, p2, p3, lockE: target, dmg, splash, wid, smoke: [], smokeT: 0, life: 2.2, src: 'player' });
       } else {
         const spd = isR ? 22 : 32;
-        bullets.push({ mesh: b, v: dir.multiplyScalar(spd), life: (wdef.range * 1.15) / spd, dmg, splash, burn: wdef.burn, wid, kind: isR ? 'rocket' : 'bullet', smoke: isR ? [] : null, smokeT: 0, src: 'player' });
+        bullets.push({ mesh: b, v: dir.multiplyScalar(spd), life: (wdef.range * 1.15) / spd, dmg, splash, burn: wdef.burn, wid, kind: isR ? 'rocket' : 'bullet', smoke: isR ? [] : null, smokeT: 0, src: 'player', origin: muzzle.clone() });
       }
     }
     bloom = Math.min(2, bloom + wdef.recoil);
@@ -1991,7 +1991,7 @@ function update(dt) {
 
 // ---------- reusable fighter / bot AI (arena + later friend mode) + SR / profile ----------
 const ARENA_CAST = Object.keys(CHAR_DEFS);
-const ARENA_GUNS = ['glock', 'deagle', 'mp5', 'ak47', 'aug', 'tac_sniper', 'rpg7'];
+const ARENA_GUNS = ['glock', 'deagle', 'mp5', 'ak47', 'aug', 'spas', 'tac_sniper', 'rpg7'];
 const ARENA_VIEW = 18;
 const ARENA_RESPAWN = 3;
 const ARENA_FRAG = 30;
@@ -2001,10 +2001,20 @@ const ARENA_UTIL_T = 36;
 // Arena-only body damage vs 100 HP fighters. Wave WEAPON_DEFS.dmg is unchanged.
 // TTK: sniper 2, deagle 3, AK/AUG 6, glock/m9 7, MP5 8, RPG direct kill.
 // No headshot/crit system exists; these are body shots.
-const ARENA_DMG = { m9: 15, glock: 15, deagle: 34, mp5: 13, ak47: 17, aug: 17, tac_sniper: 50, rpg7: 120 };
+const ARENA_DMG = { m9: 15, glock: 15, deagle: 34, mp5: 13, ak47: 17, aug: 17, spas: 16, tac_sniper: 50, rpg7: 120 };
 function shotDamage(wid) {
   if (state.mode === 'arena') return ARENA_DMG[wid] != null ? ARENA_DMG[wid] : WEAPON_DEFS[wid].dmg;
   return ws(wid).dmg * dmgMult();
+}
+function firePellets(wid) {
+  if (state.mode === 'arena' && wid === 'spas') return 8;
+  return WEAPON_DEFS[wid].pellets;
+}
+// SPAS: full pellet dmg at 0-4 units, then hard falloff to 15% by 12.
+function arenaFalloff(wid, dmg, dist) {
+  if (state.mode !== 'arena' || wid !== 'spas') return dmg;
+  if (dist <= 4) return dmg;
+  return dmg * (1 - 0.85 * Math.min(1, (dist - 4) / 8));
 }
 let lastShotPos = null;
 function markShot(x, z) { lastShotPos = { x, z, at: performance.now() }; }
@@ -2370,7 +2380,7 @@ function fireFromBot(bot) {
   baseDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 2 * err);
   const right = new THREE.Vector3().crossVectors(baseDir, new THREE.Vector3(0, 1, 0)).normalize();
   const up = new THREE.Vector3().crossVectors(right, baseDir).normalize();
-  for (let i = 0; i < wdef.pellets; i++) {
+  for (let i = 0; i < firePellets(bot.equipped); i++) {
     const dir = baseDir.clone();
     const sp = wdef.spread * (1 + bot.bloom);
     if (wdef.pellets > 1 || sp) {
@@ -2383,7 +2393,7 @@ function fireFromBot(bot) {
     b.position.copy(muzzle); scene.add(b);
     if (isR) b.scale.setScalar(1.6);
     const spd = isR ? 22 : 32;
-    bullets.push({ mesh: b, v: dir.multiplyScalar(spd), life: (wdef.range * 1.15) / spd, dmg: shotDamage(bot.equipped), splash: wdef.splash, wid: bot.equipped, kind: isR ? 'rocket' : 'bullet', smoke: isR ? [] : null, smokeT: 0, src: bot.id });
+    bullets.push({ mesh: b, v: dir.multiplyScalar(spd), life: (wdef.range * 1.15) / spd, dmg: shotDamage(bot.equipped), splash: wdef.splash, wid: bot.equipped, kind: isR ? 'rocket' : 'bullet', smoke: isR ? [] : null, smokeT: 0, src: bot.id, origin: muzzle.clone() });
   }
   bot.bloom = Math.min(2, bot.bloom + wdef.recoil);
   markShot(bot.obj.position.x, bot.obj.position.z);
@@ -2578,7 +2588,7 @@ function tickBot(bot, dt) {
       gx = side.x; gz = side.z;
     } else if (visD > range * 0.85) {
       gx = vis.obj.position.x; gz = vis.obj.position.z;
-    } else if (visD < 3.0) {
+    } else if (visD < 3.0 && AMMO_CLASS[bot.equipped] !== 'shotgun') {
       gx = bot.obj.position.x - Math.sin(ang) * 5;
       gz = bot.obj.position.z - Math.cos(ang) * 5;
     } else {
@@ -3006,7 +3016,11 @@ function hitArenaTargets(b, ox, oz, wall) {
     if (b.mesh.position.distanceToSquared(tmpV2) < (f.r + 0.22) ** 2) {
       if (wall && Math.hypot(wall.x - ox, wall.z - oz) < Math.hypot(tmpV2.x - ox, tmpV2.z - oz) - f.r) break;
       if (b.splash) blast(b.mesh.position, b.splash, b.dmg, b.wid, { src: b.src });
-      else { burst(b.mesh.position, 0x7fd8ff, 5, 3); hurtFighter(f, b.dmg, b.src, b.wid); }
+      else {
+        burst(b.mesh.position, 0x7fd8ff, 5, 3);
+        const dist = b.origin ? Math.hypot(tmpV2.x - b.origin.x, tmpV2.z - b.origin.z) : 0;
+        hurtFighter(f, arenaFalloff(b.wid, b.dmg, dist), b.src, b.wid);
+      }
       return true;
     }
   }
