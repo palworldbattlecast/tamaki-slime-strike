@@ -24,24 +24,24 @@ const CHAR_ALIAS = { beats: 'wuki', pop: 'dizze', break: 'commander', hiphop: 'l
 function resolveChar(id) { id = CHAR_ALIAS[id] || id; return CHAR_DEFS[id] ? id : 'tamaki'; }
 const WEAPON_DEFS = {
   m9: { name: 'BERETTA', file: 'models/m9.glb', dmg: 1, rate: 0.2, pellets: 1, spread: 0.025, mag: 15, reload: 0.8, recoil: 0.15, range: 8.5, splash: 0, infinite: false, price: 0, ammoPrice: 8, ammoPack: 45, length: 0.34, startReserve: 45 },
-  deagle: { name: 'DEAGLE', file: 'models/deagle.glb', dmg: 3, rate: 0.45, pellets: 1, spread: 0.015, mag: 7, reload: 1.1, recoil: 0.5, range: 10, splash: 0, infinite: false, price: 40, ammoPrice: 20, ammoPack: 21, length: 0.36, startReserve: 21 },
-  rifle: { name: 'PULSE RIFLE', file: 'models/weapon.glb', dmg: 2, rate: 0.11, pellets: 1, spread: 0.03, mag: 36, reload: 1.2, recoil: 0.15, range: 10, splash: 0, infinite: false, price: 80, ammoPrice: 25, ammoPack: 60, length: 0.78, startReserve: 90 },
-  ak47: { name: 'AK-47', file: 'models/ak47.glb', dmg: 2, rate: 0.1, pellets: 1, spread: 0.05, mag: 30, reload: 1.3, recoil: 0.3, range: 10, splash: 0, infinite: false, price: 120, ammoPrice: 30, ammoPack: 60, length: 0.82, startReserve: 90 },
-  spas: { name: 'SPAS-12', file: 'models/spas.glb', dmg: 1, rate: 0.6, pellets: 6, spread: 0.14, mag: 8, reload: 1.5, recoil: 0.6, range: 7, splash: 0, infinite: false, price: 180, ammoPrice: 40, ammoPack: 16, length: 0.72, startReserve: 24 },
-  aa12: { name: 'AA-12', file: 'models/aa12.glb', dmg: 1, rate: 0.2, pellets: 5, spread: 0.17, mag: 20, reload: 1.8, recoil: 0.4, range: 7, splash: 0, infinite: false, price: 280, ammoPrice: 50, ammoPack: 20, length: 0.72, startReserve: 40 },
-  glock: { name: 'GLOCK', file: 'models/glock.glb', dmg: 1, rate: 0.16, pellets: 1, spread: 0.03, mag: 17, reload: 0.75, recoil: 0.18, range: 8, splash: 0, infinite: false, price: 25, ammoPrice: 15, ammoPack: 51, length: 0.32, startReserve: 51 },
-  python: { name: 'PYTHON', file: 'models/python.glb', dmg: 4, rate: 0.6, pellets: 1, spread: 0.012, mag: 6, reload: 1.4, recoil: 0.55, range: 10, splash: 0, infinite: false, price: 70, ammoPrice: 25, ammoPack: 18, length: 0.38, startReserve: 24 },
-  mp5: { name: 'MP5', file: 'models/mp5.glb', dmg: 1, rate: 0.075, pellets: 1, spread: 0.045, mag: 30, reload: 1.0, recoil: 0.12, range: 8.5, splash: 0, infinite: false, price: 100, ammoPrice: 25, ammoPack: 90, length: 0.62, startReserve: 90 },
-  sig552: { name: 'SIG 552', file: 'models/sig552.glb', dmg: 2, rate: 0.09, pellets: 1, spread: 0.035, mag: 30, reload: 1.2, recoil: 0.2, range: 10, splash: 0, infinite: false, price: 140, ammoPrice: 30, ammoPack: 60, length: 0.80, startReserve: 90 },
-  aug: { name: 'AUG', file: 'models/aug.glb', dmg: 2, rate: 0.1, pellets: 1, spread: 0.03, mag: 30, reload: 1.15, recoil: 0.18, range: 10.5, splash: 0, infinite: false, price: 160, ammoPrice: 30, ammoPack: 60, length: 0.80, startReserve: 90 },
-  high_power_ar: { name: 'HIGH POWER AR', file: 'models/halo_ar.glb', dmg: 3, rate: 0.13, pellets: 1, spread: 0.03, mag: 30, reload: 1.4, recoil: 0.28, range: 11, splash: 0, infinite: false, price: 200, ammoPrice: 35, ammoPack: 60, length: 0.80, startReserve: 90 },
-  mossberg: { name: 'MOSSBERG', file: 'models/mossberg.glb', dmg: 1, rate: 0.9, pellets: 7, spread: 0.16, mag: 6, reload: 1.6, recoil: 0.7, range: 7, splash: 0, infinite: false, price: 150, ammoPrice: 35, ammoPack: 16, length: 0.70, startReserve: 24 },
-  tac_sniper: { name: 'TAC SNIPER', file: 'models/tac_sniper.glb', dmg: 6, rate: 1.0, pellets: 1, spread: 0.002, mag: 5, reload: 1.8, recoil: 0.8, range: 14, splash: 0, infinite: false, price: 320, ammoPrice: 50, ammoPack: 10, length: 1.05, startReserve: 15 },
-  barrett: { name: 'BARRETT .50', file: 'models/barrett.glb', dmg: 9, rate: 1.4, pellets: 1, spread: 0.003, mag: 8, reload: 2.2, recoil: 1.0, range: 15, splash: 0, infinite: false, price: 380, ammoPrice: 60, ammoPack: 8, length: 1.15, startReserve: 16 },
-  rpg7: { name: 'RPG-7', file: 'models/rpg7.glb', dmg: 8, rate: 1.6, pellets: 1, spread: 0.02, mag: 1, reload: 1.8, recoil: 0.6, range: 12, splash: 2.2, infinite: false, price: 360, ammoPrice: 70, ammoPack: 3, length: 0.95, startReserve: 4 },
-  javelin: { name: 'JAVELIN', file: 'models/javelin.glb', dmg: 10, rate: 2.2, pellets: 1, spread: 0.06, mag: 1, reload: 2.0, recoil: 0.6, range: 14, splash: 2.6, infinite: false, price: 400, ammoPrice: 80, ammoPack: 3, length: 1.10, startReserve: 4 },
-  m202: { name: 'M202', file: 'models/m202.glb', dmg: 4, rate: 0.4, pellets: 1, spread: 0.03, mag: 4, reload: 2.6, recoil: 0.5, range: 11, splash: 1.8, infinite: false, price: 450, ammoPrice: 90, ammoPack: 4, length: 0.90, startReserve: 8 },
-  type100: { name: 'TYPE 100', file: 'models/type100.glb', dmg: 1, rate: 0.08, pellets: 1, spread: 0.04, mag: 30, reload: 1.05, recoil: 0.14, range: 9, splash: 0, infinite: false, price: 110, ammoPrice: 25, ammoPack: 90, length: 0.68, startReserve: 90 },
+  deagle: { name: 'DEAGLE', file: 'models/deagle.glb', dmg: 3, rate: 0.45, pellets: 1, spread: 0.015, mag: 7, reload: 1.1, recoil: 0.5, range: 10, splash: 0, infinite: false, price: 60, ammoPrice: 20, ammoPack: 21, length: 0.36, startReserve: 21 },
+  rifle: { name: 'PULSE RIFLE', file: 'models/weapon.glb', dmg: 2, rate: 0.11, pellets: 1, spread: 0.03, mag: 36, reload: 1.2, recoil: 0.15, range: 10, splash: 0, infinite: false, price: 120, ammoPrice: 25, ammoPack: 60, length: 0.78, startReserve: 90 },
+  ak47: { name: 'AK-47', file: 'models/ak47.glb', dmg: 2, rate: 0.1, pellets: 1, spread: 0.05, mag: 30, reload: 1.3, recoil: 0.3, range: 10, splash: 0, infinite: false, price: 180, ammoPrice: 30, ammoPack: 60, length: 0.82, startReserve: 90 },
+  spas: { name: 'SPAS-12', file: 'models/spas.glb', dmg: 1, rate: 0.6, pellets: 6, spread: 0.14, mag: 8, reload: 1.5, recoil: 0.6, range: 7, splash: 0, infinite: false, price: 270, ammoPrice: 40, ammoPack: 16, length: 0.72, startReserve: 24 },
+  aa12: { name: 'AA-12', file: 'models/aa12.glb', dmg: 1, rate: 0.2, pellets: 5, spread: 0.17, mag: 20, reload: 1.8, recoil: 0.4, range: 7, splash: 0, infinite: false, price: 420, ammoPrice: 50, ammoPack: 20, length: 0.72, startReserve: 40 },
+  glock: { name: 'GLOCK', file: 'models/glock.glb', dmg: 1, rate: 0.16, pellets: 1, spread: 0.03, mag: 17, reload: 0.75, recoil: 0.18, range: 8, splash: 0, infinite: false, price: 40, ammoPrice: 15, ammoPack: 51, length: 0.32, startReserve: 51 },
+  python: { name: 'PYTHON', file: 'models/python.glb', dmg: 4, rate: 0.6, pellets: 1, spread: 0.012, mag: 6, reload: 1.4, recoil: 0.55, range: 10, splash: 0, infinite: false, price: 105, ammoPrice: 25, ammoPack: 18, length: 0.38, startReserve: 24 },
+  mp5: { name: 'MP5', file: 'models/mp5.glb', dmg: 1, rate: 0.075, pellets: 1, spread: 0.045, mag: 30, reload: 1.0, recoil: 0.12, range: 8.5, splash: 0, infinite: false, price: 150, ammoPrice: 25, ammoPack: 90, length: 0.62, startReserve: 90 },
+  sig552: { name: 'SIG 552', file: 'models/sig552.glb', dmg: 2, rate: 0.09, pellets: 1, spread: 0.035, mag: 30, reload: 1.2, recoil: 0.2, range: 10, splash: 0, infinite: false, price: 210, ammoPrice: 30, ammoPack: 60, length: 0.80, startReserve: 90 },
+  aug: { name: 'AUG', file: 'models/aug.glb', dmg: 2, rate: 0.1, pellets: 1, spread: 0.03, mag: 30, reload: 1.15, recoil: 0.18, range: 10.5, splash: 0, infinite: false, price: 240, ammoPrice: 30, ammoPack: 60, length: 0.80, startReserve: 90 },
+  high_power_ar: { name: 'HIGH POWER AR', file: 'models/halo_ar.glb', dmg: 3, rate: 0.13, pellets: 1, spread: 0.03, mag: 30, reload: 1.4, recoil: 0.28, range: 11, splash: 0, infinite: false, price: 300, ammoPrice: 35, ammoPack: 60, length: 0.80, startReserve: 90 },
+  mossberg: { name: 'MOSSBERG', file: 'models/mossberg.glb', dmg: 1, rate: 0.9, pellets: 7, spread: 0.16, mag: 6, reload: 1.6, recoil: 0.7, range: 7, splash: 0, infinite: false, price: 225, ammoPrice: 35, ammoPack: 16, length: 0.70, startReserve: 24 },
+  tac_sniper: { name: 'TAC SNIPER', file: 'models/tac_sniper.glb', dmg: 6, rate: 1.0, pellets: 1, spread: 0.002, mag: 5, reload: 1.8, recoil: 0.8, range: 14, splash: 0, infinite: false, price: 480, ammoPrice: 50, ammoPack: 10, length: 1.05, startReserve: 15 },
+  barrett: { name: 'BARRETT .50', file: 'models/barrett.glb', dmg: 9, rate: 1.4, pellets: 1, spread: 0.003, mag: 8, reload: 2.2, recoil: 1.0, range: 15, splash: 0, infinite: false, price: 570, ammoPrice: 60, ammoPack: 8, length: 1.15, startReserve: 16 },
+  rpg7: { name: 'RPG-7', file: 'models/rpg7.glb', dmg: 8, rate: 1.6, pellets: 1, spread: 0.02, mag: 1, reload: 1.8, recoil: 0.6, range: 12, splash: 2.2, infinite: false, price: 540, ammoPrice: 70, ammoPack: 3, length: 0.95, startReserve: 4 },
+  javelin: { name: 'JAVELIN', file: 'models/javelin.glb', dmg: 10, rate: 2.2, pellets: 1, spread: 0.06, mag: 1, reload: 2.0, recoil: 0.6, range: 14, splash: 2.6, infinite: false, price: 600, ammoPrice: 80, ammoPack: 3, length: 1.10, startReserve: 4 },
+  m202: { name: 'M202', file: 'models/m202.glb', dmg: 4, rate: 0.4, pellets: 1, spread: 0.03, mag: 4, reload: 2.6, recoil: 0.5, range: 11, splash: 1.8, infinite: false, price: 675, ammoPrice: 90, ammoPack: 4, length: 0.90, startReserve: 8 },
+  type100: { name: 'TYPE 100', file: 'models/type100.glb', dmg: 1, rate: 0.08, pellets: 1, spread: 0.04, mag: 30, reload: 1.05, recoil: 0.14, range: 9, splash: 0, infinite: false, price: 165, ammoPrice: 25, ammoPack: 90, length: 0.68, startReserve: 90 },
 };
 const WPN_ORDER = ['m9', 'deagle', 'rifle', 'ak47', 'spas', 'aa12', 'glock', 'python', 'mp5', 'type100', 'sig552', 'aug', 'high_power_ar', 'mossberg', 'tac_sniper', 'barrett', 'rpg7', 'javelin', 'm202'];
 // per-gun upgrades: [name, effect]
@@ -67,7 +67,11 @@ const UPGRADES = {
   m202: [['8-ROCKET VOLLEY', { mag: 8 }], ['BIGGER EXPLOSION', { splash: 1.6 }], ['SWITCH MODULE', { rate: 0.6 }]],
 };
 // steeper per-tier upgrade prices (tier I < II < III, each much pricier)
-const upgPrice = (id, i) => Math.max([60, 140, 300][i], Math.round((WEAPON_DEFS[id].price || 80) * [0.8, 1.8, 3.6][i] / 5) * 5);
+const upgPrice = (id, i) => {
+  const oldP = WEAPON_DEFS[id].price ? Math.round(WEAPON_DEFS[id].price / 1.5) : 0;
+  const base = Math.max([60, 140, 300][i], Math.round((oldP || 80) * [0.8, 1.8, 3.6][i] / 5) * 5);
+  return Math.round(base * [1.5, 1.8, 2.2][i] / 5) * 5;
+};
 const AMMO_CLASS = { m9: 'pistol', glock: 'pistol', deagle: 'pistol', python: 'pistol', mp5: 'smg', type100: 'smg', ak47: 'rifle', sig552: 'rifle', aug: 'rifle', rifle: 'rifle', high_power_ar: 'rifle', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'explosive', javelin: 'explosive', m202: 'explosive' };
 const CLASS_INFO = {
   pistol: { name: 'PISTOL', tag: 'PST', color: '#ffd24a' },
