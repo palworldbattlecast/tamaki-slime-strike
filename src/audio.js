@@ -1,0 +1,261 @@
+// Music (HTMLAudio routed through WebAudio gains so volume works on iOS) + procedural SFX.
+const LS = 'tamakiAudio';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
+export const settings = {
+  music: saved.music ?? 0.7, sfx: saved.sfx ?? 1,
+  musicOn: saved.musicOn ?? true, sfxOn: saved.sfxOn ?? true,
+};
+function save() { try { localStorage.setItem(LS, JSON.stringify(settings)); } catch (e) {} }
+
+const MENU_LEVEL = 0.45, BATTLE_LEVEL = 0.26, SHOP_LEVEL = 0.18;
+let ctx = null, master, musicBus, sfxBus, noiseBuf = null;
+let menu = null, battle = [], cur = -1, lastIdx = -1;
+let mode = 'none', paused = false, unlocked = false, battleLevel = BATTLE_LEVEL;
+
+function mkEl(src, loop) {
+  const a = new Audio(); a.src = src; a.loop = loop; a.preload = loop ? 'auto' : 'none';
+  a.setAttribute('playsinline', ''); a.crossOrigin = 'anonymous';
+  return { el: a, gain: null };
+}
+function ensureCtx() {
+  if (ctx) return ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  ctx = new AC();
+  master = ctx.createGain(); master.connect(ctx.destination);
+  musicBus = ctx.createGain(); musicBus.connect(master);
+  sfxBus = ctx.createGain(); sfxBus.connect(master);
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4;
+  sfxBus.disconnect(); sfxBus.connect(comp); comp.connect(master);
+  applyVolumes();
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  for (const t of [menu, ...battle]) if (t) {
+    try { const s = ctx.createMediaElementSource(t.el); t.gain = ctx.createGain(); t.gain.gain.value = 0; s.connect(t.gain); t.gain.connect(musicBus); }
+    catch (e) { t.gain = null; }
+  }
+  return ctx;
+}
+// Menu playlist: menu.mp3 always first, then the other songs shuffled (never the same song twice in a row).
+// One <audio> element swaps src, so only the song that is playing gets downloaded and iOS keeps its unlock.
+const MENU_FILES = ['menu.mp3', 'menu2.mp3', 'menu3.mp3', 'menu4.mp3', 'menu5.mp3'];
+let menuBase = 'audio/', menuQ = [0], menuI = 0, menuLast = 0;
+function shuf(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function menuSet(idx) {
+  menuLast = idx;
+  const el = menu.el;
+  if (!el.src.endsWith('/' + MENU_FILES[idx])) el.src = menuBase + MENU_FILES[idx];
+  try { el.currentTime = 0; } catch (e) {}
+}
+function menuReset() { menuQ = [0, ...shuf([1, 2, 3, 4])]; menuI = 0; menuUserPaused = false; menuHist = []; menuSet(0); }
+const MENU_TITLES = ['MENU THEME', 'MENU JAM 2', 'MENU JAM 3', 'MENU JAM 4', 'MENU JAM 5'];
+let menuHist = [], menuUserPaused = false;
+function nextMenu(fromUser) {
+  menuHist.push(menuLast); if (menuHist.length > 12) menuHist.shift();
+  menuI++;
+  if (menuI >= menuQ.length) { let q; do { q = shuf([1, 2, 3, 4]); } while (q[0] === menuLast); menuQ = q; menuI = 0; }
+  menuSet(menuQ[menuI]);
+  if (ctx) fadeTo(menu, MENU_LEVEL, 0.8);
+  if (!menuUserPaused) playEl(menu);
+}
+// mini-player controls (Stage screen)
+export function menuNext() { if (mode !== 'menu') return; menuUserPaused = false; nextMenu(true); }
+export function menuPrev() {
+  if (mode !== 'menu') return;
+  menuUserPaused = false;
+  if (menu.el.currentTime > 3 || !menuHist.length) { try { menu.el.currentTime = 0; } catch (e) {} playEl(menu); return; }
+  const idx = menuHist.pop();
+  const at = menuQ.indexOf(idx); if (at >= 0) menuI = at; else { menuQ.splice(menuI, 0, idx); }
+  menuSet(idx);
+  if (ctx) fadeTo(menu, MENU_LEVEL, 0.8);
+  playEl(menu);
+}
+export function menuToggle(force) {
+  if (mode !== 'menu') return false;
+  const wantPlay = force == null ? (menuUserPaused || menu.el.paused) : !!force;
+  menuUserPaused = !wantPlay;
+  if (wantPlay) { if (ctx) fadeTo(menu, MENU_LEVEL, 0.4); playEl(menu); } else menu.el.pause();
+  return wantPlay;
+}
+export function menuInfo() {
+  const f = menu && menu.el.src ? decodeURIComponent(menu.el.src.split('/').pop()) : 'menu.mp3';
+  const i = Math.max(0, MENU_FILES.indexOf(f));
+  return { title: MENU_TITLES[i] || f, index: i, total: MENU_FILES.length, playing: !!menu && !menu.el.paused && !menuUserPaused, time: menu ? menu.el.currentTime : 0, dur: menu && isFinite(menu.el.duration) ? menu.el.duration : 0 };
+}
+export function initAudio(base = 'audio/') {
+  menuBase = base;
+  menu = mkEl(base + 'menu.mp3', false); menu.el.preload = 'auto';
+  menu.el.addEventListener('ended', () => { if (mode === 'menu') nextMenu(); });
+  battle = [1, 2, 3].map((i) => mkEl(base + 'battle' + i + '.mp3', false));
+  battle.forEach((t, i) => t.el.addEventListener('ended', () => { if (mode === 'battle' && cur === i) nextBattle(); }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { pauseEls(); if (ctx) ctx.suspend().catch(() => {}); }
+    else { if (ctx) ctx.resume().catch(() => {}); if (!paused) resumeEls(); }
+  });
+  const first = () => { unlock(); };
+  window.addEventListener('pointerdown', first, { capture: true });
+  window.addEventListener('keydown', first, { capture: true });
+}
+// must run inside a user gesture (iOS)
+export function unlock() {
+  ensureCtx();
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (unlocked) return;
+  unlocked = true;
+  for (const t of [menu, ...battle]) {
+    if (!t) continue;
+    const active = (t === menu && mode === 'menu') || (mode === 'battle' && battle[cur] === t);
+    if (active) continue;
+    const p = t.el.play(); if (p && p.then) p.then(() => { if (!isActive(t)) t.el.pause(); }).catch(() => {});
+  }
+  if (mode !== 'none') { const m = mode; mode = 'none'; setMusic(m); }
+}
+function isActive(t) { return (t === menu && mode === 'menu') || (mode === 'battle' && battle[cur] === t); }
+function applyVolumes() {
+  if (!ctx) return;
+  musicBus.gain.value = settings.musicOn ? settings.music : 0;
+  sfxBus.gain.value = settings.sfxOn ? settings.sfx : 0;
+}
+function fadeTo(t, v, sec) {
+  if (!t) return;
+  if (!t.gain) { t.el.volume = Math.max(0, Math.min(1, v)); return; }
+  const g = t.gain.gain, now = ctx.currentTime;
+  g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(v, now + sec);
+}
+function playEl(t) { if (paused || document.hidden) return; const p = t.el.play(); if (p && p.catch) p.catch(() => {}); }
+function stopLater(t, ms) { setTimeout(() => { if (!isActive(t)) t.el.pause(); }, ms); }
+function nextBattle() {
+  let i; do { i = Math.floor(Math.random() * battle.length); } while (battle.length > 1 && i === lastIdx);
+  const prev = battle[cur];
+  cur = i; lastIdx = i;
+  const t = battle[i];
+  if (prev && prev !== t) { fadeTo(prev, 0, 1); stopLater(prev, 1100); }
+  try { t.el.currentTime = 0; } catch (e) {}
+  if (ctx) { fadeTo(t, 0, 0.01); fadeTo(t, battleLevel, 1.2); }
+  playEl(t);
+}
+export function setMusic(m) {
+  if (m === mode) return;
+  const old = mode; mode = m;
+  if (!ctx) return; // started on unlock
+  if (old === 'menu') { fadeTo(menu, 0, 1); stopLater(menu, 1100); }
+  if (old === 'battle' && battle[cur]) { const t = battle[cur]; fadeTo(t, 0, 1); cur = -1; stopLater(t, 1100); }
+  if (m === 'menu') { menuReset(); fadeTo(menu, MENU_LEVEL, 1.2); playEl(menu); }
+  if (m === 'battle') { battleLevel = BATTLE_LEVEL; nextBattle(); }
+}
+export function setBattleDuck(shop) {
+  battleLevel = shop ? SHOP_LEVEL : BATTLE_LEVEL;
+  if (mode === 'battle' && battle[cur]) fadeTo(battle[cur], battleLevel, 0.6);
+}
+function pauseEls() { menu && menu.el.pause(); battle.forEach((t) => t.el.pause()); }
+function resumeEls() {
+  if (mode === 'menu') { if (!menuUserPaused) playEl(menu); }
+  else if (mode === 'battle' && battle[cur]) playEl(battle[cur]);
+}
+export function pauseMusic(p) { paused = p; if (p) pauseEls(); else resumeEls(); }
+export function setVolume(kind, v) { settings[kind] = v; save(); applyVolumes(); }
+export function toggle(kind) { settings[kind] = !settings[kind]; save(); applyVolumes(); return settings[kind]; }
+export function musicState() { return { mode, cur, unlocked, ctx: ctx ? ctx.state : 'none' }; }
+
+// ---------- SFX ----------
+let voices = 0;
+const lastT = {};
+function ok(key, minGap, maxVoices = 12) {
+  if (!ctx || ctx.state !== 'running' || !settings.sfxOn) return false;
+  const now = ctx.currentTime;
+  if (lastT[key] && now - lastT[key] < minGap) return false;
+  if (voices >= maxVoices) return false;
+  lastT[key] = now; return true;
+}
+function track(dur) { voices++; setTimeout(() => { voices--; }, dur * 1000 + 30); }
+function env(g, t0, peak, a, dec) {
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(peak, t0 + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec);
+}
+function noise(t0, dur, peak, type, freq, q, dec, freqEnd) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t0); if (q) f.Q.value = q;
+  if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+  const g = ctx.createGain(); env(g, t0, peak, 0.002, dec ?? dur);
+  s.connect(f); f.connect(g); g.connect(sfxBus);
+  s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.05);
+}
+function tone(t0, type, f0, f1, dur, peak, a = 0.002) {
+  const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+  const g = ctx.createGain(); env(g, t0, peak, a, dur);
+  o.connect(g); g.connect(sfxBus); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const SHOTS = {
+  pistol: { gap: 0.05, v: 0.55, d: 0.16, nf: 2600, nt: 'bandpass', q: 0.9, th: [180, 70, 0.08, 0.5] },
+  magnum: { gap: 0.08, v: 0.8, d: 0.42, nf: 1400, nt: 'lowpass', q: 0.7, th: [120, 40, 0.28, 0.9] },
+  smg: { gap: 0.04, v: 0.38, d: 0.08, nf: 3200, nt: 'bandpass', q: 1.1, th: [220, 90, 0.05, 0.35] },
+  ar: { gap: 0.045, v: 0.5, d: 0.16, nf: 2000, nt: 'bandpass', q: 0.8, th: [150, 55, 0.12, 0.65] },
+  shotgun: { gap: 0.08, v: 0.9, d: 0.45, nf: 1100, nt: 'lowpass', q: 0.6, th: [95, 35, 0.3, 1] },
+  sniper: { gap: 0.1, v: 0.9, d: 0.9, nf: 3600, nt: 'lowpass', q: 0.5, th: [130, 35, 0.35, 0.9], tail: 1 },
+};
+export function shot(kind, silenced) {
+  if (kind === 'plasma') return plasma();
+  if (kind === 'launcher') return whoosh();
+  const p = SHOTS[kind] || SHOTS.pistol;
+  if (!ok('shot', p.gap)) return;
+  const t0 = ctx.currentTime, v = p.v * (silenced ? 0.35 : 1);
+  if (silenced) { noise(t0, 0.07, v, 'bandpass', 1800, 1.5, 0.06); tone(t0, 'sine', 160, 80, 0.05, v * 0.4); track(0.1); return; }
+  noise(t0, p.d, v, p.nt, p.nf, p.q, p.d * 0.8);
+  noise(t0, 0.03, v * 0.7, 'highpass', 4000, 0.5, 0.025); // crack
+  const [f0, f1, td, tv] = p.th; tone(t0, 'sine', f0, f1, td, v * tv);
+  if (p.tail) noise(t0 + 0.05, 0.9, v * 0.25, 'lowpass', 900, 0.4, 0.85, 200);
+  track(p.d + (p.tail ? 1 : 0));
+}
+function plasma() {
+  if (!ok('shot', 0.05)) return;
+  const t0 = ctx.currentTime;
+  tone(t0, 'sawtooth', 1400, 180, 0.14, 0.18); tone(t0, 'square', 900, 120, 0.1, 0.1);
+  noise(t0, 0.05, 0.15, 'highpass', 3000, 0.7, 0.04); track(0.16);
+}
+function whoosh() {
+  if (!ok('shot', 0.08)) return;
+  const t0 = ctx.currentTime;
+  noise(t0, 0.5, 0.5, 'bandpass', 500, 1.2, 0.45, 2500); tone(t0, 'sine', 90, 50, 0.2, 0.5); track(0.5);
+}
+export function explosion(big = 1) {
+  if (!ok('boom', 0.06, 14)) return;
+  const t0 = ctx.currentTime;
+  noise(t0, 1.1 * big, 0.9, 'lowpass', 1600, 0.6, 1.0 * big, 120);
+  tone(t0, 'sine', 110, 30, 0.6 * big, 1.0); noise(t0, 0.06, 0.5, 'highpass', 2500, 0.5, 0.05);
+  track(1.2 * big);
+}
+export function reloadClick(done) {
+  if (!ok('reload' + (done ? 1 : 0), 0.15)) return;
+  const t0 = ctx.currentTime;
+  tone(t0, 'square', done ? 1700 : 1100, done ? 1300 : 800, 0.03, 0.12); noise(t0, 0.03, 0.2, 'highpass', 3000, 1, 0.025);
+  if (done) { tone(t0 + 0.08, 'square', 2100, 1500, 0.03, 0.12); noise(t0 + 0.08, 0.03, 0.22, 'highpass', 3500, 1, 0.025); }
+  track(0.15);
+}
+export function emptyClick() {
+  if (!ok('empty', 0.25)) return;
+  const t0 = ctx.currentTime; tone(t0, 'square', 2400, 2000, 0.02, 0.1); noise(t0, 0.02, 0.15, 'highpass', 5000, 1, 0.015); track(0.05);
+}
+export function splat() {
+  if (!ok('splat', 0.06)) return;
+  const t0 = ctx.currentTime;
+  noise(t0, 0.12, 0.28, 'lowpass', 900, 2, 0.1, 250); tone(t0, 'sine', 300, 120, 0.08, 0.15); track(0.13);
+}
+export function pop() {
+  if (!ok('pop', 0.05)) return;
+  const t0 = ctx.currentTime;
+  tone(t0, 'sine', 260, 900, 0.09, 0.35); noise(t0, 0.18, 0.3, 'lowpass', 1200, 1.5, 0.16, 200);
+  tone(t0 + 0.05, 'triangle', 700, 1400, 0.08, 0.15); track(0.2);
+}
+export function chime(kind = 'buy') {
+  if (!ok('chime' + kind, kind === 'coin' ? 0.07 : 0.1)) return;
+  const t0 = ctx.currentTime;
+  if (kind === 'coin') { tone(t0, 'triangle', 1800 + Math.random() * 200, 1800, 0.08, 0.06); track(0.08); return; }
+  tone(t0, 'triangle', 988, 988, 0.12, 0.22); tone(t0 + 0.08, 'triangle', 1319, 1319, 0.22, 0.22); tone(t0 + 0.08, 'sine', 2637, 2637, 0.18, 0.05);
+  track(0.3);
+}
+export function uiTap() {
+  if (!ok('ui', 0.05)) return;
+  const t0 = ctx.currentTime; tone(t0, 'sine', 900, 1300, 0.06, 0.12); track(0.06);
+}

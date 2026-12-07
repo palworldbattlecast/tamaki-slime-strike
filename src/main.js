@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit } from './volley.js';
+import { createStage } from './stage.js';
 import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
 
 const Q = new URLSearchParams(location.search);
@@ -342,6 +343,7 @@ function resetAmmo() {
 resetAmmo();
 window.__game = state;
 let VB = null; // Slime Ball mode controller
+let STG = null; // Stage (club) scene controller
 
 const charCache = {}; // id -> {gltf, model, mixer, actions, hand, ready}
 const weaponMeshes = {};
@@ -2063,6 +2065,7 @@ window.__shopShield = shopShield;
 window.__shopBoost = shopBoost;
 window.__equipSkin = equipSkin;
 window.__ach = achData;
+Object.defineProperty(window, '__stage', { get() { return STG; } });
 Object.defineProperty(window, '__career', { get() { return career; } });
 Object.defineProperty(window, '__auditAch', { get() { return auditAchievements; } });
 window.__wKills = wKills;
@@ -2101,6 +2104,7 @@ function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.P
 
 function update(dt) {
   if (VB && VB.active) { VB.update(dt); return; }
+  if (STG && STG.active) { STG.update(dt); return; }
   const playing = state.phase === 'play';
   const alive = playing && state.downT <= 0 && !state.spectate;
 
@@ -4094,6 +4098,8 @@ function showScreen(name) {
   for (const k in SCREENS) $(SCREENS[k]).classList.toggle('hidden', k !== name);
   curScreen = name;
   document.body.classList.toggle('inmenu', !!name);
+  document.body.classList.toggle('onstage', name === 'stage');
+  if (STG) { if (name === 'stage') STG.enter(); else if (STG.active) STG.exit(); }
   if (name) AU.setMusic('menu');
   if (name === 'menu' || name === 'stats' || name === 'achievements') auditAchievements();
   if (name === 'stats') renderStats();
@@ -4486,6 +4492,7 @@ document.querySelectorAll('[data-map]').forEach((b) => b.addEventListener('click
 setRankKit({ tiers: SR_TIERS, srTier, emblemHtml });
 VB = createVolley({ scene, camera, renderer, charCache, CHAR_DEFS, input, keys, playAction, $, AU, state, hemi, sun, mapRoot, Q,
   slimeProto, getPlayer: () => player, getCurChar: () => curChar, setCharacter, applyMapEnv, hideWeapon: () => { if (weaponHold) weaponHold.visible = false; }, recordVolleyMatch });
+STG = createStage({ scene, camera, renderer, charCache, CHAR_DEFS, playAction, AU, $, hemi, sun, mapRoot, getPlayer: () => player, getState: () => state, setCharacter, applyMapEnv, hideWeapon: () => { if (weaponHold) weaponHold.visible = false; } });
 $('vagain').addEventListener('click', () => { AU.uiTap(); startGame(); });
 $('vmenu').addEventListener('click', () => { AU.uiTap(); goMenu(); });
 function frame(now) {
