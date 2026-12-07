@@ -609,6 +609,45 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
 #stagestub .sg-ico{font-size:54px}
 #stagestub p{margin:6px 0;font-size:15px;font-weight:800}
 #stagestub .sg-sub{font-size:12px;opacity:.85;font-weight:700}
+
+/* ---- Stats + Achievements overhaul: mode tabs and compact 844x390 cards ---- */
+#stats-screen,#achievements-screen{justify-content:flex-start;align-items:center;padding-top:calc(40px + var(--st));padding-bottom:calc(8px + var(--sb))}
+#statpanel,#achpanel{width:min(920px,94vw);flex:1;min-height:0;margin-top:0;max-height:none;height:auto;display:flex;flex-direction:column;overflow:hidden}
+#stattabs,#achtabs{display:flex;gap:5px;flex:0 0 auto;margin:0 0 6px}
+#stattabs button,#achtabs button{flex:1 1 0;padding:6px 8px;min-height:28px;border-radius:10px;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);color:#fff;font-weight:900;font-size:10px;letter-spacing:.08em;white-space:nowrap;font-family:inherit}
+#stattabs button.on,#achtabs button.on{border-color:#fff;color:#111;background:#fff}
+#statgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:1;min-height:0;align-content:stretch}
+.scard{background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.28);border-radius:12px;padding:5px 8px;text-align:left;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;align-content:center;gap:1px}
+.scard small{font-size:8px;font-weight:900;letter-spacing:.1em;opacity:.78;line-height:1.15}
+.scard b{font-size:clamp(13px,4.4vh,22px);font-weight:900;line-height:1.1;letter-spacing:.02em}
+.scard .sub{font-size:9px;font-weight:800;opacity:.85;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scard.rank,.scard.hero{flex-direction:row;align-items:center;gap:7px}
+.scard.hero img{width:32px;height:40px;object-fit:cover;object-position:center top;border-radius:8px;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.25);flex:0 0 auto}
+.scard.rank .emb,.scard.rank .sr-emblem, .scard.rank img.emb{width:28px;height:28px;flex:0 0 auto}
+.scard .col{min-width:0;flex:1;display:flex;flex-direction:column;justify-content:center}
+.scard.span2{grid-column:span 2}
+#achcount{margin:0 0 6px;font-size:11px;font-weight:800;letter-spacing:.08em;opacity:.9}
+#achlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:5px;text-align:left;flex:1;min-height:0}
+.achsec{grid-column:1/-1;margin:2px 0 0;font-size:10px;font-weight:900;letter-spacing:.16em;opacity:.78;text-align:left}
+@media (max-height:430px){
+  #statpanel,#achpanel{margin-top:0;padding:6px 10px 8px}
+  #statpanel h1,#achpanel h1{font-size:15px;margin:0 0 4px}
+  #stattabs button,#achtabs button{padding:5px 6px;min-height:24px;font-size:9px;border-radius:8px}
+  #statgrid{gap:4px}
+  .scard{padding:4px 6px;border-radius:10px;border-width:2px}
+  .scard b{font-size:clamp(12px,4.2vh,18px)}
+  .scard small{font-size:7px}
+  .scard .sub{font-size:8px}
+  .scard.hero img{width:26px;height:32px}
+  #achlist{gap:3px}
+  .ach{padding:4px 6px;gap:5px}
+  .ach .ico{font-size:18px}
+  .ach b{font-size:10px}
+  .ach span{font-size:8px}
+  .ach em{font-size:8px;margin-top:0}
+  #achcount{margin:0 0 3px;font-size:10px}
+}
+
 </style>
 </head>
 <body>
@@ -760,9 +799,9 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
 </div>
 <div id="stats-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel widepanel"><h1>STATS</h1>
-    <div id="statsum"></div>
-    <div id="statlist" class="scrolly"></div>
+  <div class="panel widepanel" id="statpanel"><h1>STATS</h1>
+    <div id="stattabs"></div>
+    <div id="statgrid"></div>
   </div>
 </div>
 <div id="armory-screen" class="menuscreen hidden">
@@ -782,7 +821,11 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
 </div>
 <div id="achievements-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel widepanel"><h1>ACHIEVEMENTS</h1><p id="achcount"></p><div id="achlist" class="scrolly"></div></div>
+  <div class="panel widepanel" id="achpanel"><h1>ACHIEVEMENTS</h1>
+    <div id="achtabs"></div>
+    <p id="achcount"></p>
+    <div id="achlist" class="scrolly"></div>
+  </div>
 </div>
 <div id="settings-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>

@@ -297,6 +297,7 @@ export function createVolley(D) {
   // ---------- match state ----------
   const B = { p: new THREE.Vector3(), v: new THREE.Vector3(), live: false, touches: [0, 0], lastTeam: null, last: null, lock: 0, squash: 0, faceT: 0, netHit: false, spike: false };
   const M = { score: [0, 0], serving: 0, sIdx: [0, 0], phase: 'serve', t: 0, server: null, served: false, aimZ: 0, over: false };
+  let matchSt = { points: 0, assists: 0, spikes: 0, aces: 0, char: 'tamaki' }, rally = [];
   let hitBuf = 0, jumpBuf = 0;
   const sgn = (t) => (t === 0 ? -1 : 1);
 
@@ -341,6 +342,8 @@ export function createVolley(D) {
 
   function contact(c, kind) {
     B.touches[c.team]++; B.last = c; B.lastTeam = c.team; B.lock = 0.22; B.netHit = false; B.spike = kind === 'spike';
+    rally.push({ who: c, kind, team: c.team });
+    if (c.isPlayer && kind === 'spike' && matchSt) matchSt.spikes++;
     c.cd = 0.35; B.squash = 1; B.tumble = 0.4;
     setFace(kind === 'spike' ? 'wow' : 'hit', 0.3);
     if (kind === 'spike') { AU.splat(); anim(c, 'spike', 0.55); if (c.y < 0.05) c.vy = 6.2; msg(c.isPlayer ? 'SPIKE!' : 'SPIKE!', 'spike', 0.8); }
@@ -445,11 +448,22 @@ export function createVolley(D) {
     if (!srv.isPlayer && Math.random() < 0.06) { if (Math.random() < 0.5) tz = Math.sign(tz || 1) * (CZ + 1.2); else tx = sgn(r) * (CX + 1.5); }
     launch(tx, tz, apex);
     B.touches = [0, 0]; B.touches[s] = 1; B.last = srv; B.lastTeam = s; B.lock = 0.3;
+    rally = [{ who: srv, kind: 'serve', team: s }];
     assign();
+  }
+  function noteVolleyPoint(winner) {
+    if (!matchSt || winner !== 0) { rally = []; return; }
+    matchSt.points++;
+    const last = rally[rally.length - 1];
+    const opp = rally.some((r) => r.team === 1);
+    if (last && last.who && last.who.isPlayer && last.kind === 'serve' && !opp) matchSt.aces++;
+    else if (last && last.who && last.team === 0 && !last.who.isPlayer && rally.some((r) => r.who && r.who.isPlayer && r.kind !== 'serve')) matchSt.assists++;
+    rally = [];
   }
   function point(winner, why) {
     B.live = false; M.phase = 'point'; M.t = 0;
     M.score[winner]++;
+    noteVolleyPoint(winner);
     setFace(why === 'out' ? 'smug' : 'dizzy', 9);
     if (winner !== M.serving) { M.serving = winner; M.sIdx[winner] = (M.sIdx[winner] + 1) % 2; }
     const you = winner === 0;
@@ -463,6 +477,7 @@ export function createVolley(D) {
   function showWin() {
     const you = M.winner === 0;
     const res = applyVolleyResult(you, M.score[0], M.score[1]);
+    try { if (D.recordVolleyMatch) D.recordVolleyMatch({ won: you, a: M.score[0], b: M.score[1], points: matchSt.points, assists: matchSt.assists, spikes: matchSt.spikes, aces: matchSt.aces, char: matchSt.char || state.char }); } catch (e) {}
     $('vwint').textContent = you ? 'YOU WIN! 🏆' : 'DEFEAT';
     $('vwins').textContent = `${M.score[0]} – ${M.score[1]}  ·  RECORD ${res.rec.w}W ${res.rec.l}L`;
     const sign = res.delta >= 0 ? '+' : '';
@@ -669,6 +684,8 @@ export function createVolley(D) {
     aiIds = ids.slice(0, 3);
     team[0].length = 0; team[1].length = 0;
     P = makeEnt(D.getCurChar(), pl, true, 0, 'YOU'); P.cid = state.char;
+    matchSt = { points: 0, assists: 0, spikes: 0, aces: 0, char: state.char };
+    rally = [];
     team[0].push(P);
     aiIds.forEach((id, i) => {
       const ch = charCache[id]; const g = new THREE.Group();

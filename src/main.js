@@ -158,6 +158,32 @@ const ACH = [
   ['rich', 'MONEY BAGS', 'Hold 1,000 coins at once'],
   ['sniper', 'SHARPSHOOTER', '50 sniper kills (lifetime)'],
   ['boom', 'KABOOM', '50 launcher kills (lifetime)'],
+  // Slime Ball
+  ['vb_win', 'FIRST SET', 'Win your first Slime Ball match', 'volley'],
+  ['vb_10pts', 'POINT MACHINE', 'Score 10 points in one Slime Ball match', 'volley'],
+  ['vb_5spikes', 'SPIKE PARTY', 'Land 5 spikes in one Slime Ball match', 'volley'],
+  ['vb_shutout', 'BAGEL', 'Win a Slime Ball match 11–0', 'volley'],
+  ['vb_wins10', 'COURT KING', 'Win 10 Slime Ball matches', 'volley'],
+  ['vb_super', 'SUPER SLIME', 'Reach Super Slime rank in Slime Ball', 'volley'],
+  ['vb_ace', 'ACE', 'Serve an ace in Slime Ball', 'volley'],
+  ['vb_deuce', 'DEUCE', 'Win a Slime Ball deuce game', 'volley'],
+  ['vb_slayer', 'BALL SLAYER', 'Reach Slime Slayer rank in Slime Ball', 'volley'],
+  ['vb_assist5', 'SETTER', 'Get 5 assists in one Slime Ball match', 'volley'],
+  ['vb_pts50', 'SCOREBOARD', 'Score 50 career Slime Ball points', 'volley'],
+  ['vb_streak3', 'ON A ROLL', 'Win 3 Slime Ball matches in a row', 'volley'],
+  // Arena
+  ['ar_win', 'FIRST CROWN', 'Win your first Arena match', 'arena'],
+  ['ar_double', 'DOUBLE KILL', 'Get 2 Arena eliminations within 4 seconds', 'arena'],
+  ['ar_triple', 'TRIPLE KILL', 'Get 3 Arena eliminations within 4 seconds', 'arena'],
+  ['ar_streak5', 'ON FIRE', 'Get a 5-kill streak in Arena', 'arena'],
+  ['ar_pistol', 'PISTOL ONLY', 'Win an Arena match using only pistols', 'arena'],
+  ['ar_gun25', 'GUN SPECIALIST', 'Get 25 Arena kills with one gun', 'arena'],
+  ['ar_slayer', 'ARENA SLAYER', 'Reach Slime Slayer rank in Arena', 'arena'],
+  ['ar_kd2', 'CLINICAL', 'Finish an Arena match with at least 4 kills and a K/D of 2.0+', 'arena'],
+  ['ar_first', 'OPENER', 'Get your first Arena elimination', 'arena'],
+  ['ar_wins10', 'ARENA VET', 'Win 10 Arena matches', 'arena'],
+  ['ar_10k', 'RAMPAGE', 'Get 10 kills in one Arena match', 'arena'],
+  ['ar_flawless', 'UNTOUCHABLE', 'Win an Arena match without dying', 'arena'],
 ];
 const achData = LS.get('tamakiAch', {});
 const toastQ = [];
@@ -1557,6 +1583,7 @@ function resumePlay() {
 function equipWeapon(id) {
   for (const k of WPN_ORDER) if (weaponMeshes[k]) weaponMeshes[k].visible = false;
   state.equipped = id; reloadT = 0;
+  if (state.mode === 'arena' && arenaMatch && AMMO_CLASS[id] && AMMO_CLASS[id] !== 'pistol') arenaMatch.nonPistol = true;
   weaponHold = weaponMeshes[id];
   if (weaponHold) weaponHold.visible = state.phase !== 'ready' && state.phase !== 'dead' && state.downT <= 0 && !state.spectate;
   updateHud();
@@ -1719,6 +1746,11 @@ function damageEnemy(e, dmg, wid) {
     if (state.mode !== 'arena') spawnOrbs(p, e.mini ? 1 : (XP_VAL[e.kind] || 1));
     const by = e.lastBy;
     if (by && WEAPON_DEFS[by]) { wKills[by] = (wKills[by] || 0) + 1; LS.set('tamakiWKills', wKills); }
+    if (state.mode !== 'arena' && state.mode !== 'volley') {
+      if (by && WEAPON_DEFS[by]) career.wave.byGun[by] = (career.wave.byGun[by] || 0) + 1;
+      if (e.kind === 'purple' && !e.mini) career.wave.bosses = (career.wave.bosses || 0) + 1;
+      saveCareer();
+    }
     ach('first_blood');
     const life = +(localStorage.getItem('tamakiKills') || 0) + state.kills;
     if (life >= 100) ach('kills100'); if (life >= 1000) ach('kills1000');
@@ -1784,6 +1816,7 @@ function gameOver() {
   }
   if (state.score > state.best) { state.best = state.score; localStorage.setItem('tamakiBest', state.best); }
   localStorage.setItem('tamakiKills', +(localStorage.getItem('tamakiKills') || 0) + state.kills);
+  noteWaveProgress();
   AU.setMusic('none');
   setTimeout(() => {
     $('fscore').textContent = state.score; $('fwave').textContent = state.wave; $('best').textContent = 'Best: ' + state.best + ' · Coins: ' + state.coins;
@@ -1969,6 +2002,7 @@ function shopBoost(k) {
   const t = bt(k), pr = boostPrice(k, t);
   if (!BOOSTS[k] || t >= BOOSTS[k].max || state.coins < pr) return;
   state.coins -= pr; state.boost[k] = t + 1; AU.chime(); ach('boost');
+  career.wave.powers = (career.wave.powers || 0) + 1; saveCareer();
   if (k === 'hp') { state.maxHp += 25; state.hp += 25; }
   renderShop(); updateHud();
 }
@@ -2029,6 +2063,8 @@ window.__shopShield = shopShield;
 window.__shopBoost = shopBoost;
 window.__equipSkin = equipSkin;
 window.__ach = achData;
+Object.defineProperty(window, '__career', { get() { return career; } });
+Object.defineProperty(window, '__auditAch', { get() { return auditAchievements; } });
 window.__wKills = wKills;
 window.__setShopTab = (t) => { shopTab = t; confirmId = null; renderShop(true); };
 window.__openShop = openShop;
@@ -2799,6 +2835,96 @@ function renderArenaRecord() {
 }
 
 const fighters = [];
+
+// Persistent career stats (separate from per-run wave upgrades). Migrates existing localStorage keys on read.
+function loadCareer() {
+  const raw = LS.get('tamakiCareer', {}) || {};
+  const merge = (a, b) => Object.assign(a, b || {});
+  const out = {
+    volley: merge({ points: 0, assists: 0, spikes: 0, aces: 0, streak: 0, bestStreak: 0, byChar: {} }, raw.volley),
+    arena: merge({ deaths: 0, assists: 0, streakBest: 0, peak: 0, byChar: {}, byGun: {} }, raw.arena),
+    wave: merge({ bestWave: 0, bestLevel: 0, bosses: 0, powers: 0, byGun: {} }, raw.wave),
+  };
+  out.volley.byChar = Object.assign({}, out.volley.byChar);
+  out.arena.byChar = Object.assign({}, out.arena.byChar);
+  out.arena.byGun = Object.assign({}, out.arena.byGun);
+  out.wave.byGun = Object.assign({}, out.wave.byGun);
+  return out;
+}
+let career = loadCareer();
+function saveCareer() { LS.set('tamakiCareer', career); }
+function bumpChar(map, id, won) {
+  const r = map[id] || { m: 0, w: 0, l: 0 };
+  r.m++; if (won) r.w++; else r.l++;
+  map[id] = r;
+}
+function fmtWR(w, m) {
+  if (!m) return '—';
+  const pct = (w / m) * 100;
+  return (Math.round(pct * 10) / 10).toFixed(pct % 1 ? 1 : 0).replace(/\.0$/, '') + '%';
+}
+function charWR(map, min) {
+  min = min == null ? 3 : min;
+  const rows = [];
+  for (const id of Object.keys(CHAR_DEFS)) {
+    const r = map[id] || { m: 0, w: 0 };
+    if ((r.m || 0) >= min) rows.push({ id, w: r.w || 0, m: r.m, rate: (r.w || 0) / r.m });
+  }
+  if (!rows.length) return { hi: null, lo: null };
+  rows.sort((a, b) => b.rate - a.rate || b.m - a.m);
+  const hi = rows[0], lo = rows[rows.length - 1];
+  return { hi, lo: hi.id === lo.id ? null : lo };
+}
+function favGunFrom(map, fallback) {
+  let best = null, n = 0;
+  const src = map && Object.keys(map).length ? map : (fallback || {});
+  for (const id in src) if ((src[id] || 0) > n && WEAPON_DEFS[id]) { n = src[id]; best = id; }
+  return best ? { id: best, n, name: WEAPON_DEFS[best].name } : null;
+}
+function recordVolleyMatch(info) {
+  const v = career.volley;
+  v.points += info.points || 0;
+  v.assists += info.assists || 0;
+  v.spikes += info.spikes || 0;
+  v.aces += info.aces || 0;
+  if (info.won) { v.streak = (v.streak || 0) + 1; v.bestStreak = Math.max(v.bestStreak || 0, v.streak); }
+  else v.streak = 0;
+  bumpChar(v.byChar, info.char || state.char, !!info.won);
+  saveCareer();
+  if (info.won) ach('vb_win');
+  if ((info.points || 0) >= 10) ach('vb_10pts');
+  if ((info.spikes || 0) >= 5) ach('vb_5spikes');
+  if (info.won && info.a === 11 && info.b === 0) ach('vb_shutout');
+  const rec = loadVolleyRec();
+  if ((rec.w || 0) >= 10) ach('vb_wins10');
+  const peak = Math.max(rec.peak || 0, rec.sr || 0);
+  if (peak >= 1400) ach('vb_super');
+  if (peak >= 1700) ach('vb_slayer');
+  if ((info.aces || 0) >= 1) ach('vb_ace');
+  if (info.won && Math.min(info.a || 0, info.b || 0) >= 10) ach('vb_deuce');
+  if ((info.assists || 0) >= 5) ach('vb_assist5');
+  if ((v.points || 0) >= 50) ach('vb_pts50');
+  if ((v.streak || 0) >= 3) ach('vb_streak3');
+}
+function auditAchievements() {
+  const rec = loadVolleyRec();
+  if ((rec.w || 0) >= 1) ach('vb_win');
+  if ((rec.w || 0) >= 10) ach('vb_wins10');
+  const vp = Math.max(rec.peak || 0, rec.sr || 0);
+  if (vp >= 1400) ach('vb_super');
+  if (vp >= 1700) ach('vb_slayer');
+  if ((career.volley.points || 0) >= 50) ach('vb_pts50');
+  const s = arenaSeason();
+  if ((s.wins || 0) >= 1) ach('ar_win');
+  if ((s.wins || 0) >= 10) ach('ar_wins10');
+  if ((s.kills || 0) >= 1) ach('ar_first');
+  const ap = Math.max(career.arena.peak || 0, getSR('player'));
+  if (ap > (career.arena.peak || 0)) { career.arena.peak = ap; saveCareer(); }
+  if (ap >= 1700) ach('ar_slayer');
+  if (Object.values(career.arena.byGun || {}).some((n) => n >= 25)) ach('ar_gun25');
+}
+
+let arenaMatch = null;
 let arenaPlayer = null;
 let arenaLoot = [];
 let arenaFeeds = [];
@@ -3566,8 +3692,14 @@ function arenaRespawn(f) {
   }
 }
 
+function markArenaHit(f, src) {
+  if (!f || !src || src === 'world') return;
+  f.hitBy = f.hitBy || {};
+  f.hitBy[src] = performance.now();
+}
 function hurtFighter(f, amt, src, wid) {
   if (!f || f.downT > 0 || arenaEnded) return;
+  markArenaHit(f, src);
   if (f.isPlayer) {
     const prev = state.hp;
     if (state.phase !== 'play' || state.downT > 0) return;
@@ -3597,6 +3729,25 @@ function arenaDown(victim, src, wid) {
   const killer = src === 'player' ? arenaPlayer : fighters.find((b) => b.id === src);
   if (killer && killer !== victim) killer.kills++;
   if (killer && killer.isPlayer && killer !== victim && wid && WEAPON_DEFS[wid]) { wKills[wid] = (wKills[wid] || 0) + 1; LS.set('tamakiWKills', wKills); } // arena kills count toward skins/slain too
+  if (arenaMatch && !state.spectate) {
+    const now = performance.now();
+    if (killer && killer.isPlayer && killer !== victim) {
+      if (now - (arenaMatch.lastKillAt || 0) < 4000) arenaMatch.multi++; else arenaMatch.multi = 1;
+      arenaMatch.lastKillAt = now;
+      if (arenaMatch.multi >= 2) ach('ar_double');
+      if (arenaMatch.multi >= 3) ach('ar_triple');
+      arenaMatch.streak++;
+      if (arenaMatch.streak > arenaMatch.bestStreak) arenaMatch.bestStreak = arenaMatch.streak;
+      if (arenaMatch.streak >= 5) ach('ar_streak5');
+      if (wid && WEAPON_DEFS[wid]) {
+        arenaMatch.guns[wid] = (arenaMatch.guns[wid] || 0) + 1;
+        if (AMMO_CLASS[wid] !== 'pistol') arenaMatch.nonPistol = true;
+      }
+      ach('ar_first');
+    }
+    if (victim.isPlayer) arenaMatch.streak = 0;
+    if (killer && killer !== victim && !killer.isPlayer && victim.hitBy && victim.hitBy.player && now - victim.hitBy.player < 5000) arenaMatch.assists++;
+  }
   if (victim.isPlayer) {
     state.downT = ARENA_RESPAWN; state.hp = 0;
     if (weaponHold) weaponHold.visible = false;
@@ -3659,6 +3810,7 @@ function startArena() {
     const p0 = farSpawn([{ x: 0, z: 0 }]);
     player.position.set(p0.x, 0, p0.z);
     used.push(player.position);
+    arenaMatch = { assists: 0, streak: 0, bestStreak: 0, multi: 0, lastKillAt: 0, guns: {}, nonPistol: false };
     arenaPlayer = {
       id: 'player', charId: state.char, name: displayName(), isPlayer: true, srKey: 'player',
       obj: player, h: 1.7, r: 0.45, downT: 0, kills: 0, deaths: 0, hp: 100, maxHp: 100, shield: 0,
@@ -3726,6 +3878,25 @@ function endArena() {
     if (arenaPlayer.kills > (s.best || 0)) s.best = arenaPlayer.kills;
     if (rows[0] === arenaPlayer) s.wins = (s.wins || 0) + 1;
     saveArenaSeason(s);
+    const m = arenaMatch || { assists: 0, bestStreak: 0, guns: {}, nonPistol: false };
+    career.arena.deaths = (career.arena.deaths || 0) + (arenaPlayer.deaths || 0);
+    career.arena.assists = (career.arena.assists || 0) + (m.assists || 0);
+    career.arena.streakBest = Math.max(career.arena.streakBest || 0, m.bestStreak || 0);
+    const srNow = getSR('player');
+    if (srNow > (career.arena.peak || 0)) career.arena.peak = srNow;
+    bumpChar(career.arena.byChar, state.char, rows[0] === arenaPlayer);
+    for (const g in (m.guns || {})) career.arena.byGun[g] = (career.arena.byGun[g] || 0) + m.guns[g];
+    saveCareer();
+    if (rows[0] === arenaPlayer) {
+      ach('ar_win');
+      if ((s.wins || 0) >= 10) ach('ar_wins10');
+      if (!m.nonPistol) ach('ar_pistol');
+      if ((arenaPlayer.deaths || 0) === 0) ach('ar_flawless');
+    }
+    if ((arenaPlayer.kills || 0) >= 10) ach('ar_10k');
+    if ((arenaPlayer.kills || 0) >= 4 && ((arenaPlayer.deaths || 0) === 0 || arenaPlayer.kills / arenaPlayer.deaths >= 2)) ach('ar_kd2');
+    if (Object.values(career.arena.byGun).some((n) => n >= 25)) ach('ar_gun25');
+    if ((career.arena.peak || 0) >= 1700) ach('ar_slayer');
     renderArenaRecord();
   }
   $('overtitle').textContent = state.spectate ? 'ARENA RESULTS' : (rows[0] && rows[0].isPlayer ? 'VICTORY' : 'ARENA OVER');
@@ -3924,6 +4095,7 @@ function showScreen(name) {
   curScreen = name;
   document.body.classList.toggle('inmenu', !!name);
   if (name) AU.setMusic('menu');
+  if (name === 'menu' || name === 'stats' || name === 'achievements') auditAchievements();
   if (name === 'stats') renderStats();
   if (name === 'armory') renderArmory();
   if (name === 'achievements') renderAch();
@@ -3935,17 +4107,75 @@ function showScreen(name) {
 }
 // ---------- stats page + 3D gun viewer ----------
 const viewer = { r: null, sc: null, cam: null, obj: null, id: 'm9', rotY: 0.6, rotX: 0.15, drag: null, vel: 0.4 };
+function noteWaveProgress() {
+  if (state.mode === 'arena' || state.mode === 'volley') return;
+  let dirty = false;
+  if ((state.wave || 0) > (career.wave.bestWave || 0)) { career.wave.bestWave = state.wave; dirty = true; }
+  if ((state.level || 0) > (career.wave.bestLevel || 0)) { career.wave.bestLevel = state.level; dirty = true; }
+  if (dirty) saveCareer();
+}
+function scard(label, value, extra) {
+  return `<div class="scard${extra && extra.cls ? ' ' + extra.cls : ''}">${extra && extra.body ? extra.body : `<small>${label}</small><b>${value}</b>${extra && extra.sub ? `<div class="sub">${extra.sub}</div>` : ''}`}</div>`;
+}
+function rankCard(label, sr, alsoBest) {
+  const t = srTier(sr), gold = t.id === 'slayer' ? ' tier-slayer' : '';
+  const sub = alsoBest != null && alsoBest !== sr ? `SR ${sr} · BEST ${alsoBest}` : `SR ${sr}`;
+  return scard(label, t.name, { cls: 'rank span2', body: `<small>${label}</small><div class="col"><b class="${gold}">${emblemHtml(sr)} ${t.name}</b><div class="sub">${sub}</div></div>` });
+}
+function heroCard(label, row) {
+  if (!row) return scard(label, '—', { cls: 'hero span2', body: `<div class="col"><small>${label}</small><b>—</b><div class="sub">Play 3 matches with a Guardian</div></div>` });
+  const wr = fmtWR(row.w, row.m);
+  const nm = CHAR_DEFS[row.id] ? CHAR_DEFS[row.id].name : row.id;
+  return scard(label, wr, { cls: 'hero span2', body: `${portraitImg(row.id)}<div class="col"><small>${label}</small><b>${wr}</b><div class="sub">${nm} · ${row.w}W / ${row.m}M</div></div>` });
+}
+function gunCard(label, g) {
+  if (!g) return scard(label, '—');
+  const img = thumbs[g.id] ? `<img alt="" src="${thumbs[g.id]}" style="width:36px;height:18px;object-fit:contain;vertical-align:middle">` : '';
+  return scard(label, g.name, { sub: (img ? img + ' ' : '') + g.n + ' kills' });
+}
+let statsTab = 'volley';
+const STAT_TABS = [['volley', 'SLIME BALL'], ['arena', 'ARENA'], ['wave', 'SLIME SLAYER']];
 function renderStats() {
-  const tot = Object.values(wKills).reduce((a, b) => a + b, 0);
-  $('statsum').innerHTML = [['BEST SCORE', +(localStorage.getItem('tamakiBest') || 0)], ['GAMES', +(localStorage.getItem('tamakiGames') || 0)], ['SLIMES SLAIN', +(localStorage.getItem('tamakiKills') || 0)], ['GUN KILLS', tot], ['ACHIEVEMENTS', ACH.filter((x) => achData[x[0]]).length + '/' + ACH.length]]
-    .map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('');
-  const list = $('statlist'); list.innerHTML = '';
-  const maxK = Math.max(1, ...WPN_ORDER.map((id) => wKills[id] || 0));
-  for (const id of WPN_ORDER.slice().sort((x, y) => (wKills[y] || 0) - (wKills[x] || 0))) {
-    const el = document.createElement('div'); el.className = 'srowgun';
-    el.innerHTML = (thumbs[id] ? `<img alt="" src="${thumbs[id]}">` : '') + `<span><b>${WEAPON_DEFS[id].name}</b><i style="width:${((wKills[id] || 0) / maxK) * 100}%"></i></span><em>${wKills[id] || 0}</em>`;
-    list.appendChild(el);
+  auditAchievements();
+  const tabs = $('stattabs'), grid = $('statgrid');
+  if (!tabs || !grid) return;
+  tabs.innerHTML = STAT_TABS.map(([id, lab]) => `<button data-stab="${id}" class="${id === statsTab ? 'on' : ''}">${lab}</button>`).join('');
+  tabs.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => { statsTab = b.dataset.stab; AU.uiTap(); renderStats(); }));
+  let html = '';
+  if (statsTab === 'volley') {
+    const rec = loadVolleyRec();
+    const m = (rec.w || 0) + (rec.l || 0);
+    const v = career.volley;
+    const wr = charWR(v.byChar);
+    html = scard('MATCHES', m) + scard('WINS', rec.w || 0) + scard('LOSSES', rec.l || 0) + scard('WIN RATE', fmtWR(rec.w || 0, m))
+      + scard('POINTS SCORED', v.points || 0) + scard('ASSISTS', v.assists || 0) + scard('SPIKES', v.spikes || 0) + scard('ACES', v.aces || 0)
+      + rankCard('CURRENT RANK', rec.sr || 1000, rec.peak || rec.sr || 1000)
+      + heroCard('HIGHEST WIN RATE', wr.hi) + heroCard('LOWEST WIN RATE', wr.lo)
+      + scard('BEST WIN STREAK', v.bestStreak || 0, { cls: 'span2' });
+  } else if (statsTab === 'arena') {
+    const s = arenaSeason();
+    const m = s.matches || 0, w = s.wins || 0, l = Math.max(0, m - w);
+    const deaths = career.arena.deaths || 0, kills = s.kills || 0;
+    const kd = deaths ? (Math.round((kills / deaths) * 100) / 100).toFixed(2).replace(/\.00$/, '') : (kills ? String(kills) + '.0' : '—');
+    const wr = charWR(career.arena.byChar);
+    const gun = favGunFrom(career.arena.byGun, wKills);
+    const sr = getSR('player'), peak = Math.max(career.arena.peak || 0, sr);
+    html = scard('MATCHES', m) + scard('WINS', w) + scard('LOSSES', l) + scard('WIN RATE', fmtWR(w, m))
+      + scard('KILLS', kills) + scard('DEATHS', deaths) + scard('K/D', kd) + scard('ASSISTS', career.arena.assists || 0)
+      + gunCard('MOST USED GUN', gun) + scard('BEST KILLSTREAK', career.arena.streakBest || 0)
+      + rankCard('SR RANK', sr, peak)
+      + heroCard('HIGHEST WIN RATE', wr.hi) + heroCard('LOWEST WIN RATE', wr.lo);
+  } else {
+    const best = +(localStorage.getItem('tamakiBest') || 0);
+    const games = +(localStorage.getItem('tamakiGames') || 0);
+    const slain = +(localStorage.getItem('tamakiKills') || 0);
+    const gun = favGunFrom(career.wave.byGun, wKills);
+    html = scard('BEST WAVE', career.wave.bestWave || 0) + scard('HIGHEST LEVEL', career.wave.bestLevel || 0)
+      + scard('BEST SCORE', best) + scard('SLIMES SLAIN', slain)
+      + scard('TOTAL RUNS', games) + gunCard('FAVORITE GUN', gun)
+      + scard('BOSSES SLAIN', career.wave.bosses || 0) + scard('POWERS BOUGHT', career.wave.powers || 0);
   }
+  grid.innerHTML = html;
 }
 const CLASS_TABS = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'explosive'];
 const CLASS_TAB_LABEL = { pistol: 'PISTOLS', smg: 'SMGs', rifle: 'RIFLES', shotgun: 'SHOTGUNS', sniper: 'SNIPERS', explosive: 'EXPLOSIVES' };
@@ -4044,13 +4274,37 @@ function renderViewer(dt) {
   viewer.obj.rotation.set(viewer.rotX, viewer.rotY, 0);
   viewer.r.render(viewer.sc, viewer.cam);
 }
+const ACH_GROUPS = { volley: 'SLIME BALL', arena: 'ARENA', wave: 'SLIME SLAYER' };
+let achTab = 'all';
+function achGroup(a) { return a[3] || 'wave'; }
 function renderAch() {
-  const got = ACH.filter((a) => achData[a[0]]).length;
-  $('achcount').textContent = got + ' / ' + ACH.length + ' unlocked';
-  $('achlist').innerHTML = ACH.map(([id, nm, desc]) => {
+  auditAchievements();
+  const groups = ['all', 'volley', 'arena', 'wave'];
+  const tabs = $('achtabs');
+  if (tabs) {
+    tabs.innerHTML = groups.map((g) => {
+      const lab = g === 'all' ? 'ALL' : ACH_GROUPS[g];
+      const set = ACH.filter((a) => g === 'all' || achGroup(a) === g);
+      const n = set.filter((a) => achData[a[0]]).length;
+      return `<button data-atab="${g}" class="${g === achTab ? 'on' : ''}">${lab} ${n}/${set.length}</button>`;
+    }).join('');
+    tabs.querySelectorAll('[data-atab]').forEach((b) => b.addEventListener('click', () => { achTab = b.dataset.atab; AU.uiTap(); renderAch(); }));
+  }
+  const vis = ACH.filter((a) => achTab === 'all' || achGroup(a) === achTab);
+  const got = vis.filter((a) => achData[a[0]]).length;
+  $('achcount').textContent = got + ' / ' + vis.length + ' unlocked' + (achTab === 'all' ? '' : ' · ' + ACH_GROUPS[achTab]);
+  const card = ([id, nm, desc]) => {
     const d = achData[id];
     return `<div class="ach ${d ? 'got' : ''}"><div class="ico">${d ? '🏆' : '🔒'}</div><div><b>${nm}</b><span>${desc}</span>${d ? `<em>Earned ${new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</em>` : '<em class="no">Not earned yet</em>'}</div></div>`;
-  }).join('');
+  };
+  if (achTab === 'all') {
+    $('achlist').innerHTML = ['volley', 'arena', 'wave'].map((g) => {
+      const set = ACH.filter((a) => achGroup(a) === g);
+      return `<div class="achsec">${ACH_GROUPS[g]}</div>` + set.map(card).join('');
+    }).join('');
+  } else {
+    $('achlist').innerHTML = vis.map(card).join('');
+  }
 }
 window.__viewer = viewer;
 function goMenu() {
@@ -4064,7 +4318,10 @@ function goMenu() {
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
   for (const c of coins) scene.remove(c.mesh); coins.length = 0;
   clearDrops(); auraRing.visible = false; pulseRing.visible = false;
-  if (state.phase === 'play' || state.phase === 'pause' || state.phase === 'shop') localStorage.setItem('tamakiKills', +(localStorage.getItem('tamakiKills') || 0) + state.kills);
+  if (state.phase === 'play' || state.phase === 'pause' || state.phase === 'shop') {
+    localStorage.setItem('tamakiKills', +(localStorage.getItem('tamakiKills') || 0) + state.kills);
+    noteWaveProgress();
+  }
   state.kills = 0;
   spawnQueue = []; closeWheel(false);
   ['over', 'paused', 'shop'].forEach((id) => $(id).classList.add('hidden'));
@@ -4228,7 +4485,7 @@ document.querySelectorAll('[data-map]').forEach((b) => b.addEventListener('click
 
 setRankKit({ tiers: SR_TIERS, srTier, emblemHtml });
 VB = createVolley({ scene, camera, renderer, charCache, CHAR_DEFS, input, keys, playAction, $, AU, state, hemi, sun, mapRoot, Q,
-  slimeProto, getPlayer: () => player, getCurChar: () => curChar, setCharacter, applyMapEnv, hideWeapon: () => { if (weaponHold) weaponHold.visible = false; } });
+  slimeProto, getPlayer: () => player, getCurChar: () => curChar, setCharacter, applyMapEnv, hideWeapon: () => { if (weaponHold) weaponHold.visible = false; }, recordVolleyMatch });
 $('vagain').addEventListener('click', () => { AU.uiTap(); startGame(); });
 $('vmenu').addEventListener('click', () => { AU.uiTap(); goMenu(); });
 function frame(now) {
