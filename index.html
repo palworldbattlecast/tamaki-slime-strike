@@ -648,6 +648,29 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
   #achcount{margin:0 0 3px;font-size:10px}
 }
 
+
+/* ---- STAGE (club) screen: transparent overlay over the 3D scene + mini player ---- */
+#stage-screen{background:none!important;pointer-events:none;justify-content:flex-end;align-items:center}
+#stage-screen .backbtn,#stageplayer{pointer-events:auto}
+#stagehint{position:absolute;top:calc(14px + var(--st));right:calc(16px + var(--sr));font-size:10px;font-weight:900;letter-spacing:.16em;color:#fff;opacity:.55;text-shadow:0 1px 3px rgba(0,0,0,.8);animation:hintfade 6s forwards}
+@keyframes hintfade{0%,70%{opacity:.6}100%{opacity:0}}
+#stageplayer{position:relative;display:flex;align-items:center;gap:14px;margin-bottom:calc(10px + var(--sb));padding:7px 14px 10px;border-radius:18px;background:rgba(14,6,34,.72);border:2px solid rgba(255,255,255,.5);box-shadow:0 0 22px rgba(138,43,226,.55);color:#fff;max-width:min(560px,92vw);overflow:hidden;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#spinfo{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+#spmeta{min-width:0;text-align:left}
+#sptitle{display:block;font-size:14px;letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spmeta small{display:block;font-size:9px;font-weight:800;letter-spacing:.12em;opacity:.75}
+#spteq{display:flex;align-items:flex-end;gap:2px;width:20px;height:20px;flex:0 0 auto}
+#spteq i{display:block;width:3px;height:20%;background:#ff2bd6;border-radius:1px}
+#spteq.on i{animation:eqb .7s ease-in-out infinite alternate}
+#spteq i:nth-child(2){background:#20e8ff;animation-delay:.15s!important}#spteq i:nth-child(3){background:#8a5bff;animation-delay:.3s!important}#spteq i:nth-child(4){background:#ff2050;animation-delay:.45s!important}
+@keyframes eqb{from{height:20%}to{height:100%}}
+#spbtns{display:flex;gap:7px;flex:0 0 auto}
+#spbtns button{width:46px;height:34px;border-radius:12px;border:2px solid #fff;background:linear-gradient(180deg,#b57bff,#6a2bd8);color:#fff;font-weight:900;font-size:13px;letter-spacing:-.05em;font-family:inherit;padding:0}
+#spbtns button#spplay{width:56px;background:linear-gradient(180deg,#ff7ae6,#c01aa0)}
+#spbtns button:active{transform:translateY(2px)}
+#spbarwrap{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.18)}
+#spbar{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2bd6,#20e8ff)}
+@media (max-height:430px){#stageplayer{padding:5px 12px 8px;gap:10px;margin-bottom:calc(6px + var(--sb))}#sptitle{font-size:12px}#spbtns button{height:30px;width:42px}#spbtns button#spplay{width:50px}}
 </style>
 </head>
 <body>
@@ -836,8 +859,11 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
 </div>
 <div id="stage-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel widepanel" id="stagepanel"><h1>STAGE</h1>
-    <div id="stagestub"><div class="sg-ico">🪩</div><p>The club dance floor is on its way.</p><p class="sg-sub">All seven guardians, flashing lights and a live music player — coming soon.</p></div>
+  <div id="stagehint">DRAG TO LOOK AROUND</div>
+  <div id="stageplayer">
+    <div id="spinfo"><span id="spteq"><i></i><i></i><i></i><i></i></span><div id="spmeta"><b id="sptitle">MENU THEME</b><small><span id="sptime">0:00</span> · TRACK <span id="spnum">1/5</span></small></div></div>
+    <div id="spbtns"><button id="spprev" aria-label="Previous song">◀◀</button><button id="spplay" aria-label="Play or pause">❚❚</button><button id="spnext" aria-label="Next song">▶▶</button></div>
+    <div id="spbarwrap"><i id="spbar"></i></div>
   </div>
 </div>
 <div id="wheel" class="hidden"><div id="wring"><div id="wcenter">WEAPONS</div></div></div>
