@@ -266,6 +266,24 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .mbtn.play.arena{background:linear-gradient(180deg,#ff8a6a,#e23d4d);color:#fff;text-shadow:0 2px 0 rgba(80,0,20,.45)}
 .mbtn.spec{background:linear-gradient(180deg,#7ee0ff,#3a8bff);color:#0a2040;text-shadow:none}
 .mbtn.prof{background:linear-gradient(180deg,#e8c4ff,#9b5de5)}
+#moderow{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:inherit}
+#moderow .mbtn{padding-left:4px;padding-right:4px;white-space:nowrap;font-size:15px;letter-spacing:.05em}
+.mbtn.vball{background:linear-gradient(180deg,#ffd36a,#ff7a9a 55%,#a45cff);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#vhud{position:fixed;top:calc(6px + var(--st));left:0;right:0;display:grid;grid-template-columns:1fr 62px 1fr;align-items:start;z-index:6;pointer-events:none;font-weight:900}
+#vhud .vteam{display:flex;align-items:center;gap:8px;background:rgba(30,10,40,.55);border:2px solid rgba(255,255,255,.7);border-radius:14px;padding:4px 10px;white-space:nowrap}
+#vhud .vteam b{font-size:10px;letter-spacing:.06em;opacity:.95}
+#vhud .vteam span{font-size:24px;line-height:1;min-width:26px;text-align:center}
+#vta{grid-column:1;justify-self:end}#vtb{grid-column:3;justify-self:start}#vta span{color:#5dff9a}#vtb span{color:#ff8a6a}
+#vhud .vteam.srv{box-shadow:0 0 0 2px #ffd36a,0 0 14px rgba(255,200,90,.8)}
+#vhud .vteam.srv b::after{content:' 🏐'}
+#vmid{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-size:10px;letter-spacing:.14em;white-space:nowrap;text-shadow:0 2px 0 #000}
+#vmsg{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.6);font-size:34px;font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 3px 0 #3a1050,0 0 18px rgba(255,140,200,.8);opacity:0;pointer-events:none;z-index:6;transition:opacity .18s,transform .18s;white-space:nowrap}
+#vmsg.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#vmsg.serve{font-size:22px}#vmsg.good{color:#7dffb0}#vmsg.bad{color:#ffb08a}#vmsg.spike{color:#ffe36a;font-size:40px}
+#vhit{position:fixed;right:calc(30px + var(--sr));bottom:calc(46px + var(--sb));width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,220,120,.85),rgba(255,110,140,.6));border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;letter-spacing:.08em;pointer-events:auto;touch-action:none;z-index:5;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#vhit.on{transform:scale(.92);filter:brightness(1.25)}
+#vjump{position:fixed;right:calc(156px + var(--sr));bottom:calc(40px + var(--sb));width:70px;height:70px;border-radius:50%;background:rgba(120,90,255,.45);border:3px solid rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;pointer-events:auto;touch-action:none;z-index:5}
+#vjump:active{filter:brightness(1.3)}
 #mappick{grid-column:1;display:flex;gap:6px;align-items:center;justify-content:flex-end;margin:-4px 0 0}
 @media (max-height:430px){#menu .mgrid{gap:7px;margin-top:6px}}
 #mappick+#arenarecord{grid-column:2;align-self:center;text-align:left;margin:-4px 0 0;font-size:10px;letter-spacing:.06em}
@@ -483,12 +501,17 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="swap" class="hidden">SWAP</div>
 <div id="auto" class="hidden on">AUTO</div>
 <div id="fire" class="hidden">FIRE</div>
+<div id="vhud" class="hidden"><div id="vta" class="vteam"><b id="vna">YOU</b><span id="vsa">0</span></div><div id="vmid">FIRST TO 11</div><div id="vtb" class="vteam"><span id="vsb">0</span><b id="vnb">CPU</b></div></div>
+<div id="vmsg"></div>
+<div id="vjump" class="hidden">JUMP</div>
+<div id="vhit" class="hidden">HIT</div>
+<div id="vwin" class="screen hidden"><h1 id="vwint">YOU WIN!</h1><h2 id="vwins">11 – 7</h2><div class="pbrow"><button id="vagain" class="btn">PLAY AGAIN</button><button id="vmenu" class="btn ghost">MAIN MENU</button></div></div>
 <div id="start" class="screen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
   <h1>CHOOSE YOUR FIGHTER</h1><h2 id="startmode">Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
   <div id="startsr"></div>
-  <p>Left thumb: drag to move · AUTO aims and fires</p>
-  <p>Hold FIRE to shoot · SWAP guns · RELOAD or R · pause at the top</p>
+  <p id="hint1">Left thumb: drag to move · AUTO aims and fires</p>
+  <p id="hint2">Hold FIRE to shoot · SWAP guns · RELOAD or R · pause at the top</p>
   <div id="chars">
     <button data-char="tamaki" class="on">TAMAKI</button>
     <button data-char="ruby">RUBY</button>
@@ -541,8 +564,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="menu" class="menuscreen hidden">
   <h1 class="logo mlogo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span></h1>
   <div class="mgrid">
-    <button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button>
-    <button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button>
+    <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button><button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button><button class="mbtn play vball" data-mode="volley" data-go="start">🏐 SLIME BALL</button></div>
     <div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 CHRISTMAS</button></div>
     <div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div>
     <button class="mbtn spec" data-go="spectate">👁 SPECTATE</button>

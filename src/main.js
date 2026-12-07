@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as AU from './audio.js';
+import { createVolley } from './volley.js';
 import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
 
 const Q = new URLSearchParams(location.search);
@@ -262,7 +263,7 @@ const state = {
   slots: ['m9'], equipped: 'm9', ammo: {}, upg: {}, shopT: 0, pending: null, shield: 0, shieldMax: 0, hitT: 99, emoting: false,
   boost: {}, shStep: -1, waveBonus: 0,
   charmT: 0, charmFrom: null, charmImmune: 0, sleepT: 0, statusImmune: 0,
-  mode: (Q.has('spectate') || Q.has('arena') || Q.get('mode') === 'arena') ? 'arena' : 'wave',
+  mode: (Q.has('spectate') || Q.has('arena') || Q.get('mode') === 'arena') ? 'arena' : (Q.get('mode') === 'volley' || Q.has('volley')) ? 'volley' : 'wave',
   spectate: Q.has('spectate'), downT: 0, arenaT: 0,
   xp: 0, level: 1,
   poisonT: 0, poisonTick: 0, freezeT: 0, chill: [], fireT: 0,
@@ -277,6 +278,7 @@ function resetAmmo() {
 }
 resetAmmo();
 window.__game = state;
+let VB = null; // Slime Ball mode controller
 
 const charCache = {}; // id -> {gltf, model, mixer, actions, hand, ready}
 const weaponMeshes = {};
@@ -1065,6 +1067,7 @@ const keys = {};
 window.addEventListener('keydown', (e) => {
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   keys[e.code] = true;
+  if (VB && VB.active) { if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); return; }
   if (e.code === 'Space') input.fire = true;
   if (e.code === 'KeyP') togglePause();
   if (e.code === 'KeyE' || e.code === 'KeyQ') {
@@ -1099,6 +1102,18 @@ function playControls(on) {
 }
 
 function startGame() {
+  if (state.mode === 'volley' && VB) {
+    clearArena(true);
+    for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
+    for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
+    clearOrbs(); clearPowers(); clearDrops(); clearStatuses(true);
+    ['start', 'over', 'paused', 'shop'].forEach((id) => $(id).classList.add('hidden'));
+    showScreen(null); closeWheel(false); playControls(false);
+    marker.visible = false; laser.visible = false; bubble.visible = false; auraRing.visible = false; pulseRing.visible = false;
+    AU.pauseMusic(false);
+    VB.start();
+    return;
+  }
   clearArena(true);
   for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
@@ -1661,6 +1676,7 @@ function requestReload() {
 function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 
 function update(dt) {
+  if (VB && VB.active) { VB.update(dt); return; }
   const playing = state.phase === 'play';
   const alive = playing && state.downT <= 0 && !state.spectate;
 
@@ -3282,9 +3298,12 @@ function renderSpecLobby() {
   }).join('');
 }
 function refreshStartScreen() {
-  const mode = state.mode === 'arena' ? 'ARENA' : 'WAVE MODE';
+  const mode = state.mode === 'arena' ? 'ARENA' : state.mode === 'volley' ? 'SLIME BALL' : 'WAVE MODE';
   const sm = $('startmode'); if (sm) sm.textContent = mode + '  ·  Tamaki : Slime Slayer';
-  const sb = $('startbtn'); if (sb && !sb.disabled) sb.textContent = state.mode === 'arena' ? 'START ARENA' : 'START WAVE';
+  const vb = state.mode === 'volley', h1 = $('hint1'), h2 = $('hint2');
+  if (h1) { h1.dataset.orig = h1.dataset.orig || h1.textContent; h1.textContent = vb ? '2v2 beach volleyball · you + an AI teammate · rally to 11, win by 2' : h1.dataset.orig; }
+  if (h2) { h2.dataset.orig = h2.dataset.orig || h2.textContent; h2.textContent = vb ? 'Drag to move · HIT near the ball (Space) · push toward the net + HIT to send it over · HIT high at the net = SPIKE · JUMP (J/Shift) to block' : h2.dataset.orig; }
+  const sb = $('startbtn'); if (sb && !sb.disabled) sb.textContent = state.mode === 'arena' ? 'START ARENA' : state.mode === 'volley' ? 'START SLIME BALL' : 'START WAVE';
   const sr = getSR('player'), tier = srTier(sr);
   const box = $('startsr');
   if (box) box.innerHTML = `${emblemHtml(sr, 'lg')} <span>YOUR SR ${sr}</span> <span class="${tier.id === 'slayer' ? 'tier-slayer' : ''}">${tier.name}</span>`;
@@ -3452,6 +3471,7 @@ function renderAch() {
 }
 window.__viewer = viewer;
 function goMenu() {
+  if (VB && VB.active) VB.stop();
   clearArena();
   const ot = $('overtitle'); if (ot) ot.textContent = 'GAME OVER';
   const os = $('oversub'); if (os) os.classList.remove('hidden');
@@ -3623,6 +3643,10 @@ async function switchMap(id) {
 }
 document.querySelectorAll('[data-map]').forEach((b) => b.addEventListener('click', () => switchMap(b.dataset.map)));
 
+VB = createVolley({ scene, camera, renderer, charCache, CHAR_DEFS, input, keys, playAction, $, AU, state, hemi, sun, mapRoot, Q,
+  getPlayer: () => player, getCurChar: () => curChar, setCharacter, applyMapEnv, hideWeapon: () => { if (weaponHold) weaponHold.visible = false; } });
+$('vagain').addEventListener('click', () => { AU.uiTap(); startGame(); });
+$('vmenu').addEventListener('click', () => { AU.uiTap(); goMenu(); });
 function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (wheel.open && state.phase === 'play') dt *= 0.12;
