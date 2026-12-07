@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as AU from './audio.js';
-import { createVolley } from './volley.js';
+import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt } from './volley.js';
 import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
 
 const Q = new URLSearchParams(location.search);
@@ -3347,7 +3347,13 @@ function refreshStartScreen() {
   const sb = $('startbtn'); if (sb && !sb.disabled) sb.textContent = state.mode === 'arena' ? 'START ARENA' : state.mode === 'volley' ? 'START SLIME BALL' : 'START WAVE';
   const sr = getSR('player'), tier = srTier(sr);
   const box = $('startsr');
-  if (box) box.innerHTML = `${emblemHtml(sr, 'lg')} <span>YOUR SR ${sr}</span> <span class="${tier.id === 'slayer' ? 'tier-slayer' : ''}">${tier.name}</span>`;
+  if (box) {
+    if (vb) {
+      const rec = loadVolleyRec(), r = volleyRankAt(rec.rp);
+      const nxt = r.next != null ? ` · ${r.next - r.rp} TO NEXT` : '';
+      box.innerHTML = `<span style="color:${r.tier.color};font-weight:900">● ${r.name}</span> <span>${r.rp} RP</span><span>${nxt}</span>`;
+    } else box.innerHTML = `${emblemHtml(sr, 'lg')} <span>YOUR SR ${sr}</span> <span class="${tier.id === 'slayer' ? 'tier-slayer' : ''}">${tier.name}</span>`;
+  }
   document.querySelectorAll('#chars button').forEach((b) => {
     const id = b.dataset.char;
     const val = getSR(id);
@@ -3415,7 +3421,7 @@ function showScreen(name) {
   if (name === 'armory') renderArmory();
   if (name === 'achievements') renderAch();
   if (name === 'settings') syncAudioButtons();
-  if (name === 'menu') renderArenaRecord();
+  if (name === 'menu') { renderArenaRecord(); paintVolleyRank(); }
   if (name === 'start') { state.spectate = false; refreshStartScreen(); }
   if (name === 'profile') renderProfile();
   if (name === 'spectate') renderSpecLobby();
@@ -3685,7 +3691,7 @@ async function switchMap(id) {
 document.querySelectorAll('[data-map]').forEach((b) => b.addEventListener('click', () => switchMap(b.dataset.map)));
 
 VB = createVolley({ scene, camera, renderer, charCache, CHAR_DEFS, input, keys, playAction, $, AU, state, hemi, sun, mapRoot, Q,
-  getPlayer: () => player, getCurChar: () => curChar, setCharacter, applyMapEnv, hideWeapon: () => { if (weaponHold) weaponHold.visible = false; } });
+  slimeProto, getPlayer: () => player, getCurChar: () => curChar, setCharacter, applyMapEnv, hideWeapon: () => { if (weaponHold) weaponHold.visible = false; } });
 $('vagain').addEventListener('click', () => { AU.uiTap(); startGame(); });
 $('vmenu').addEventListener('click', () => { AU.uiTap(); goMenu(); });
 function frame(now) {

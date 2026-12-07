@@ -2,6 +2,62 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+const ROMAN = { 3: 'III', 2: 'II', 1: 'I' };
+export const VOLLEY_TIERS = [
+  { id: 'puddle', name: 'PUDDLE', color: '#9fd9ff', divisions: 3 },
+  { id: 'droplet', name: 'DROPLET', color: '#5ec8ff', divisions: 3 },
+  { id: 'splash', name: 'SPLASH', color: '#2ea4ff', divisions: 3 },
+  { id: 'wave', name: 'WAVE', color: '#2ee0c5', divisions: 3 },
+  { id: 'tidal', name: 'TIDAL', color: '#4b7cff', divisions: 3 },
+  { id: 'tsunami', name: 'TSUNAMI', color: '#7a5cff', divisions: 3 },
+  { id: 'king', name: 'SLIME KING', color: '#ffd24a', divisions: 1 },
+];
+const DIV_RP = 100, VOLLEY_LS = 'tamakiVolley';
+
+export function loadVolleyRec() {
+  try {
+    const r = JSON.parse(localStorage.getItem(VOLLEY_LS) || '{}');
+    return { w: r.w | 0, l: r.l | 0, rp: Math.max(0, r.rp | 0), peak: r.peak | 0 };
+  } catch { return { w: 0, l: 0, rp: 0, peak: 0 }; }
+}
+export function saveVolleyRec(r) { localStorage.setItem(VOLLEY_LS, JSON.stringify(r)); }
+
+export function volleyRankAt(rp) {
+  rp = Math.max(0, rp | 0);
+  let lo = 0;
+  const last = VOLLEY_TIERS[VOLLEY_TIERS.length - 1];
+  for (const t of VOLLEY_TIERS) {
+    for (let d = t.divisions; d >= 1; d--) {
+      const top = t === last && d === 1;
+      const hi = top ? Infinity : lo + DIV_RP;
+      if (rp < hi || top) {
+        const name = t.divisions > 1 ? `${t.name} ${ROMAN[d]}` : t.name;
+        return { tier: t, div: t.divisions > 1 ? d : 0, name, rp, lo, hi, next: top ? null : hi };
+      }
+      lo += DIV_RP;
+    }
+  }
+}
+export function volleySkill(rp) { return Math.max(0, Math.min(1, (rp || 0) / (18 * DIV_RP))); }
+
+export function applyVolleyResult(won, a, b) {
+  const rec = loadVolleyRec();
+  const before = volleyRankAt(rec.rp);
+  const margin = Math.abs(a - b), close = Math.min(a, b) >= 9;
+  const d = won ? (20 + Math.min(14, margin * 2) + (close ? 6 : 0)) : -(close ? 6 : Math.min(a, b) >= 6 ? 9 : 12);
+  rec.rp = Math.max(0, rec.rp + d);
+  if (won) rec.w++; else rec.l++;
+  if (rec.rp > (rec.peak || 0)) rec.peak = rec.rp;
+  saveVolleyRec(rec);
+  const after = volleyRankAt(rec.rp);
+  return { rec, before, after, delta: after.rp - before.rp, promo: after.name === before.name ? 0 : (after.rp >= before.rp ? 1 : -1) };
+}
+export function paintVolleyRank() {
+  const r = volleyRankAt(loadVolleyRec().rp);
+  const btn = document.getElementById('vrankbtn');
+  if (btn) { btn.textContent = r.name; btn.style.color = r.tier.color; }
+}
+
 export function createVolley(D) {
   const { scene, camera, renderer, charCache, CHAR_DEFS, input, keys, playAction, $, AU, state, hemi, sun, mapRoot } = D;
   const G = 9.0, NET_TOP = 2.35, BR = 0.36, CX = 8, CZ = 4, WIN = 11, NZ = 4.9;
@@ -43,25 +99,10 @@ export function createVolley(D) {
     }, rep);
   }
 
-  // ---------- slime faces ----------
-  const FACES = {};
-  function face(name, draw) {
-    FACES[name] = canvasTex(128, 128, (g) => {
-      g.lineCap = 'round'; g.lineJoin = 'round';
-      draw(g);
-    });
-  }
-  const eye = (g, x, y, rx = 9, ry = 13) => { g.fillStyle = '#10142a'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - rx * 0.3, y - ry * 0.4, rx * 0.38, 0, 7); g.fill(); };
-  const blush = (g) => { g.fillStyle = 'rgba(255,120,170,.55)'; g.beginPath(); g.ellipse(26, 80, 11, 6, 0, 0, 7); g.ellipse(102, 80, 11, 6, 0, 0, 7); g.fill(); };
-  face('happy', (g) => { eye(g, 44, 58); eye(g, 84, 58); blush(g); g.strokeStyle = '#10142a'; g.lineWidth = 5; g.beginPath(); g.arc(64, 78, 12, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); });
-  face('hit', (g) => { g.strokeStyle = '#10142a'; g.lineWidth = 6; g.beginPath(); g.moveTo(34, 48); g.lineTo(50, 58); g.lineTo(34, 68); g.moveTo(94, 48); g.lineTo(78, 58); g.lineTo(94, 68); g.stroke(); blush(g); g.fillStyle = '#10142a'; g.beginPath(); g.ellipse(64, 86, 10, 9, 0, 0, 7); g.fill(); g.fillStyle = '#ff6a8a'; g.beginPath(); g.ellipse(64, 90, 6, 4, 0, 0, 7); g.fill(); });
-  face('wow', (g) => { eye(g, 44, 56, 11, 15); eye(g, 84, 56, 11, 15); g.strokeStyle = '#10142a'; g.lineWidth = 5; g.beginPath(); g.ellipse(64, 88, 6, 8, 0, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(32, 34); g.lineTo(52, 30); g.moveTo(96, 34); g.lineTo(76, 30); g.stroke(); });
-  face('dizzy', (g) => { g.strokeStyle = '#10142a'; g.lineWidth = 6; for (const x of [44, 84]) { g.beginPath(); g.moveTo(x - 9, 49); g.lineTo(x + 9, 67); g.moveTo(x + 9, 49); g.lineTo(x - 9, 67); g.stroke(); } g.lineWidth = 4; g.beginPath(); for (let i = 0; i <= 8; i++) g.lineTo(48 + i * 4, 86 + (i % 2 ? 4 : -2)); g.stroke(); });
-  face('fierce', (g) => { eye(g, 44, 60, 9, 11); eye(g, 84, 60, 9, 11); g.strokeStyle = '#10142a'; g.lineWidth = 6; g.beginPath(); g.moveTo(30, 40); g.lineTo(54, 48); g.moveTo(98, 40); g.lineTo(74, 48); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(50, 86); g.lineTo(78, 86); g.stroke(); });
-  face('smug', (g) => { g.strokeStyle = '#10142a'; g.lineWidth = 6; g.beginPath(); g.arc(44, 62, 9, Math.PI * 1.1, Math.PI * 1.9); g.arc(84, 62, 9, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); blush(g); g.lineWidth = 5; g.beginPath(); g.moveTo(52, 82); g.quadraticCurveTo(66, 90, 80, 78); g.stroke(); });
+  function setFace() {}
 
   // ---------- build the beach ----------
-  let skyMat, waterMat, ballG, body, faceMesh, ballShadow, marker, puff, torches = [];
+  let skyMat, waterMat, ballG, body, ballShadow, marker, puff, torches = [];
   function build() {
     built = true;
     // sky dome (gradient + low sun)
@@ -178,21 +219,25 @@ export function createVolley(D) {
       torches.push({ fl, gl, ph: Math.random() * 6 });
     }
 
-    // ball: blue slime
-    const sg = new THREE.SphereGeometry(BR, 28, 20); const pa = sg.attributes.position;
-    for (let i = 0; i < pa.count; i++) {
-      let x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const t = y / BR;
-      if (t > 0) { const k = 1 - 0.38 * Math.pow(t, 3); x *= k; z *= k; y *= 1 + 0.32 * Math.pow(t, 4); } else y *= 0.86;
-      pa.setXYZ(i, x, y, z);
-    }
-    sg.computeVertexNormals();
+    // ball: official in-game blue slime model, scaled to volleyball size and centered on the hitbox
     ballG = new THREE.Group(); root.add(ballG);
     body = new THREE.Group(); ballG.add(body);
-    body.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x3f8dff, roughness: 0.16, metalness: 0.05, emissive: 0x0d2e7a, emissiveIntensity: 0.7 })));
-    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
-    hl.scale.set(1, 0.6, 0.4); hl.position.set(-0.17, 0.2, 0.26); body.add(hl);
-    faceMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), new THREE.MeshBasicMaterial({ map: FACES.happy, transparent: true, depthWrite: false }));
-    faceMesh.position.set(0, -0.02, BR + 0.012); faceMesh.renderOrder = 2; body.add(faceMesh);
+    const proto = D.slimeProto && D.slimeProto.blue;
+    if (proto) {
+      const slime = proto.clone(true);
+      slime.traverse((o) => { if (o.isMesh && o.material) o.material = o.material.clone(); });
+      body.add(slime);
+      slime.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(slime), sz = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
+      slime.position.x -= ctr.x; slime.position.y -= ctr.y; slime.position.z -= ctr.z;
+      const s = (2 * BR) / Math.max(sz.x, sz.y, sz.z, 0.01);
+      body.scale.setScalar(s);
+      // body.scale is also used for squash, so bake the fit into the slime itself
+      slime.scale.multiplyScalar(s);
+      body.scale.setScalar(1);
+    } else {
+      body.add(new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.MeshStandardMaterial({ color: 0x3f8dff, roughness: 0.3 })));
+    }
     const shTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(40,10,40,.55)'); gr.addColorStop(1, 'rgba(40,10,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
     ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false })); root.add(ballShadow);
     marker = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5dff9a, transparent: true, opacity: 0.85, depthWrite: false })); root.add(marker);
@@ -247,7 +292,7 @@ export function createVolley(D) {
   const team = [[], []];
   let all = [];
   function makeEnt(ch, obj, isPlayer, t, name) {
-    const c = { ch, obj, isPlayer, team: t, name, y: 0, vy: 0, anim: null, cd: 0, loco: null, mode: 'defend', tx: obj.position.x, tz: obj.position.z, react: 0, err: { x: 0, z: 0 }, whiff: false, bones: findBones(ch), dtAnim: 0, speed: isPlayer ? 5.7 : t === 0 ? 4.7 : 4.4 };
+    const c = { ch, obj, isPlayer, team: t, name, y: 0, vy: 0, anim: null, cd: 0, loco: null, mode: 'defend', tx: obj.position.x, tz: obj.position.z, react: 0, err: { x: 0, z: 0 }, whiff: false, bones: findBones(ch), dtAnim: 0, speed: isPlayer ? 5.7 : t === 0 ? 4.55 + 0.35 * (V.skill || 0) : 4.25 + 0.95 * (V.skill || 0) };
     if (!isPlayer) {
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: V.shadowTex, transparent: true, depthWrite: false }));
       root.add(sh); c.shadow = sh;
@@ -263,7 +308,6 @@ export function createVolley(D) {
   let hitBuf = 0, jumpBuf = 0;
   const sgn = (t) => (t === 0 ? -1 : 1);
 
-  function setFace(name, t = 0) { if (faceMesh.material.map !== FACES[name]) { faceMesh.material.map = FACES[name]; faceMesh.material.needsUpdate = true; } B.faceT = t; }
   function msg(text, cls = '', dur = 1.4) {
     const el = $('vmsg'); el.textContent = text; el.className = cls; void el.offsetWidth; el.classList.add('show');
     clearTimeout(msg.tm); if (dur) msg.tm = setTimeout(() => el.classList.remove('show'), dur * 1000);
@@ -305,7 +349,7 @@ export function createVolley(D) {
 
   function contact(c, kind) {
     B.touches[c.team]++; B.last = c; B.lastTeam = c.team; B.lock = 0.22; B.netHit = false; B.spike = kind === 'spike';
-    c.cd = 0.35; B.squash = 1;
+    c.cd = 0.35; B.squash = 1; B.tumble = 0.4;
     setFace(kind === 'spike' ? 'wow' : 'hit', 0.3);
     if (kind === 'spike') { AU.splat(); anim(c, 'spike', 0.55); if (c.y < 0.05) c.vy = 6.2; msg(c.isPlayer ? 'SPIKE!' : 'SPIKE!', 'spike', 0.8); }
     else if (kind === 'set') { AU.pop(); anim(c, 'set', 0.5); }
@@ -370,9 +414,12 @@ export function createVolley(D) {
     V.landing = L;
     for (const T of [0, 1]) for (const c of team[T]) {
       if (c.isPlayer) continue;
-      c.react = rnd(0.12, 0.3); c.whiff = Math.random() < (T === 1 ? 0.075 : 0.05);
-      const big = Math.random() < (T === 1 ? 0.12 : 0.08);
-      c.err.x = (Math.random() - 0.5) * (big ? 2.6 : 0.7); c.err.z = (Math.random() - 0.5) * (big ? 2.6 : 0.7);
+      const sk = V.skill || 0;
+      c.react = rnd(0.28 - 0.18 * sk, 0.36 - 0.20 * sk);
+      c.whiff = Math.random() < (T === 1 ? 0.085 * (1 - 0.7 * sk) : 0.05 * (1 - 0.5 * sk));
+      const big = Math.random() < (T === 1 ? 0.13 * (1 - 0.65 * sk) : 0.08);
+      const spread = big ? 2.6 - 1.4 * sk : 0.75 - 0.35 * sk;
+      c.err.x = (Math.random() - 0.5) * spread; c.err.z = (Math.random() - 0.5) * spread;
       if (T !== side) { c.mode = 'defend'; continue; }
       const pt = partner(c), last = B.touches[T] > 0 ? B.last : null;
       const dMe = Math.hypot(c.obj.position.x - L.x, c.obj.position.z - L.z), dPt = Math.hypot(pt.obj.position.x - L.x, pt.obj.position.z - L.z);
@@ -423,11 +470,14 @@ export function createVolley(D) {
   }
   function showWin() {
     const you = M.winner === 0;
-    const rec = JSON.parse(localStorage.getItem('tamakiVolley') || '{"w":0,"l":0}');
-    if (you) rec.w++; else rec.l++;
-    localStorage.setItem('tamakiVolley', JSON.stringify(rec));
+    const res = applyVolleyResult(you, M.score[0], M.score[1]);
     $('vwint').textContent = you ? 'YOU WIN! 🏆' : 'DEFEAT';
-    $('vwins').textContent = `${M.score[0]} – ${M.score[1]}  ·  RECORD ${rec.w}W ${rec.l}L`;
+    $('vwins').textContent = `${M.score[0]} – ${M.score[1]}  ·  RECORD ${res.rec.w}W ${res.rec.l}L`;
+    const sign = res.delta >= 0 ? '+' : '';
+    const rr = $('vrankres');
+    if (rr) rr.innerHTML = `<b style="color:${res.after.tier.color}">${sign}${res.delta} RP</b>  ·  ${res.after.name}` +
+      (res.promo === 1 ? `<div class="vpromo up">PROMOTED TO ${res.after.name}!</div>` : res.promo === -1 ? `<div class="vpromo down">DEMOTED TO ${res.after.name}</div>` : '');
+    paintVolleyRank(); hud();
     $('vwin').classList.remove('hidden');
     for (const c of team[M.winner]) { const dn = CHAR_DEFS[c.cid] && CHAR_DEFS[c.cid].dance; if (dn) { if (c.isPlayer) playAction(c.ch, dn, 0.2); else playAction(c.ch, dn, 0.2, false, c); c.dancing = true; } }
     $('vhit').classList.add('hidden'); $('vjump').classList.add('hidden');
@@ -572,16 +622,18 @@ export function createVolley(D) {
         else point(B.lastTeam === 0 ? 1 : 0, 'out');
       }
     }
-    // ball visuals
+    // ball visuals: official slime faces the camera, squishes on hits, tips and tumbles a little in flight
     ballG.position.copy(B.p);
     ballG.rotation.y = Math.atan2(camera.position.x - B.p.x, camera.position.z - B.p.z);
     B.squash = Math.max(0, B.squash - sdt * 4);
     const sq = Math.sin(B.squash * Math.PI) * 0.3 * Math.min(1, B.squash + 0.3);
-    const wob = Math.sin(tSim * 9) * 0.03;
+    const wob = B.live ? Math.sin(tSim * 9) * 0.03 : 0;
     body.scale.set(1 + sq * 0.7 + wob, 1 - sq - wob, 1 + sq * 0.7 + wob);
-    body.rotation.z = B.live ? clamp(-B.v.x * 0.03, -0.35, 0.35) : 0;
-    if (B.faceT > 0) { B.faceT -= sdt; if (B.faceT <= 0 && B.live) setFace(B.v.length() > 11 ? 'wow' : B.v.y < -6 ? 'fierce' : 'happy'); }
-    else if (B.live && B.v.y < -7) setFace('wow');
+    if (B.live) {
+      B.tumble = (B.tumble || 0) * Math.max(0, 1 - sdt * 2.2);
+      body.rotation.x = clamp(B.v.z * 0.04, -0.45, 0.45) + Math.sin(tSim * 7) * (B.tumble || 0);
+      body.rotation.z = clamp(-B.v.x * 0.05, -0.5, 0.5);
+    } else { B.tumble = 0; body.rotation.x = 0; body.rotation.z = 0; }
     ballShadow.position.set(B.p.x, 0.025, B.p.z); const hs = clamp(1.1 - B.p.y * 0.07, 0.45, 1.1); ballShadow.scale.set(hs, 1, hs);
     if (B.live && M.phase === 'rally') {
       const L = predict(BR);
@@ -633,6 +685,7 @@ export function createVolley(D) {
       const c = makeEnt(ch, g, false, i === 0 ? 0 : 1, CHAR_DEFS[id].name); c.cid = id;
       team[i === 0 ? 0 : 1].push(c);
     });
+    V.skill = volleySkill(loadVolleyRec().rp);
     all = [...team[0], ...team[1]];
     $('vna').textContent = 'YOU + ' + team[0][1].name; $('vnb').textContent = team[1][0].name + ' + ' + team[1][1].name;
     M.score = [0, 0]; M.serving = 0; M.sIdx = [0, 0];

@@ -266,6 +266,12 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .mbtn.play.arena{background:linear-gradient(180deg,#ff8a6a,#e23d4d);color:#fff;text-shadow:0 2px 0 rgba(80,0,20,.45)}
 .mbtn.spec{background:linear-gradient(180deg,#7ee0ff,#3a8bff);color:#0a2040;text-shadow:none}
 .mbtn.prof{background:linear-gradient(180deg,#e8c4ff,#9b5de5)}
+#vrankbtn.vrank,.vrank{display:block;font-size:8px;letter-spacing:.1em;font-weight:900;margin-top:1px;text-shadow:0 1px 0 rgba(0,0,0,.55)}
+.mbtn.vball{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding-top:7px;padding-bottom:7px;line-height:1.15}
+#vrankres{margin-top:8px;font-weight:900;letter-spacing:.06em;font-size:16px;text-shadow:0 2px 0 #3a1050}
+#vrankres .vpromo{margin-top:6px;font-size:14px;letter-spacing:.12em}
+#vrankres .vpromo.up{color:#ffe36a}
+#vrankres .vpromo.down{color:#ffb08a}
 #moderow{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:inherit}
 #moderow .mbtn{padding-left:4px;padding-right:4px;white-space:nowrap;font-size:15px;letter-spacing:.05em}
 .mbtn.vball{background:linear-gradient(180deg,#ffd36a,#ff7a9a 55%,#a45cff);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
@@ -506,7 +512,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="vmsg"></div>
 <div id="vjump" class="hidden">JUMP</div>
 <div id="vhit" class="hidden">HIT</div>
-<div id="vwin" class="screen hidden"><h1 id="vwint">YOU WIN!</h1><h2 id="vwins">11 – 7</h2><div class="pbrow"><button id="vagain" class="btn">PLAY AGAIN</button><button id="vmenu" class="btn ghost">MAIN MENU</button></div></div>
+<div id="vwin" class="screen hidden"><h1 id="vwint">YOU WIN!</h1><h2 id="vwins">11 – 7</h2><div id="vrankres"></div><div class="pbrow"><button id="vagain" class="btn">PLAY AGAIN</button><button id="vmenu" class="btn ghost">MAIN MENU</button></div></div>
 <div id="start" class="screen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
   <h1>CHOOSE YOUR FIGHTER</h1><h2 id="startmode">Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
@@ -565,7 +571,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="menu" class="menuscreen hidden">
   <h1 class="logo mlogo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span></h1>
   <div class="mgrid">
-    <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button><button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button><button class="mbtn play vball" data-mode="volley" data-go="start">🏐 SLIME BALL</button></div>
+    <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button><button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button><button class="mbtn play vball" data-mode="volley" data-go="start">🏐 SLIME BALL<span id="vrankbtn" class="vrank">PUDDLE III</span></button></div>
     <div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 CHRISTMAS</button></div>
     <div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div>
     <button class="mbtn spec" data-go="spectate">👁 SPECTATE</button>
