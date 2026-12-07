@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit } from './volley.js';
 import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
@@ -503,7 +504,7 @@ async function init() {
   applyMapEnv();
   setCharacter(state.char, true);
   weaponHold = weaponMeshes[state.equipped];
-  renderThumbs(); renderSlimeIcon();
+  renderThumbs(); renderSlimeIcon(); renderPortraits();
   state.phase = 'ready';
   $('startbtn').disabled = false; $('startbtn').textContent = 'START'; $('loading').textContent = '';
   $('tload').textContent = 'Ready!';
@@ -514,7 +515,8 @@ let thumbR = null;
 function renderThumbs(only) {
   if (!thumbR) {
     const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
-    r.setSize(192, 96); r.setPixelRatio(1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    r.setPixelRatio(dpr); r.setSize(192, 96);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(0x3a4554, 1);
     const sc = new THREE.Scene();
@@ -552,6 +554,64 @@ function renderSlimeIcon() {
   thumbs.slime = r.domElement.toDataURL('image/png');
   sc.remove(g);
   r.setSize(prevW, prevH, false); r.setClearColor(0x3a4554, 1);
+}
+const portraits = {};
+function renderPortraits() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+  r.setPixelRatio(dpr); r.setSize(144, 176);
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.15;
+  r.setClearColor(0x14101c, 1);
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xfff6ee, 0x3a3060, 2.2));
+  sc.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const key = new THREE.DirectionalLight(0xfff6ea, 2.6); key.position.set(1.2, 2.4, 3.4); sc.add(key);
+  const fill = new THREE.DirectionalLight(0xb8c8ff, 1.15); fill.position.set(-2.2, 1.0, 2.0); sc.add(fill);
+  const rim = new THREE.DirectionalLight(0xffcce8, 0.7); rim.position.set(0.2, 2.5, -2.2); sc.add(rim);
+  const cam = new THREE.PerspectiveCamera(28, 144 / 176, 0.05, 20);
+  const box = new THREE.Box3(), size = new THREE.Vector3(), ctr = new THREE.Vector3(), look = new THREE.Vector3();
+  const lv = new THREE.Vector3(), rv = new THREE.Vector3(), fwd = new THREE.Vector3();
+  const faceDir = (g) => {
+    let L = null, R = null;
+    g.traverse((o) => { if (!o.isBone) return; if (/Left(Arm|Shoulder)$/.test(o.name)) L = o; if (/Right(Arm|Shoulder)$/.test(o.name)) R = o; });
+    if (!L || !R) return fwd.set(0, 0, 1);
+    L.getWorldPosition(lv); R.getWorldPosition(rv);
+    // Mixamo: left→right × up pointed at their back, so flip it (up × right = forward)
+    return fwd.subVectors(rv, lv).cross(lv.set(0, 1, 0)).multiplyScalar(-1).normalize();
+  };
+  for (const id of Object.keys(CHAR_DEFS)) {
+    const src = charCache[id] && charCache[id].model; if (!src) continue;
+    const g = SkeletonUtils.clone(src);
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = true;
+    try {
+      const clip = (charCache[id].actions.Idle_9 && charCache[id].actions.Idle_9.getClip()) || (charCache[id].gltf && charCache[id].gltf.animations[0]);
+      if (clip) { const mx = new THREE.AnimationMixer(g); const a = mx.clipAction(clip); a.play(); a.paused = true; a.time = Math.min(0.4, clip.duration * 0.2); mx.update(0); }
+    } catch (e) {}
+    sc.add(g); g.updateMatrixWorld(true);
+    box.setFromObject(g); box.getSize(size); box.getCenter(ctr);
+    look.set(ctr.x, box.min.y + size.y * 0.76, ctr.z);
+    const m = Math.max(size.x, size.y * 0.4, size.z, 0.2);
+    const face = faceDir(g);
+    if (!Number.isFinite(face.x) || face.lengthSq() < 0.2) face.set(0, 0, 1);
+    cam.position.copy(look).addScaledVector(face, m * 2.05);
+    cam.position.x += face.z * m * 0.22; cam.position.z -= face.x * m * 0.22; // slight 3/4 turn
+    cam.position.y += m * 0.05;
+    cam.lookAt(look);
+    // lights follow the camera so every face is evenly lit
+    const toCam = cam.position.clone().sub(look).normalize();
+    key.position.copy(look).addScaledVector(toCam, 3).add(new THREE.Vector3(1.2, 2, 0.4));
+    fill.position.copy(look).addScaledVector(toCam, 2).add(new THREE.Vector3(-2, 0.8, 0));
+    r.render(sc, cam);
+    portraits[id] = r.domElement.toDataURL('image/png');
+    sc.remove(g);
+  }
+  r.dispose();
+}
+function portraitImg(id, cls) {
+  const src = portraits[id];
+  return src ? `<img class="${cls || ''}" alt="" src="${src}">` : '';
 }
 const bubble = new THREE.Mesh(
   new THREE.SphereGeometry(0.95, 16, 12),
@@ -3566,13 +3626,14 @@ function slimeCardHtml() {
   const sr = getSR('player'), tier = srTier(sr);
   const card = NAME_CARDS.find((c) => c.id === profile.card) || NAME_CARDS[0];
   const gold = tier.id === 'slayer' ? ' tier-slayer' : '';
-  const fav = CHAR_DEFS[profile.favorite] ? CHAR_DEFS[profile.favorite].name : 'TAMAKI';
+  const favId = CHAR_DEFS[profile.favorite] ? profile.favorite : 'tamaki';
+  const fav = CHAR_DEFS[favId].name;
   const guns = (profile.showcase || []).map((id) => {
     if (!WEAPON_DEFS[id]) return '';
     const sk = SKINS[skinOf(id)] ? SKINS[skinOf(id)].name : 'DEFAULT';
     return `<div class="sg">${thumbs[id] ? `<img alt="" src="${thumbs[id]}">` : ''}<b>${WEAPON_DEFS[id].name}</b><b>${sk}</b></div>`;
   }).join('');
-  return `<div class="slimecard"><div class="sc-banner ncard-${card.id}">${card.name}</div><div class="sc-body"><div class="sc-row">${emblemHtml(sr, 'lg')}<div class="sc-meta"><div class="sc-name${gold}">${displayName()}</div><div class="sc-tier${gold}">${tier.name}</div><div class="sc-sr">SR ${sr}</div></div><div class="sc-fav">FAVE<br>${fav}</div></div><div class="sc-guns">${guns || '<div class="sg"><b>NO GUNS</b></div>'}</div></div></div>`;
+  return `<div class="slimecard"><div class="sc-banner ncard-${card.id}">${card.name}</div><div class="sc-body"><div class="sc-top"><div class="sc-port">${portraitImg(favId)}<span class="sc-favlab">FAV GUARDIAN</span><b>${fav}</b></div><div class="sc-meta"><div class="sc-name${gold}">${displayName()}</div><div class="sc-rank${gold}">${emblemHtml(sr, 'lg')} ${tier.name}</div><div class="sc-sr"><span>ARENA SR</span>${sr}</div></div></div><div class="sc-guns">${guns || '<div class="sg"><b>NO GUNS</b></div>'}</div></div></div>`;
 }
 function renderProfile() {
   profile.card = cardUnlocked(NAME_CARDS.find((c) => c.id === profile.card) || NAME_CARDS[0]) ? profile.card : 'rookie';
@@ -3582,7 +3643,7 @@ function renderProfile() {
   for (const id of Object.keys(CHAR_DEFS)) {
     const b = document.createElement('button');
     b.className = id === profile.favorite ? 'on' : '';
-    b.textContent = CHAR_DEFS[id].name;
+    b.innerHTML = portraitImg(id) + `<b>${CHAR_DEFS[id].name}</b>`;
     b.addEventListener('click', () => { profile.favorite = id; saveProfile(); AU.uiTap(); renderProfile(); });
     fav.appendChild(b);
   }
@@ -3733,13 +3794,39 @@ function renderStats() {
     list.appendChild(el);
   }
 }
+const CLASS_TABS = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'explosive'];
+const CLASS_TAB_LABEL = { pistol: 'PISTOLS', smg: 'SMGs', rifle: 'RIFLES', shotgun: 'SHOTGUNS', sniper: 'SNIPERS', explosive: 'EXPLOSIVES' };
+function gunsInClass(cls) { return WPN_ORDER.filter((id) => AMMO_CLASS[id] === cls); }
+function skinRowsHtml(id, show) {
+  const kills = wKills[id] || 0;
+  return Object.keys(SKINS).map((k) => {
+    const S = SKINS[k], un = skinUnlocked(id, k), eq = skinOf(id) === k, req = SKIN_KILLS[k];
+    const pct = Math.min(100, (kills / Math.max(1, req)) * 100);
+    const right = eq ? '<button class="skb eq" disabled>✓ EQUIPPED</button>' : un ? `<button class="skb" data-skeq="${k}" data-gun="${id}">EQUIP</button>` : `<span class="skreq">🔒 ${kills}/${req}</span>`;
+    return `<div class="skrow ${un ? '' : 'locked'} ${show === k ? 'view' : ''}" data-skview="${k}" data-gun="${id}"><i class="sw" style="background:${S.css}"></i><div class="skt"><b>${S.name}</b>${un ? '<small>' + (req ? 'Unlocked' : 'Base finish') + '</small>' : `<small>Slay ${req} slimes with this gun</small><div class="skbar"><i style="width:${pct}%"></i></div>`}</div>${right}</div>`;
+  }).join('');
+}
 function renderArmory() {
+  if (!viewer.tab || !CLASS_INFO[viewer.tab]) viewer.tab = AMMO_CLASS[viewer.id] || 'pistol';
+  const tabs = $('armtabs');
+  if (tabs) {
+    tabs.innerHTML = CLASS_TABS.map((c) => `<button data-cls="${c}" class="${c === viewer.tab ? 'on' : ''}" style="${c === viewer.tab ? 'background:' + CLASS_INFO[c].color + ';border-color:#fff' : 'border-color:' + CLASS_INFO[c].color}">${CLASS_TAB_LABEL[c]}</button>`).join('');
+    tabs.querySelectorAll('[data-cls]').forEach((b) => b.addEventListener('click', () => {
+      const cls = b.dataset.cls, list = gunsInClass(cls);
+      viewer.tab = cls; if (AMMO_CLASS[viewer.id] !== cls) { viewer.id = list[0]; viewer.preview = null; }
+      AU.uiTap(); renderArmory();
+    }));
+  }
+  const list = gunsInClass(viewer.tab);
+  if (AMMO_CLASS[viewer.id] !== viewer.tab && list[0]) { viewer.id = list[0]; viewer.preview = null; }
   const grid = $('armgrid'); grid.innerHTML = '';
-  for (const id of WPN_ORDER) {
-    const k = wKills[id] || 0, nUn = Object.keys(SKINS).filter((s2) => skinUnlocked(id, s2)).length;
-    const el = document.createElement('button'); el.className = 'armgun' + (id === viewer.id ? ' on' : '');
-    el.innerHTML = (thumbs[id] ? `<img alt="" src="${thumbs[id]}">` : '<div class="noimg"></div>') + `<b>${WEAPON_DEFS[id].name}</b><span class="slain">${thumbs.slime ? `<img class="slimeico" alt="" src="${thumbs.slime}">` : ''} ${k} slain</span><span class="sk">${nUn}/${Object.keys(SKINS).length} skins</span>`;
-    el.addEventListener('click', () => { viewer.id = id; viewer.preview = null; AU.uiTap(); renderArmory(); });
+  for (const id of list) {
+    const k = wKills[id] || 0, nUn = Object.keys(SKINS).filter((s2) => skinUnlocked(id, s2)).length, on = id === viewer.id;
+    const el = document.createElement('div'); el.className = 'armgun' + (on ? ' on' : '');
+    const show = on && viewer.preview && SKINS[viewer.preview] ? viewer.preview : skinOf(id);
+    el.innerHTML = `<button type="button" class="agtop">${thumbs[id] ? `<img alt="" src="${thumbs[id]}">` : '<div class="noimg"></div>'}<span class="agmeta"><b>${WEAPON_DEFS[id].name}</b><span class="slain">${thumbs.slime ? `<img class="slimeico" alt="" src="${thumbs.slime}">` : ''} ${k} slain</span><span class="sk">${nUn}/${Object.keys(SKINS).length} skins</span></span></button>` +
+      (on ? `<div class="armskins"><div class="uphead">SKINS · unlock by slaying with this gun</div>${skinRowsHtml(id, show)}</div>` : '');
+    el.querySelector('.agtop').addEventListener('click', () => { if (viewer.id !== id) { viewer.id = id; viewer.preview = null; AU.uiTap(); renderArmory(); } });
     grid.appendChild(el);
   }
   const id = viewer.id, kills = wKills[id] || 0;
@@ -3747,18 +3834,15 @@ function renderArmory() {
   setViewerGun(id, show);
   $('vhint').textContent = skinUnlocked(id, show) ? '◀ drag to spin ▶' : '🔒 PREVIEW: ' + SKINS[show].name + ' · drag to spin';
   $('vname').innerHTML = `${WEAPON_DEFS[id].name} <small class="slain">${thumbs.slime ? `<img class="slimeico" alt="" src="${thumbs.slime}">` : ''} ${kills} slain</small>`;
-  $('vinfo').innerHTML = `<div class="st"><span>CLASS</span><b style="color:${CLASS_INFO[AMMO_CLASS[id]].color}">${CLASS_INFO[AMMO_CLASS[id]].name}</b></div><div class="st"><span>EQUIPPED</span><b>${SKINS[skinOf(id)].name}</b></div>`;
-  $('vskins').innerHTML = Object.keys(SKINS).map((k) => {
-    const S = SKINS[k], un = skinUnlocked(id, k), eq = skinOf(id) === k, req = SKIN_KILLS[k];
-    const pct = Math.min(100, (kills / Math.max(1, req)) * 100);
-    const right = eq ? '<button class="skb eq" disabled>✓ EQUIPPED</button>' : un ? `<button class="skb" data-skeq="${k}">EQUIP</button>` : `<span class="skreq">🔒 ${kills}/${req}</span>`;
-    return `<div class="skrow ${un ? '' : 'locked'} ${show === k ? 'view' : ''}" data-skview="${k}"><i class="sw" style="background:${S.css}"></i><div class="skt"><b>${S.name}</b>${un ? '<small>' + (req ? 'Unlocked' : 'Base finish') + '</small>' : `<small>Slay ${req} slimes with this gun</small><div class="skbar"><i style="width:${pct}%"></i></div>`}</div>${right}</div>`;
-  }).join('');
-  $('vskins').querySelectorAll('[data-skview]').forEach((r) => r.addEventListener('click', (e) => {
+  const ci = CLASS_INFO[AMMO_CLASS[id]];
+  $('vinfo').innerHTML = `<div class="st"><span>CLASS</span><b style="color:${ci.color}">${ci.name}</b></div><div class="st"><span>EQUIPPED</span><b>${SKINS[skinOf(id)].name}</b></div>`;
+  grid.querySelectorAll('[data-skview]').forEach((r) => r.addEventListener('click', (e) => {
     if (e.target.closest('[data-skeq]')) return;
-    viewer.preview = r.dataset.skview; AU.uiTap(); renderArmory();
+    viewer.id = r.dataset.gun; viewer.preview = r.dataset.skview; AU.uiTap(); renderArmory();
   }));
-  $('vskins').querySelectorAll('[data-skeq]').forEach((b2) => b2.addEventListener('click', () => { equipSkin(id, b2.dataset.skeq); viewer.preview = null; AU.chime(); renderArmory(); }));
+  grid.querySelectorAll('[data-skeq]').forEach((b2) => b2.addEventListener('click', () => { equipSkin(b2.dataset.gun, b2.dataset.skeq); viewer.id = b2.dataset.gun; viewer.preview = null; AU.chime(); renderArmory(); }));
+  const onEl = grid.querySelector('.armgun.on');
+  if (onEl) onEl.scrollIntoView({ block: 'nearest' });
 }
 function setViewerGun(id, skin) {
   const cv = $('viewer');
