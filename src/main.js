@@ -263,6 +263,7 @@ const state = {
   mode: (Q.has('spectate') || Q.has('arena') || Q.get('mode') === 'arena') ? 'arena' : 'wave',
   spectate: Q.has('spectate'), downT: 0, arenaT: 0,
   xp: 0, level: 1,
+  poisonT: 0, poisonTick: 0, freezeT: 0, chill: [], fireT: 0,
 };
 function resetAmmo() {
   state.ammo = {};
@@ -642,7 +643,7 @@ function makeZed() {
   return m;
 }
 const sleepZs = [makeZed(), makeZed(), makeZed()];
-function statusActive() { return state.charmT > 0 || state.sleepT > 0; }
+function statusActive() { return state.charmT > 0 || state.sleepT > 0 || state.freezeT > 0 || state.poisonT > 0; }
 function canApplyStatus() { return !statusActive() && (state.statusImmune || 0) <= 0 && (state.charmImmune || 0) <= 0; }
 function setSleepFx(on) {
   const el = $('sleeptint');
@@ -650,13 +651,14 @@ function setSleepFx(on) {
   sleepZs.forEach((z) => { z.visible = !!on; });
 }
 function clearStatuses(silent) {
-  const had = statusActive();
+  const had = statusActive(), wasFrozen = state.freezeT > 0;
   state.charmT = 0; state.charmFrom = null;
-  state.sleepT = 0;
+  state.sleepT = 0; state.freezeT = 0; state.poisonT = 0;
   setSleepFx(false);
+  if (wasFrozen && !silent) { try { burst(tmpV2.set(player.position.x, 0.9, player.position.z), 0xbfeeff, 18, 5); } catch (e) {} }
   if (had && !silent) {
-    state.statusImmune = 1.15;
-    state.charmImmune = 1.15;
+    state.statusImmune = wasFrozen ? 2.4 : 1.15;
+    state.charmImmune = state.statusImmune;
   }
 }
 function setCharm(from, dur = 2) {
@@ -672,6 +674,203 @@ function setSleep(dur) {
 }
 function clearCharm() { if (state.charmT > 0) clearStatuses(); }
 function clearSleep() { if (state.sleepT > 0) clearStatuses(); }
+
+// ---------- slime powers (wave mode): ice chill/freeze, poison, fire trail + boom, purple leap/split, thunder ----------
+function setFreeze(dur = 1.5) {
+  if (!canApplyStatus()) return false;
+  state.freezeT = dur; state.chill = []; state.charmImmune = 0; state.statusImmune = 0;
+  try { AU.chime(); } catch (e) {}
+  return true;
+}
+function addChill() {
+  if (!canApplyStatus()) return;
+  state.chill.push(4);
+  if (state.chill.length >= 3) setFreeze(1.5);
+}
+function setPoison(dur = 4) {
+  if (!canApplyStatus()) return false;
+  state.poisonT = dur; state.poisonTick = 0.5; state.charmImmune = 0; state.statusImmune = 0;
+  return true;
+}
+const iceGroup = new THREE.Group();
+{
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.05, 1.2), new THREE.MeshPhongMaterial({ color: 0x9fe8ff, emissive: 0x2a7090, specular: 0xffffff, shininess: 90, transparent: true, opacity: 0.5, depthWrite: false }));
+  body.position.y = 1.0;
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color: 0xe9fbff }));
+  edges.position.y = 1.0;
+  iceGroup.add(body, edges); iceGroup.visible = false; scene.add(iceGroup);
+}
+const teleRingGeo = new THREE.RingGeometry(0.9, 1, 40).rotateX(-Math.PI / 2);
+const teleDiscGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+function makeTele(x, z, r, color) {
+  const g = new THREE.Group();
+  const rm = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+  const dm = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  const disc = new THREE.Mesh(teleDiscGeo, dm);
+  g.add(new THREE.Mesh(teleRingGeo, rm), disc);
+  g.position.set(x, 0.07, z); g.scale.set(r, 1, r); scene.add(g);
+  return { g, disc, rm, dm };
+}
+function setTele(T, prog, now) {
+  const s = Math.max(0.03, Math.min(1, prog));
+  T.disc.scale.set(s, 1, s);
+  T.rm.opacity = 0.55 + 0.4 * Math.abs(Math.sin(now * 14));
+  T.dm.opacity = 0.16 + 0.24 * prog;
+}
+function killTele(T) { scene.remove(T.g); T.rm.dispose(); T.dm.dispose(); }
+const hazards = [];
+function addHazard(type, x, z, r, dur, color, o) {
+  const h = Object.assign({ type, x, z, r, t: dur, dur }, o || {});
+  if (type === 'bolt') {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 14, 8), new THREE.MeshBasicMaterial({ color: 0xfff7b0, transparent: true, opacity: 1, depthWrite: false }));
+    b.position.set(x, 7, z); scene.add(b); h.bolt = b;
+  } else h.tele = makeTele(x, z, r, color);
+  hazards.push(h);
+}
+const fires = [];
+const fireGeo = new THREE.CircleGeometry(0.62, 14).rotateX(-Math.PI / 2);
+const fireInGeo = new THREE.CircleGeometry(0.34, 12).rotateX(-Math.PI / 2);
+const fireMat = new THREE.MeshBasicMaterial({ color: 0xff5a10, transparent: true, opacity: 0.8, depthWrite: false });
+const fireInMat = new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.95, depthWrite: false });
+function addFire(x, z) {
+  if (fires.length >= 40) scene.remove(fires.shift().mesh);
+  const m = new THREE.Mesh(fireGeo, fireMat);
+  const inn = new THREE.Mesh(fireInGeo, fireInMat); inn.position.y = 0.01; m.add(inn);
+  m.position.set(x, 0.06, z); scene.add(m);
+  fires.push({ mesh: m, life: 3.2, ph: Math.random() * 6 });
+}
+function clearPowers() {
+  for (const h of hazards) { if (h.tele) killTele(h.tele); if (h.bolt) scene.remove(h.bolt); } hazards.length = 0;
+  for (const f of fires) scene.remove(f.mesh); fires.length = 0;
+  state.chill = []; state.fireT = 0; iceGroup.visible = false;
+}
+function endLeap(e) { if (e.leap && e.leap.tele) killTele(e.leap.tele); e.leap = null; e.obj.position.y = 0; }
+function purpleLeap(e, dt, dist) {
+  const o = e.obj, now = performance.now() / 1000;
+  if (e.leap) {
+    const L = e.leap;
+    if (L.stage === 0) {
+      L.t -= dt;
+      const ps = slimeProto.purple.scale;
+      e.model.scale.set(ps.x * 1.25, ps.y * 0.6, ps.z * 1.25);
+      setTele(L.tele, 1 - L.t / 0.7, now);
+      if (L.t <= 0) { L.stage = 1; L.u = 0; L.sx = o.position.x; L.sz = o.position.z; }
+      return true;
+    }
+    L.u += dt / L.dur;
+    const u = Math.min(1, L.u);
+    o.position.x = L.sx + (L.tx - L.sx) * u; o.position.z = L.sz + (L.tz - L.sz) * u;
+    o.position.y = Math.sin(Math.PI * u) * 2.4;
+    setTele(L.tele, 1, now);
+    if (u >= 1) {
+      const lx = o.position.x, lz = o.position.z;
+      endLeap(e);
+      burst(tmpV.set(lx, 0.3, lz), 0xb46bff, 14, 5);
+      try { AU.explosion(0.7); } catch (er) {}
+      if (state.phase === 'play' && Math.hypot(player.position.x - lx, player.position.z - lz) < 1.75) {
+        hurt(((SLIME.purple.atk) || 16) + state.wave);
+        const dx = player.position.x - lx, dz = player.position.z - lz, dd = Math.hypot(dx, dz) || 1;
+        player.position.x += (dx / dd) * 0.8; player.position.z += (dz / dd) * 0.8; constrain(player, 0.45);
+      }
+    }
+    return true;
+  }
+  e.leapCd = (e.leapCd == null ? 2 + Math.random() * 2 : e.leapCd) - dt;
+  if (e.leapCd <= 0 && dist > 3.2 && dist < 9.5) {
+    const tx = player.position.x, tz = player.position.z;
+    if (segmentHit(o.position.x, o.position.z, tx, tz, 0.9)) { e.leapCd = 1; return false; }
+    e.leap = { stage: 0, t: 0.7, dur: 0.7, tx, tz, tele: makeTele(tx, tz, 1.75, 0xb46bff) };
+    e.leapCd = 4.5 + Math.random() * 1.5;
+    return true;
+  }
+  return false;
+}
+function onSlimeDeath(e) {
+  if (state.mode === 'arena') return;
+  const x = e.obj.position.x, z = e.obj.position.z;
+  if (e.leap) endLeap(e);
+  if (e.kind === 'red') addHazard('boom', x, z, 2.3, 0.65, 0xff5a10, { dmg: 14 + state.wave });
+  if (e.kind === 'purple' && !e.mini) {
+    for (let k = 0; k < 2; k++) {
+      const a = k * Math.PI + Math.random();
+      const m = spawnEnemy('purple', { x: x + Math.cos(a) * 0.9, z: z + Math.sin(a) * 0.9, y: 0.6, falling: true });
+      m.mini = true; m.tank = false; m.obj.scale.multiplyScalar(0.5); m.r *= 0.5;
+      m.hp = m.maxHp = Math.max(3, Math.round(m.maxHp * 0.28)); m.speed *= 1.9;
+    }
+  }
+}
+let statusKey = '';
+function tickPowers(dt, playing) {
+  if (state.mode === 'arena') return;
+  const now = performance.now() / 1000;
+  if (state.chill.length && dt > 0) state.chill = state.chill.map((x) => x - dt).filter((x) => x > 0);
+  if (playing && state.poisonT > 0 && dt > 0) {
+    state.poisonT -= dt; state.poisonTick -= dt;
+    if (state.poisonTick <= 0) {
+      state.poisonTick = 0.5;
+      state.hp = Math.max(1, state.hp - (1.6 + state.wave * 0.12));
+      burst(tmpV2.set(player.position.x, 1.1, player.position.z), 0x66ff88, 3, 1.6);
+      updateHud();
+    }
+    if (state.poisonT <= 0) { state.poisonT = 0.0001; clearStatuses(); }
+  }
+  const frozen = state.freezeT > 0;
+  iceGroup.visible = frozen;
+  if (frozen) { iceGroup.position.set(player.position.x, 0, player.position.z); iceGroup.rotation.y = now * 0.4; }
+  $('icetint').classList.toggle('on', frozen);
+  $('poisontint').classList.toggle('on', state.poisonT > 0);
+  for (let i = hazards.length - 1; i >= 0; i--) {
+    const h = hazards[i]; h.t -= dt;
+    if (h.type === 'bolt') {
+      h.bolt.material.opacity = Math.max(0, h.t / h.dur);
+      if (h.t <= 0) { scene.remove(h.bolt); hazards.splice(i, 1); }
+      continue;
+    }
+    setTele(h.tele, 1 - h.t / h.dur, now);
+    if (h.t > 0) continue;
+    killTele(h.tele); hazards.splice(i, 1);
+    const near = playing && Math.hypot(player.position.x - h.x, player.position.z - h.z) < h.r + 0.25;
+    if (h.type === 'boom') {
+      blast(new THREE.Vector3(h.x, 0.6, h.z), h.r, 0, null, { color: 0xff6a20 });
+      if (near && !blockedBetween(h.x, h.z, player.position.x, player.position.z, 0.9)) hurt(h.dmg);
+    } else if (h.type === 'thunder') {
+      addHazard('bolt', h.x, h.z, 0.4, 0.22, 0xfff7b0);
+      burst(tmpV2.set(h.x, 0.4, h.z), 0xffe14a, 14, 6);
+      try { AU.explosion(0.7); } catch (er) {}
+      if (near) hurt(h.dmg);
+    }
+  }
+  for (let i = fires.length - 1; i >= 0; i--) {
+    const f = fires[i]; f.life -= dt;
+    const s = f.life < 0.8 ? Math.max(0.01, f.life / 0.8) : 1 + Math.sin(now * 12 + f.ph) * 0.08;
+    f.mesh.scale.set(s, 1, s);
+    if (f.life <= 0) { scene.remove(f.mesh); fires.splice(i, 1); }
+  }
+  if (playing && fires.length) {
+    state.fireT -= dt;
+    if (state.fireT <= 0) {
+      for (const f of fires) {
+        if (f.life > 0.4 && Math.hypot(player.position.x - f.mesh.position.x, player.position.z - f.mesh.position.z) < 0.8) {
+          state.fireT = 0.5; hurt(3 + state.wave * 0.25); burst(tmpV2.set(player.position.x, 0.6, player.position.z), 0xff6a00, 4, 2.5); break;
+        }
+      }
+    }
+  }
+  // HUD status icon
+  let key = '', icon = '', txt = '', cls = '';
+  if (state.freezeT > 0) { icon = '🧊'; txt = 'FROZEN'; cls = 'ice'; }
+  else if (state.poisonT > 0) { icon = '☠️'; txt = 'POISONED'; cls = 'poison'; }
+  else if (state.sleepT > 0) { icon = '💤'; txt = 'ASLEEP'; cls = 'sleep'; }
+  else if (state.charmT > 0) { icon = '💗'; txt = 'CHARMED'; cls = 'charm'; }
+  else if (state.chill.length > 0) { icon = '❄️'; txt = 'CHILL ' + state.chill.length + '/3'; cls = 'chill'; }
+  key = txt;
+  if (key !== statusKey) {
+    statusKey = key;
+    const el = $('statusbar');
+    el.className = txt ? cls : 'hidden';
+    if (txt) el.innerHTML = '<span>' + icon + '</span>' + txt;
+  }
+}
 
 function dropCargo(e) {
   if (!e.carrying) return;
@@ -902,7 +1101,7 @@ function startGame() {
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
   for (const c of coins) scene.remove(c.mesh); coins.length = 0;
-  clearOrbs(); state.xp = Q.has('lv') ? XP_AT[Math.max(0, Math.min(MAX_LEVEL, +Q.get('lv')) - 1)] : 0; state.level = Q.has('lv') ? Math.max(1, Math.min(MAX_LEVEL, +Q.get('lv'))) : 1;
+  clearOrbs(); clearPowers(); state.xp = Q.has('lv') ? XP_AT[Math.max(0, Math.min(MAX_LEVEL, +Q.get('lv')) - 1)] : 0; state.level = Q.has('lv') ? Math.max(1, Math.min(MAX_LEVEL, +Q.get('lv'))) : 1;
   clearDrops();
   state.boost = {}; state.shStep = -1; state.maxHp = 100;
   state.score = 0; state.wave = 0; state.hp = state.maxHp; state.shots = 0; state.kills = 0;
@@ -1109,9 +1308,9 @@ function damageEnemy(e, dmg, wid) {
     const def = SLIME[e.kind] || SLIME.blue;
     state.score += def.score * state.wave; state.kills++;
     const base = def.gold[0] + Math.floor(Math.random() * (def.gold[1] - def.gold[0] + 1));
-    const drop = Math.max(1, Math.round(base * (1 + (state.wave - 1) * 0.2) * coinMult()));
+    const drop = Math.max(1, Math.round(base * (1 + (state.wave - 1) * 0.2) * coinMult() * (e.mini ? 0.35 : 1)));
     spawnCoins(p, drop); maybeDrop(p);
-    if (state.mode !== 'arena') spawnOrbs(p, XP_VAL[e.kind] || 1);
+    if (state.mode !== 'arena') spawnOrbs(p, e.mini ? 1 : (XP_VAL[e.kind] || 1));
     const by = e.lastBy;
     if (by && WEAPON_DEFS[by]) { wKills[by] = (wKills[by] || 0) + 1; LS.set('tamakiWKills', wKills); }
     ach('first_blood');
@@ -1120,6 +1319,7 @@ function damageEnemy(e, dmg, wid) {
     if (by && AMMO_CLASS[by] === 'sniper' && classKills('sniper') >= 50) ach('sniper');
     if (by && AMMO_CLASS[by] === 'explosive' && classKills('explosive') >= 50) ach('boom');
     burst(p, (SLIME[e.kind] || SLIME.blue).color, 16, 5); updateHud();
+    onSlimeDeath(e);
   }
 }
 const hudPrev = {};
@@ -1162,6 +1362,7 @@ function updateHud() {
 
 
 function gameOver() {
+  clearStatuses(true);
   clearStatuses(true);
   state.phase = 'dead';
   const ot = $('overtitle'); if (ot) ot.textContent = 'GAME OVER';
@@ -1439,7 +1640,7 @@ let bloom = 0, glT = 0;
 let fireCd = 0, flashT = 0, target = null, faceAngle = 0, reloadT = 0, reloadMax = 1;
 function startReload(t) { reloadT = t; reloadMax = t; AU.reloadClick(false); }
 function canManualReload() {
-  if (state.phase !== 'play' || state.sleepT > 0) return false;
+  if (state.phase !== 'play' || state.sleepT > 0 || state.freezeT > 0) return false;
   if (reloadT > 0) return false;
   const w = ws(state.equipped), a = state.ammo[state.equipped], d = WEAPON_DEFS[state.equipped];
   if (a.mag >= w.mag) return false;
@@ -1471,8 +1672,11 @@ function update(dt) {
   if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1;
   const mag = Math.min(1, Math.hypot(mx, my));
   let moving = false;
-  const asleep = playing && state.sleepT > 0;
-  if (playing && state.sleepT > 0) {
+  const asleep = playing && (state.sleepT > 0 || state.freezeT > 0);
+  if (playing && state.freezeT > 0) {
+    state.freezeT -= dt;
+    if (state.freezeT <= 0) { state.freezeT = 0.0001; clearStatuses(); }
+  } else if (playing && state.sleepT > 0) {
     state.sleepT -= dt;
     if (state.sleepT <= 0) clearSleep();
   } else if (playing && state.charmT > 0) {
@@ -1521,6 +1725,8 @@ function update(dt) {
     z.lookAt(camera.position);
     z.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(a * 2));
   });
+
+  tickPowers(state.phase === 'pause' ? 0 : dt, playing);
 
   const wdef = state.mode === 'arena' ? WEAPON_DEFS[state.equipped] : ws(state.equipped);
   target = null; let best = wdef.range * wdef.range;
@@ -1842,7 +2048,7 @@ function update(dt) {
           if (Math.random() < 0.3) setSleep();
           killSpit(b, true);
         }
-        else { hurt(10); killSpit(b, true); }
+        else { hurt(10); setPoison(4); killSpit(b, true); }
         eBullets.splice(i, 1);
         continue;
       }
@@ -1907,7 +2113,9 @@ function update(dt) {
       e.model.scale.set(ps.x * (1 + (1 - hop) * 0.16), ps.y * (0.84 + hop * 0.22), ps.z * (1 + (1 - hop) * 0.16));
     }
     let move = 0;
-    if (playing && !e.falling) {
+    let leaping = false;
+    if (playing && !e.falling && e.kind === 'purple' && !e.mini) leaping = purpleLeap(e, dt, dist);
+    if (playing && !e.falling && !leaping) {
       if (e.kind === 'green' || e.kind === 'white') {
         const ideal = e.kind === 'white' ? 7.4 : 8.2;
         if (dist > ideal + 1.0) move = e.speed * (0.4 + hop * 0.8);
@@ -1958,6 +2166,13 @@ function update(dt) {
         else move = e.speed * 0.15;
         e.dropIn = (e.dropIn || 0) - dt;
         if (e.carrying && (e.dropIn <= 0 || dist < 4.0)) dropCargo(e);
+        e.thunderCd = (e.thunderCd == null ? 2.4 + Math.random() * 1.6 : e.thunderCd) - dt;
+        if (e.thunderCd <= 0 && dist < 15 && !e.carrying) {
+          if (hazards.filter((h) => h.type === 'thunder').length < 3) {
+            addHazard('thunder', player.position.x, player.position.z, 1.5, 1.15, 0xffe14a, { dmg: 11 + state.wave * 0.8 });
+            e.thunderCd = 5 + Math.random() * 1.5;
+          } else e.thunderCd = 1;
+        }
       } else {
         if (dist > e.r + 0.35) move = e.speed * (0.4 + hop * (e.tank ? 0.35 : 0.9));
       }
@@ -1995,13 +2210,19 @@ function update(dt) {
         burst(tmpV.copy(o.position).setY(0.4), 0xc9d8ff, 8, 3);
       }
     }
+    if (e.kind === 'red' && playing && !e.falling) {
+      if (e.lx != null) e.trailD = (e.trailD || 0) + Math.hypot(o.position.x - e.lx, o.position.z - e.lz);
+      e.lx = o.position.x; e.lz = o.position.z;
+      if (e.trailD >= 0.95) { e.trailD = 0; addFire(o.position.x, o.position.z); }
+    }
     e.shadow.position.set(o.position.x, 0.02, o.position.z);
     const sh = (SLIME[e.kind] || SLIME.blue).shadow * o.scale.x * (e.fly ? 1.15 : (1 - hop * 0.3));
     e.shadow.scale.setScalar(sh * (e.fly ? Math.max(0.55, 1.15 - o.position.y * 0.05) : 1));
     if (!RANGED[e.kind]) e.atkCd -= dt;
-    if (playing && !e.fly && !e.falling && !RANGED[e.kind] && dist < e.r + 0.55 && e.atkCd <= 0) {
+    if (playing && !e.fly && !e.falling && !RANGED[e.kind] && !e.leap && dist < e.r + 0.55 && e.atkCd <= 0) {
       e.atkCd = e.tank ? 1.05 : 0.8;
-      hurt(((SLIME[e.kind] && SLIME[e.kind].atk) || 8) + state.wave);
+      hurt(((SLIME[e.kind] && SLIME[e.kind].atk) || 8) * (e.mini ? 0.7 : 1) + state.wave);
+      if (e.kind === 'blue') addChill();
       if (!e.tank) { player.position.x -= (dx / dist) * 0.6; player.position.z -= (dz / dist) * 0.6; }
       else { player.position.x -= (dx / dist) * 0.25; player.position.z -= (dz / dist) * 0.25; }
       constrain(player, 0.45);
