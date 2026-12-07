@@ -89,6 +89,13 @@ const BOOSTS = {
   hp: { name: 'MAX HEALTH', base: 60, max: 5, desc: (t) => '+' + t * 25 + ' max HP' },
 };
 const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) * [1.5, 1.8, 2.2, 2.6, 3.0][t] / 5) * 5;
+// ---------- XP / levels (wave mode; resets every run) ----------
+const MAX_LEVEL = 12;
+const XP_AT = [0, 15, 40, 75, 120, 175, 240, 315, 400, 495, 600, 715]; // cumulative XP to reach level n+1
+const XP_VAL = { blue: 1, green: 1, red: 2, pink: 2, yellow: 2, purple: 4, white: 2 };
+const GUN_LV = { m9: 1, glock: 1, rifle: 1, deagle: 2, mp5: 2, python: 3, ak47: 3, mossberg: 3, type100: 4, sig552: 5, spas: 5, aug: 6, tac_sniper: 7, high_power_ar: 8, rpg7: 8, aa12: 9, javelin: 10, barrett: 11, m202: 12 };
+const gunLv = (id) => GUN_LV[id] || 1;
+const upgLv = (id, i) => Math.min(MAX_LEVEL, Math.max([2, 5, 8][i], gunLv(id) + [0, 1, 2][i]));
 const bt = (k) => (state.boost && state.boost[k]) || 0;
 const dmgMult = () => (state.mode === 'arena' ? 1 : 1 + 0.15 * bt('dmg'));
 const coinMult = () => 1 + 0.2 * bt('coin');
@@ -255,6 +262,7 @@ const state = {
   charmT: 0, charmFrom: null, charmImmune: 0, sleepT: 0, statusImmune: 0,
   mode: (Q.has('spectate') || Q.has('arena') || Q.get('mode') === 'arena') ? 'arena' : 'wave',
   spectate: Q.has('spectate'), downT: 0, arenaT: 0,
+  xp: 0, level: 1,
 };
 function resetAmmo() {
   state.ammo = {};
@@ -708,6 +716,58 @@ function spawnCoins(pos, total) {
   }
 }
 
+// ---------- prismatic XP orbs ----------
+const orbs = [];
+const orbGeo = (() => {
+  const g = new THREE.IcosahedronGeometry(0.16, 1), pos = g.attributes.position, col = [], c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const h = (Math.atan2(pos.getZ(i), pos.getX(i)) / (Math.PI * 2) + 0.5 + pos.getY(i) * 1.6) % 1;
+    c.setHSL((h + 1) % 1, 1, 0.62); col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+})();
+const orbMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+const orbHaloGeo = new THREE.SphereGeometry(0.27, 8, 6);
+const orbHaloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+function spawnOrbs(pos, n) {
+  for (let i = 0; i < n; i++) {
+    if (orbs.length >= 120) { gainXp(1); continue; }
+    const m = new THREE.Mesh(orbGeo, orbMat);
+    m.add(new THREE.Mesh(orbHaloGeo, orbHaloMat));
+    m.position.set(pos.x + (Math.random() - 0.5) * 0.6, 0.7, pos.z + (Math.random() - 0.5) * 0.6);
+    const ang = Math.random() * Math.PI * 2;
+    scene.add(m);
+    orbs.push({ mesh: m, v: new THREE.Vector3(Math.cos(ang) * 1.6, 3, Math.sin(ang) * 1.6), baseY: 0.65, ph: Math.random() * 6.28, life: 30, magnet: false, spd: 4 });
+  }
+}
+function clearOrbs() { for (const o of orbs) scene.remove(o.mesh); orbs.length = 0; }
+function gainXp(n) {
+  if (state.mode === 'arena' || state.level >= MAX_LEVEL) { updateXpHud(); return; }
+  state.xp += n;
+  while (state.level < MAX_LEVEL && state.xp >= XP_AT[state.level]) { state.level++; levelUp(); }
+  updateXpHud();
+}
+function levelUp() {
+  const un = Object.keys(GUN_LV).filter((id) => GUN_LV[id] === state.level).map((id) => WEAPON_DEFS[id].name);
+  const el = $('lvpop');
+  el.innerHTML = 'LEVEL UP! <b>LV ' + state.level + '</b>' + (un.length ? '<small>NEW: ' + un.join(' · ') + '</small>' : '');
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  const xb = $('xpbar'); xb.classList.remove('lvup'); void xb.offsetWidth; xb.classList.add('lvup');
+  for (let i = 0; i < 6; i++) burst(tmpV2.set(player.position.x, 0.9, player.position.z), new THREE.Color().setHSL(i / 6, 1, 0.6).getHex(), 8, 6);
+  try { AU.chime(); } catch (e) {}
+}
+function updateXpHud() {
+  const lv = state.level, on = state.mode !== 'arena';
+  $('xprow').style.display = on ? '' : 'none';
+  if (!on) return;
+  const lo = XP_AT[lv - 1], hi = lv >= MAX_LEVEL ? lo + 1 : XP_AT[lv];
+  const pct = lv >= MAX_LEVEL ? 100 : Math.max(0, Math.min(100, ((state.xp - lo) / (hi - lo)) * 100));
+  $('xpfill').style.width = pct + '%';
+  const txt = lv >= MAX_LEVEL ? 'LV MAX' : 'LV ' + lv;
+  if ($('lvl').textContent !== txt) $('lvl').textContent = txt;
+}
+
 // ---------- drops: typed ammo boxes + rare health box ----------
 const dropGeo = new THREE.BoxGeometry(0.5, 0.36, 0.36);
 const dropMats = {};
@@ -842,6 +902,7 @@ function startGame() {
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
   for (const c of coins) scene.remove(c.mesh); coins.length = 0;
+  clearOrbs(); state.xp = Q.has('lv') ? XP_AT[Math.max(0, Math.min(MAX_LEVEL, +Q.get('lv')) - 1)] : 0; state.level = Q.has('lv') ? Math.max(1, Math.min(MAX_LEVEL, +Q.get('lv'))) : 1;
   clearDrops();
   state.boost = {}; state.shStep = -1; state.maxHp = 100;
   state.score = 0; state.wave = 0; state.hp = state.maxHp; state.shots = 0; state.kills = 0;
@@ -1050,6 +1111,7 @@ function damageEnemy(e, dmg, wid) {
     const base = def.gold[0] + Math.floor(Math.random() * (def.gold[1] - def.gold[0] + 1));
     const drop = Math.max(1, Math.round(base * (1 + (state.wave - 1) * 0.2) * coinMult()));
     spawnCoins(p, drop); maybeDrop(p);
+    if (state.mode !== 'arena') spawnOrbs(p, XP_VAL[e.kind] || 1);
     const by = e.lastBy;
     if (by && WEAPON_DEFS[by]) { wKills[by] = (wKills[by] || 0) + 1; LS.set('tamakiWKills', wKills); }
     ach('first_blood');
@@ -1068,6 +1130,7 @@ function setPop(id, v) {
   if (!first) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 }
 function updateHud() {
+  updateXpHud();
   setPop('score', state.score); setPop('wave', state.wave); setPop('coin', state.coins);
   const hpPct = Math.max(0, (state.hp / state.maxHp) * 100);
   $('hpfill').style.width = hpPct + '%'; $('hpghost').style.width = hpPct + '%';
@@ -1191,7 +1254,7 @@ function renderShop(resetScroll) {
   const isGun = GUN_TABS.includes(shopTab);
   row.classList.toggle('guns', isGun);
   $('shopmsg').textContent = (state.waveBonus ? 'Wave ' + state.wave + ' clear bonus +' + state.waveBonus + ' 🪙 · ' : '') +
-    (state.slots.length >= MAX_SLOTS ? 'Four guns max · a 5th replaces your equipped ' + WEAPON_DEFS[state.equipped].name : 'Carrying ' + state.slots.length + ' / ' + MAX_SLOTS + ' guns');
+    'LV ' + state.level + ' · ' + (state.slots.length >= MAX_SLOTS ? 'Four guns max · a 5th replaces your equipped ' + WEAPON_DEFS[state.equipped].name : 'Carrying ' + state.slots.length + ' / ' + MAX_SLOTS + ' guns');
   if (isGun) renderGunTab(row);
   else if (shopTab === 'player') renderPlayerTab(row);
   else if (shopTab === 'shields') renderShieldTab(row);
@@ -1214,7 +1277,7 @@ function renderGunTab(row) {
     if (!owned) {
       const full = state.slots.length >= MAX_SLOTS;
       const lab = confirmId === id ? 'TAP AGAIN: REPLACE ' + WEAPON_DEFS[state.equipped].name : (base.price === 0 ? 'TAKE' : 'BUY  ' + base.price) + (full ? ' ⇄ ' + WEAPON_DEFS[state.equipped].name : '');
-      btn = `<button class="gbtn buy" data-buy="${id}" ${base.price > state.coins ? 'disabled' : ''}>${lab}</button>`;
+      btn = state.level < gunLv(id) ? `<button class="gbtn lock" disabled>🔒 LV ${gunLv(id)}</button>` : `<button class="gbtn buy" data-buy="${id}" ${base.price > state.coins ? 'disabled' : ''}>${lab}</button>`;
     } else if (!base.infinite) btn = `<button class="gbtn ammo" data-ammo="${id}" ${state.coins < base.ammoPrice ? 'disabled' : ''}>AMMO +${base.ammoPack} · ${base.ammoPrice}</button>`;
     else btn = `<button class="gbtn" disabled>OWNED · ∞ AMMO</button>`;
     card.innerHTML =
@@ -1238,6 +1301,7 @@ function upgradeRows(id) {
     const has = !!got[i], prevOk = i === 0 || !!got[i - 1], pr = upgPrice(id, i);
     let btn, cls = '';
     if (has) { btn = `<button class="gub done" disabled>✓ OWNED</button>`; cls = 'has'; }
+    else if (state.level < upgLv(id, i)) { btn = `<button class="gub lock" disabled>🔒 LV ${upgLv(id, i)}</button>`; cls = 'locked'; }
     else if (!owned) { btn = `<button class="gub lock" disabled>🔒 ${pr}</button>`; cls = 'locked'; }
     else if (!prevOk) { btn = `<button class="gub lock" disabled>🔒 TIER ${['I', 'II'][i - 1]}</button>`; cls = 'locked'; }
     else btn = `<button class="gub" data-upg="${id}" data-tier="${i}" ${state.coins < pr ? 'disabled' : ''}>BUY ${pr}</button>`;
@@ -1323,7 +1387,7 @@ function shopShield(kind) {
 }
 function shopBuy(id) {
   const d = WEAPON_DEFS[id];
-  if (state.slots.includes(id) || state.coins < d.price) return;
+  if (state.slots.includes(id) || state.coins < d.price || state.level < gunLv(id)) return;
   if (state.slots.length >= MAX_SLOTS) {
     if (confirmId !== id) { confirmId = id; renderShop(); return; }
   }
@@ -1344,7 +1408,7 @@ function shopUpgrade(id, i) {
   if (!UPGRADES[id] || !UPGRADES[id][i] || !state.slots.includes(id)) return;
   // each gun owns its own array; never shared between guns
   const u = state.upg[id] ? state.upg[id].slice() : [];
-  if (u[i] || (i > 0 && !u[i - 1]) || state.coins < upgPrice(id, i)) return;
+  if (u[i] || (i > 0 && !u[i - 1]) || state.coins < upgPrice(id, i) || state.level < upgLv(id, i)) return;
   state.coins -= upgPrice(id, i); u[i] = 1; state.upg[id] = u; AU.chime();
   if (u.filter(Boolean).length >= 3) ach('maxed');
   shopSel = id;
@@ -1806,7 +1870,8 @@ function update(dt) {
     }
     else if (enemies.length === 0) {
       for (const c of coins) c.magnet = true;
-      if (coins.length === 0) openShop();
+      for (const o of orbs) { o.magnet = true; o.spd = Math.max(o.spd, 9); }
+      if (coins.length === 0 && orbs.length === 0) openShop();
     }
   }
 
@@ -1966,6 +2031,30 @@ function update(dt) {
     if (playing && dist < 0.7) {
       state.coins += c.val || 1; if (state.coins >= 1000) ach('rich'); scene.remove(c.mesh); coins.splice(i, 1); updateHud(); AU.chime('coin');
     } else if (c.life <= 0) { scene.remove(c.mesh); coins.splice(i, 1); }
+  }
+
+  // prismatic orbs
+  orbHaloMat.color.setHSL((t * 0.5) % 1, 1, 0.7);
+  if (state.phase !== 'pause') for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i];
+    o.life -= dt;
+    o.mesh.rotation.y += dt * 5; o.mesh.rotation.x += dt * 2.3;
+    if (o.v.y || o.mesh.position.y > o.baseY + 0.05) {
+      o.v.y -= 10 * dt;
+      o.mesh.position.addScaledVector(o.v, dt);
+      if (o.mesh.position.y < o.baseY && o.v.y < 0) { o.mesh.position.y = o.baseY; o.v.set(0, 0, 0); }
+    } else o.mesh.position.y = o.baseY + Math.sin(t * 3 + o.ph) * 0.1;
+    const dx = player.position.x - o.mesh.position.x, dz = player.position.z - o.mesh.position.z, dist = Math.hypot(dx, dz);
+    if (playing && dist < 3.4) o.magnet = true;
+    if (o.magnet) {
+      o.spd = Math.min(15, o.spd + dt * 18);
+      o.mesh.position.x += (dx / Math.max(dist, 0.05)) * o.spd * dt;
+      o.mesh.position.z += (dz / Math.max(dist, 0.05)) * o.spd * dt;
+      o.mesh.position.y += (0.8 - o.mesh.position.y) * 8 * dt;
+      o.v.set(0, 0, 0);
+    }
+    if (playing && dist < 0.7) { scene.remove(o.mesh); orbs.splice(i, 1); gainXp(1); }
+    else if (o.life <= 0) { scene.remove(o.mesh); orbs.splice(i, 1); }
   }
 
   marker.visible = !!target && playing;

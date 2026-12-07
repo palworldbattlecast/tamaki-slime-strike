@@ -27,6 +27,18 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 #hpfill{position:absolute;inset:0 auto 0 0;width:100%;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 55%),var(--cc);transition:width .18s ease-out}
 #hpfill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 45%,transparent 60%);background-size:250% 100%;animation:shine 2.4s linear infinite}
 @keyframes shine{from{background-position:150% 0}to{background-position:-100% 0}}
+#xprow{display:flex;align-items:center;gap:5px;margin-top:3px}
+#lvl{font-size:10px;font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #c9a7ff;min-width:36px}
+#xpbar{position:relative;flex:1;height:8px;border-radius:5px;background:rgba(0,0,0,.6);border:1.5px solid rgba(255,255,255,.85);overflow:hidden}
+#xpfill{height:100%;width:0;background:linear-gradient(90deg,#ff5ea8,#ffb35e,#fff36a,#6dff9c,#5ee1ff,#8f7bff,#ff5ea8,#ffb35e,#fff36a,#6dff9c,#5ee1ff,#8f7bff,#ff5ea8);background-size:200% 100%;animation:prism 2.4s linear infinite;transition:width .25s}
+#xpfill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.6) 45%,transparent 60%);background-size:250% 100%;animation:shine 2s linear infinite}
+@keyframes prism{from{background-position:0 0}to{background-position:-200% 0}}
+#xpbar.lvup{animation:xpPulse .6s}
+@keyframes xpPulse{0%,100%{transform:none;box-shadow:none}40%{transform:scaleY(1.7);box-shadow:0 0 12px #fff,0 0 20px #c9a7ff}}
+#lvpop{position:fixed;left:50%;top:calc(52px + var(--st));transform:translateX(-50%);padding:5px 14px;border-radius:14px;background:linear-gradient(90deg,rgba(255,94,168,.85),rgba(143,123,255,.85));border:2px solid #fff;font-weight:900;font-size:15px;letter-spacing:.08em;text-align:center;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5);pointer-events:none;opacity:0;z-index:9;white-space:nowrap}
+#lvpop small{display:block;font-size:10px;letter-spacing:.06em}
+#lvpop.go{animation:lvPop 1.9s ease-out forwards}
+@keyframes lvPop{0%{opacity:0;transform:translate(-50%,10px) scale(.5)}12%{opacity:1;transform:translate(-50%,0) scale(1.18)}22%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px) scale(1)}}
 #hpbar.hit{animation:hpHit .35s}
 @keyframes hpHit{0%,100%{transform:none;border-color:#fff}20%{transform:translateX(-3px);border-color:#ff3b5c}60%{transform:translateX(3px);border-color:#ff3b5c}}
 #hpbar.low #hpfill{animation:lowhp .7s infinite alternate}
@@ -378,7 +390,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .gub{flex:0 0 auto;min-width:78px;border:none;border-radius:7px;padding:6px 6px;font-weight:900;font-size:10px;color:#fff;background:#8a55ee;font-family:inherit}
 .gub:disabled{background:#4a4f5c;color:#c2c8d2}
 .gub.done{background:#2fa86a;color:#fff}
-.gub.lock{background:#3a3f4a;color:#9aa2ae}
+.gbtn.lock,.gub.lock{background:#3a3f4a;color:#9aa2ae}
 .gcard:nth-child(2n){margin-right:0}
 @media (max-width:620px){.gcard{width:100%;margin-right:0}}
 /* r4: stats list + armory */
@@ -421,7 +433,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="sleeptint"></div>
 <div id="hud" class="hidden">
   <div id="top">
-    <div id="hpwrap"><div id="badge">T</div><div id="hpcol"><div id="hpname"><span id="hplbl">TAMAKI</span><span id="hptext">100</span></div><div id="shbar" class="hidden"><div id="shfill"></div></div><div id="hpbar"><div id="hpghost"></div><div id="hpfill"></div></div></div></div>
+    <div id="hpwrap"><div id="badge">T</div><div id="hpcol"><div id="hpname"><span id="hplbl">TAMAKI</span><span id="hptext">100</span></div><div id="shbar" class="hidden"><div id="shfill"></div></div><div id="hpbar"><div id="hpghost"></div><div id="hpfill"></div></div><div id="xprow"><span id="lvl">LV 1</span><div id="xpbar"><div id="xpfill"></div></div></div></div></div>
     <div id="stats">
       <div class="pill" id="scorep"><small>SCORE</small><span id="score">0</span></div>
       <div class="pill" id="wavep"><small>WAVE</small><span id="wave">1</span></div>
@@ -439,6 +451,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <button id="specprev" class="hidden">◀</button>
 <button id="specnext" class="hidden">▶</button>
 <div id="ammo" class="hidden"><svg id="ring" viewBox="0 0 34 34"><circle class="bg" cx="17" cy="17" r="14"/><circle class="fg" id="ringfg" cx="17" cy="17" r="14"/></svg><div id="ammotxt"><div id="ammoname">BERETTA</div><div id="ammocount"><b>15</b><i> / ∞</i></div></div></div>
+<div id="lvpop"></div>
 <div id="wavebanner">WAVE 1</div>
 <div id="stickhint" class="hidden">MOVE</div>
 <div id="stick"><div id="knob"></div></div>
