@@ -571,6 +571,44 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   #favrow button{min-width:54px;padding:3px 4px}
   #favrow button img{width:40px;height:48px}
 }
+
+/* ---- Home screen v2: two columns (PLAY + MAP | HUB icon grid), scales with viewport height, safe-area aware ---- */
+html,body{background:#4b2a8a}
+body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,body.inmenu #fire,body.inmenu #stick,body.inmenu #statusbar,body.inmenu #arenahud,body.inmenu #pause{display:none!important}
+#menu{justify-content:center;align-items:center;padding:calc(8px + var(--st)) calc(18px + var(--sr)) calc(8px + var(--sb)) calc(18px + var(--sl))}
+#homewrap{width:min(1100px,100%);max-height:100%;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(12px,3vw,28px);align-items:center;text-align:left}
+#homeL,#homeR{display:flex;flex-direction:column;min-width:0;gap:clamp(5px,1.6vh,12px)}
+#menu .mlogo{margin:0;animation:none;font-size:inherit!important;align-self:flex-start;filter:none}
+#menu .mlogo .l1{font-size:clamp(24px,8.6vh,76px)}
+#menu .mlogo .l2{font-size:clamp(18px,6.4vh,56px)}
+#menu .mlogo .hrt{display:none}
+#menu .logo .l1,#menu .logo .l2{filter:drop-shadow(1.5px 0 0 #5a1a5e) drop-shadow(-1.5px 0 0 #5a1a5e) drop-shadow(0 1.5px 0 #5a1a5e) drop-shadow(0 -1.5px 0 #5a1a5e) drop-shadow(0 3px 0 #2d0b3a)}
+#menu .msec{grid-column:auto;margin:0;font-size:clamp(8px,2.4vh,15px);letter-spacing:.2em;opacity:.8}
+#menu #moderow{display:flex;flex-direction:column;gap:clamp(4px,1.3vh,9px);grid-column:auto}
+#menu #moderow .mbtn{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;width:100%;box-sizing:border-box;margin:0;padding:clamp(5px,1.7vh,12px) 14px;border-width:2px;border-radius:14px;font-size:clamp(13px,4.2vh,30px);letter-spacing:.1em;text-align:left;line-height:1.1;white-space:nowrap;box-shadow:0 3px 0 rgba(60,10,80,.7)}
+#menu #moderow .mi{width:1.3em;text-align:center;flex:0 0 auto}
+#menu #moderow .ml{flex:1;min-width:0}
+#menu #moderow .vrank{margin:0;flex:0 0 auto;font-size:clamp(7px,2.3vh,11px);gap:4px;padding:2px 7px;border-radius:10px;background:rgba(0,0,0,.28)}
+#menu #moderow .mbtn.vball{flex-direction:row;padding-top:clamp(5px,1.7vh,12px);padding-bottom:clamp(5px,1.7vh,12px)}
+#menu #menumeta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between;padding:clamp(3px,1vh,7px) 8px;border-radius:12px}
+#menu #mappick{gap:5px}
+#menu #mappick span{font-size:clamp(8px,2.3vh,11px)}
+#menu #mappick button{padding:clamp(2px,.8vh,6px) 8px;font-size:clamp(9px,2.8vh,16px)}
+#menu #arenarecord{font-size:clamp(7px,2.2vh,14px);text-align:right;flex:1;min-width:90px}
+#hubgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1.6vh,10px)}
+.htile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(2px,.8vh,5px);aspect-ratio:1/0.92;min-width:0;padding:4px 2px;border-radius:14px;border:2px solid #fff;background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.08));color:#fff;font-family:inherit;box-shadow:0 3px 0 rgba(60,10,80,.7);text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.htile:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(60,10,80,.7)}
+.htile i{font-style:normal;font-size:clamp(18px,6.4vh,46px);line-height:1}
+.htile b{font-size:clamp(8px,2.3vh,14px);font-weight:900;letter-spacing:0;line-height:1.05;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.htile.spec{background:linear-gradient(180deg,#7ee0ff,#3a8bff);color:#0a2040;text-shadow:none}
+.htile.prof{background:linear-gradient(180deg,#e8c4ff,#9b5de5)}
+.htile.stage{background:linear-gradient(180deg,#ff9be6,#7a3cff 70%,#2a1a8a)}
+@media (min-height:560px){#homewrap{grid-template-columns:minmax(0,1fr);justify-items:center;max-width:620px;gap:18px}#homeL,#homeR{width:100%}#menu .mlogo{align-self:center}#menu .msec{text-align:center}#hubgrid .htile{aspect-ratio:1/0.8}}
+@media (min-width:1100px) and (min-height:560px){#homewrap{max-width:1100px;grid-template-columns:minmax(0,5fr) minmax(0,6fr);justify-items:stretch}#menu .mlogo{align-self:flex-start}#menu .msec{text-align:left}}
+#stagestub{padding:18px 8px;text-align:center}
+#stagestub .sg-ico{font-size:54px}
+#stagestub p{margin:6px 0;font-size:15px;font-weight:800}
+#stagestub .sg-sub{font-size:12px;opacity:.85;font-weight:700}
 </style>
 </head>
 <body>
@@ -671,19 +709,26 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   <div id="tload">Loading 0%</div>
 </div>
 <div id="menu" class="menuscreen hidden">
-  <h1 class="logo mlogo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span></h1>
-  <div class="mgrid">
-    <div class="msec">PLAY</div>
-    <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button><button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button><button class="mbtn play vball" data-mode="volley" data-go="start">🏐 SLIME BALL<span id="vrankbtn" class="vrank">LITTLE SLIME</span></button></div>
-    <div id="menumeta"><div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 CHRISTMAS</button></div><div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div></div>
-    <div class="msec">HUB</div>
-    <button class="mbtn spec" data-go="spectate">👁 SPECTATE</button>
-    <button class="mbtn prof" data-go="profile">👤 PROFILE</button>
-    <button class="mbtn" data-go="start">CHARACTERS</button>
-    <button class="mbtn" data-go="armory">🔫 ARMORY</button>
-    <button class="mbtn" data-go="stats">STATS</button>
-    <button class="mbtn" data-go="achievements">ACHIEVEMENTS</button>
-    <button class="mbtn" data-go="settings">SETTINGS</button>
+  <div id="homewrap">
+    <section id="homeL">
+      <h1 class="logo mlogo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span></h1>
+      <div class="msec">PLAY</div>
+      <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start"><span class="mi">▶</span><span class="ml">WAVE</span></button><button class="mbtn play arena" data-mode="arena" data-go="start"><span class="mi">⚔</span><span class="ml">ARENA</span></button><button class="mbtn play vball" data-mode="volley" data-go="start"><span class="mi">🏐</span><span class="ml">SLIME BALL</span><span id="vrankbtn" class="vrank">LITTLE SLIME</span></button></div>
+      <div id="menumeta"><div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 XMAS</button></div><div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div></div>
+    </section>
+    <section id="homeR">
+      <div class="msec">HUB</div>
+      <div id="hubgrid">
+        <button class="htile spec" data-go="spectate"><i>👁</i><b>SPECTATE</b></button>
+        <button class="htile prof" data-go="profile"><i>👤</i><b>PROFILE</b></button>
+        <button class="htile" data-go="start"><i>🧑‍🎤</i><b>CHARACTERS</b></button>
+        <button class="htile" data-go="armory"><i>🔫</i><b>ARMORY</b></button>
+        <button class="htile" data-go="stats"><i>📊</i><b>STATS</b></button>
+        <button class="htile" data-go="achievements"><i>🏆</i><b>ACHIEVEMENTS</b></button>
+        <button class="htile stage" data-go="stage"><i>🪩</i><b>STAGE</b></button>
+        <button class="htile" data-go="settings"><i>⚙️</i><b>SETTINGS</b></button>
+      </div>
+    </section>
   </div>
 </div>
 <div id="profile-screen" class="menuscreen hidden">
@@ -744,6 +789,12 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   <div class="panel widepanel" id="setpanel"><h1>SETTINGS</h1>
     <div class="srow"><label>MUSIC</label><input type="range" id="volmusic" min="0" max="100"><button id="tmus">ON</button></div>
     <div class="srow"><label>SFX</label><input type="range" id="volsfx" min="0" max="100"><button id="tsfx">ON</button></div>
+  </div>
+</div>
+<div id="stage-screen" class="menuscreen hidden">
+  <button class="backbtn" data-back="menu">◀ BACK</button>
+  <div class="panel widepanel" id="stagepanel"><h1>STAGE</h1>
+    <div id="stagestub"><div class="sg-ico">🪩</div><p>The club dance floor is on its way.</p><p class="sg-sub">All seven guardians, flashing lights and a live music player — coming soon.</p></div>
   </div>
 </div>
 <div id="wheel" class="hidden"><div id="wring"><div id="wcenter">WEAPONS</div></div></div>

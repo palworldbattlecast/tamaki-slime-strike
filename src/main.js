@@ -3917,11 +3917,12 @@ function hitArenaTargets(b, ox, oz, wall) {
 }
 
 // ---------- menus ----------
-const SCREENS = { title: 'title', menu: 'menu', start: 'start', stats: 'stats-screen', armory: 'armory-screen', achievements: 'achievements-screen', settings: 'settings-screen', profile: 'profile-screen', spectate: 'spectate-screen' };
+const SCREENS = { title: 'title', menu: 'menu', start: 'start', stats: 'stats-screen', armory: 'armory-screen', achievements: 'achievements-screen', settings: 'settings-screen', profile: 'profile-screen', spectate: 'spectate-screen', stage: 'stage-screen' };
 let curScreen = 'title';
 function showScreen(name) {
   for (const k in SCREENS) $(SCREENS[k]).classList.toggle('hidden', k !== name);
   curScreen = name;
+  document.body.classList.toggle('inmenu', !!name);
   if (name) AU.setMusic('menu');
   if (name === 'stats') renderStats();
   if (name === 'armory') renderArmory();
