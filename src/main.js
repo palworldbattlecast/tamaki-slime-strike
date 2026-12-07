@@ -111,12 +111,24 @@ const SHIELD_STEPS = [
   { name: 'FLAME AURA SHIELD II', kind: 'Flame Aura', max: 170, price: 1585, color: 0xffa020, css: '#ffa020', push: { every: 1.4, r: 3.8, f: 12, dmg: 2 }, burn: { r: 3.8, dps: 4 } },
 ];
 const SKINS = {
-  none: { name: 'DEFAULT', price: 0, css: 'linear-gradient(135deg,#777,#333)' },
-  camo: { name: 'CAMO GREEN', price: 150, css: 'repeating-linear-gradient(45deg,#4d6b2e 0 6px,#2f4419 6px 11px,#7a8f4a 11px 15px)' },
-  neon: { name: 'NEON PINK', price: 200, css: 'linear-gradient(135deg,#ff9ae6,#ff1aa8)' },
-  chrome: { name: 'CHROME', price: 250, css: 'linear-gradient(135deg,#fff,#9aa6b2 50%,#eef3f8)' },
-  gold: { name: 'GOLD', price: 300, css: 'linear-gradient(135deg,#fff2a8,#ffc83d 45%,#a8741a)' },
-  galaxy: { name: 'GALAXY', price: 400, css: 'radial-gradient(circle at 30% 30%,#ff8af0,#6a2bd8 40%,#0b0628 80%)' },
+  none: { name: 'DEFAULT', css: 'linear-gradient(135deg,#777,#333)' },
+  matteblack: { name: 'MATTE BLACK', css: 'linear-gradient(135deg,#3a3a3a,#0a0a0a)' },
+  camo: { name: 'CAMO GREEN', css: 'repeating-linear-gradient(45deg,#4d6b2e 0 6px,#2f4419 6px 11px,#7a8f4a 11px 15px)' },
+  woodland: { name: 'WOODLAND', css: 'repeating-linear-gradient(30deg,#2b3d14 0 8px,#5a4a28 8px 14px,#1a1a12 14px 18px)' },
+  desert: { name: 'DESERT', css: 'repeating-linear-gradient(25deg,#e6c98a 0 8px,#c4a15a 8px 14px,#a9844a 14px 18px)' },
+  urban: { name: 'URBAN', css: 'repeating-linear-gradient(40deg,#6a6e74 0 8px,#3d4148 8px 14px,#c5c8ce 14px 18px)' },
+  tiger: { name: 'TIGER', css: 'repeating-linear-gradient(-32deg,#e08920 0 7px,#1a1208 7px 11px,#c45a12 11px 16px)' },
+  digital: { name: 'DIGITAL', css: 'repeating-linear-gradient(90deg,#4d5c4a 0 6px,#2a3328 6px 12px,#8a9a7a 12px 18px)' },
+  arctic: { name: 'ARCTIC', css: 'repeating-linear-gradient(20deg,#f4f7fb 0 8px,#c5d0dc 8px 14px,#9aafc0 14px 18px)' },
+  crimson: { name: 'CRIMSON', css: 'linear-gradient(135deg,#ff4d5a,#6a0610)' },
+  cobalt: { name: 'COBALT', css: 'linear-gradient(135deg,#6aa8ff,#1230a0)' },
+  emerald: { name: 'EMERALD', css: 'linear-gradient(135deg,#5dff9b,#0a5a2a)' },
+  violet: { name: 'VIOLET', css: 'linear-gradient(135deg,#d4a0ff,#4a0a88)' },
+  neon: { name: 'NEON PINK', css: 'linear-gradient(135deg,#ff9ae6,#ff1aa8)' },
+  chrome: { name: 'CHROME', css: 'linear-gradient(135deg,#fff,#9aa6b2 50%,#eef3f8)' },
+  christmas: { name: 'CHRISTMAS', css: 'repeating-linear-gradient(135deg,#c41e3a 0 8px,#f4f0e6 8px 16px,#1f8a3b 16px 24px,#f4f0e6 24px 32px)' },
+  gold: { name: 'GOLD', css: 'linear-gradient(135deg,#fff2a8,#ffc83d 45%,#a8741a)' },
+  galaxy: { name: 'GALAXY', css: 'radial-gradient(circle at 30% 30%,#ff8af0,#6a2bd8 40%,#0b0628 80%)' },
 };
 const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -421,25 +433,165 @@ const envTex = (() => {
 })();
 function patTex(draw) { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 const SKIN_MATS = {};
+const skinTime = { value: 0 };
+function blobCamo(g, bg, cols, n) {
+  g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.ellipse(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 16, 4 + Math.random() * 10, Math.random() * 3, 0, 7); g.fill(); }
+}
+function animSkinMat(kind, metal, rough) {
+  const m = new THREE.MeshStandardMaterial({ envMap: envTex, side: THREE.DoubleSide, metalness: metal, roughness: rough, color: 0xffffff, emissive: 0x000000 });
+  m.customProgramCacheKey = () => 'skin-' + kind;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = skinTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSkinP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkinP = position;');
+    const fn = kind === 'galaxy' ? GALAXY_GLSL : XMAS_GLSL;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vSkinP;\nvec3 skinEmi;\n' + fn)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nskinPaint(diffuseColor);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += skinEmi;');
+  };
+  return m;
+}
+// cheap procedural galaxy: nebula + twinkling stars + a few drifting/orbiting planets (some with rings)
+const GALAXY_GLSL = `
+float skH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void skinPaint(inout vec4 dc){
+  vec3 p = vSkinP;
+  vec2 uv = p.xy * 8.0 + vec2(p.z, -p.z) * 2.6;
+  float n1 = sin(uv.x * 2.1 + uTime * 0.16) * sin(uv.y * 1.8 - uTime * 0.09);
+  float n2 = 0.5 + 0.5 * sin(uv.x * 3.4 - uTime * 0.05 + n1 * 1.4);
+  vec3 col = mix(vec3(0.015, 0.01, 0.07), vec3(0.16, 0.04, 0.38), n2);
+  col = mix(col, vec3(0.55, 0.12, 0.5), smoothstep(0.7, 1.0, n2) * 0.7);
+  col = mix(col, vec3(0.08, 0.12, 0.4), 0.16 * (0.5 + 0.5 * sin(uv.y * 2.0 + uTime * 0.12)));
+  vec2 sg = floor(uv * 30.0);
+  vec2 sf = fract(uv * 30.0) - 0.5;
+  float sh = skH(sg);
+  float star = smoothstep(0.16, 0.0, length(sf) - 0.04 * sh) * step(0.86, sh);
+  float tw = 0.35 + 0.65 * sin(uTime * (1.8 + sh * 5.0) + sh * 20.0);
+  float gleam = star * tw;
+  col += gleam * vec3(1.0, 0.95, 1.0);
+  vec2 sg2 = floor(uv * 17.0 + 4.2);
+  float sh2 = skH(sg2);
+  float star2 = smoothstep(0.14, 0.0, length(fract(uv * 17.0) - 0.5) - 0.02) * step(0.93, sh2);
+  col += star2 * (0.4 + 0.6 * sin(uTime * 2.4 + sh2 * 15.0)) * vec3(0.7, 0.85, 1.0);
+  skinEmi = gleam * 0.9 * vec3(1.0, 0.9, 1.0) + star2 * 0.35 * vec3(0.6, 0.8, 1.0);
+  // three small planets, two with rings, slowly orbiting
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float ang = uTime * (0.12 + fi * 0.05) + fi * 2.2;
+    vec2 c = vec2(sin(fi * 2.7), cos(fi * 1.9)) * 1.15 + vec2(cos(ang), sin(ang * 0.85)) * (1.05 + fi * 0.28);
+    vec2 d = uv - c;
+    float pr = 0.18 + fi * 0.05;
+    float dist = length(d);
+    vec3 pcol = i == 0 ? vec3(0.45, 0.62, 1.0) : (i == 1 ? vec3(0.95, 0.62, 0.32) : vec3(0.45, 0.95, 0.7));
+    float body = smoothstep(pr, pr - 0.02, dist);
+    float lit = 0.35 + 0.65 * clamp(dot(normalize(d + 0.0001), vec2(-0.45, 0.6)), 0.0, 1.0);
+    col = mix(col, pcol * lit, body);
+    if (i != 1) {
+      float rd = abs(length(d * vec2(1.0, 2.3)) - pr * 1.65);
+      float ring = smoothstep(0.02, 0.0, rd) * (1.0 - body);
+      col = mix(col, pcol * 1.25, ring * 0.9);
+      skinEmi += ring * pcol * 0.15;
+    }
+  }
+  dc.rgb = col;
+}`;
+const XMAS_GLSL = `
+float skH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void skinPaint(inout vec4 dc){
+  vec3 p = vSkinP;
+  float stripe = sin((p.x + p.y * 0.6 + p.z * 0.35) * 14.0);
+  vec3 red = vec3(0.72, 0.07, 0.1);
+  vec3 green = vec3(0.06, 0.42, 0.16);
+  vec3 cream = vec3(0.93, 0.9, 0.84);
+  vec3 col = mix(red, cream, smoothstep(-0.25, 0.25, stripe));
+  col = mix(col, green, smoothstep(0.55, 0.82, abs(stripe)) * 0.55);
+  // snow frost sparkle on the surface
+  float frost = pow(skH(p.xy * 18.0 + p.z), 3.0);
+  col = mix(col, vec3(0.88, 0.94, 1.0), frost * 0.18);
+  skinEmi = vec3(frost * 0.08);
+  // glowing string lights (tiny colored bulbs that twinkle)
+  vec3 cell = floor(p * 5.2);
+  float h = skH(cell.xy + cell.z * 1.7);
+  if (h > 0.62) {
+    vec3 f = fract(p * 5.2) - 0.5;
+    float d = length(f);
+    float bulb = smoothstep(0.3, 0.08, d);
+    vec3 lcol = h < 0.78 ? vec3(1.0, 0.18, 0.12) : h < 0.86 ? vec3(0.2, 1.0, 0.3) : h < 0.93 ? vec3(1.0, 0.85, 0.15) : vec3(0.35, 0.6, 1.0);
+    float tw = 0.4 + 0.6 * sin(uTime * (2.5 + h * 3.0) + h * 40.0);
+    col = mix(col, lcol * (0.8 + tw * 0.6), bulb);
+    skinEmi += lcol * bulb * tw * 2.0;
+  }
+  dc.rgb = col;
+}`;
 function skinMat(k) {
   if (SKIN_MATS[k]) return SKIN_MATS[k];
+  if (k === 'galaxy') return (SKIN_MATS[k] = animSkinMat('galaxy', 0.28, 0.32));
+  if (k === 'christmas') return (SKIN_MATS[k] = animSkinMat('christmas', 0.18, 0.42));
   const m = new THREE.MeshStandardMaterial({ envMap: envTex, side: THREE.DoubleSide });
   if (k === 'gold') { m.color.set(0xffc83d); m.metalness = 1; m.roughness = 0.25; m.emissive.set(0x3a2500); }
   else if (k === 'chrome') { m.color.set(0xf4f8fc); m.metalness = 1; m.roughness = 0.1; m.emissive.set(0x1a1d22); }
   else if (k === 'neon') { m.color.set(0xff4fd8); m.metalness = 0.2; m.roughness = 0.35; m.emissive.set(0xff1aa8); m.emissiveIntensity = 0.55; }
+  else if (k === 'matteblack') { m.color.set(0x161616); m.metalness = 0.08; m.roughness = 0.88; }
+  else if (k === 'crimson') { m.color.set(0x8b0c1e); m.metalness = 0.45; m.roughness = 0.32; m.emissive.set(0x2a0008); }
+  else if (k === 'cobalt') { m.color.set(0x1a4dcc); m.metalness = 0.55; m.roughness = 0.28; m.emissive.set(0x041030); }
+  else if (k === 'emerald') { m.color.set(0x0c8a4b); m.metalness = 0.5; m.roughness = 0.3; m.emissive.set(0x013018); }
+  else if (k === 'violet') { m.color.set(0x5b1fa8); m.metalness = 0.48; m.roughness = 0.3; m.emissive.set(0x1a0540); }
   else if (k === 'camo') {
-    m.map = patTex((g) => { g.fillStyle = '#4d6b2e'; g.fillRect(0, 0, 128, 128); const cs = ['#2f4419', '#7a8f4a', '#3b2f1c'];
-      for (let i = 0; i < 40; i++) { g.fillStyle = cs[i % 3]; g.beginPath(); g.ellipse(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 14, 4 + Math.random() * 8, Math.random() * 3, 0, 7); g.fill(); } });
+    m.map = patTex((g) => blobCamo(g, '#4d6b2e', ['#2f4419', '#7a8f4a', '#3b2f1c'], 40));
     m.roughness = 0.9; m.metalness = 0;
-  } else if (k === 'galaxy') {
-    const t = patTex((g) => { const gr = g.createLinearGradient(0, 0, 128, 128); gr.addColorStop(0, '#1a0640'); gr.addColorStop(0.5, '#6a2bd8'); gr.addColorStop(1, '#ff4fd8'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-      for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.4 + Math.random() * 0.6) + ')'; g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5); } });
-    m.map = t; m.emissiveMap = t; m.emissive.set(0xffffff); m.emissiveIntensity = 0.45; m.metalness = 0.3; m.roughness = 0.3;
+  } else if (k === 'woodland') {
+    m.map = patTex((g) => blobCamo(g, '#2b3d14', ['#5a4a28', '#1a1a12', '#4a5c28', '#3a2a14'], 48));
+    m.roughness = 0.92; m.metalness = 0;
+  } else if (k === 'desert') {
+    m.map = patTex((g) => blobCamo(g, '#e6c98a', ['#c4a15a', '#a9844a', '#f0e0b8', '#8a6a38'], 44));
+    m.roughness = 0.9; m.metalness = 0;
+  } else if (k === 'urban') {
+    m.map = patTex((g) => blobCamo(g, '#6a6e74', ['#3d4148', '#c5c8ce', '#2a2c30', '#8b9098'], 46));
+    m.roughness = 0.88; m.metalness = 0.05;
+  } else if (k === 'tiger') {
+    m.map = patTex((g) => {
+      g.fillStyle = '#e08920'; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = '#1a1208'; g.lineWidth = 5;
+      for (let i = -20; i < 40; i++) { g.beginPath(); g.moveTo(i * 8, 0); g.lineTo(i * 8 + 90, 128); g.stroke(); g.lineWidth = 3 + (i * 17) % 5; }
+      g.fillStyle = 'rgba(196,90,18,.45)'; for (let i = 0; i < 18; i++) { g.beginPath(); g.ellipse(Math.random() * 128, Math.random() * 128, 8, 4, 0.6, 0, 7); g.fill(); }
+    });
+    m.roughness = 0.7; m.metalness = 0.05;
+  } else if (k === 'digital') {
+    m.map = patTex((g) => {
+      const cs = ['#4d5c4a', '#2a3328', '#8a9a7a', '#1a1e18', '#6a7a58'];
+      for (let y = 0; y < 128; y += 8) for (let x = 0; x < 128; x += 8) { g.fillStyle = cs[(x * 13 + y * 7) % 5]; g.fillRect(x, y, 8, 8); }
+    });
+    m.roughness = 0.86; m.metalness = 0.04;
+  } else if (k === 'arctic') {
+    m.map = patTex((g) => blobCamo(g, '#f4f7fb', ['#c5d0dc', '#9aafc0', '#ffffff', '#d8e4ee'], 42));
+    m.roughness = 0.7; m.metalness = 0.08;
   }
   return (SKIN_MATS[k] = m);
 }
-const SKIN_KILLS = { none: 0, camo: 25, neon: 75, chrome: 150, gold: 300, galaxy: 600 };
-const skinUnlocked = (id, k) => k === 'none' || skinData.owned.includes(k) || (wKills[id] || 0) >= SKIN_KILLS[k];
+// Old thresholds (used only to grandfather skins already earned under the previous curve)
+const OLD_SKIN_KILLS = { camo: 25, neon: 75, chrome: 150, gold: 300, galaxy: 600 };
+const SKIN_KILLS = { none: 0, matteblack: 20, camo: 45, woodland: 90, desert: 150, urban: 220, tiger: 300, digital: 400, arctic: 520, crimson: 660, cobalt: 820, emerald: 1000, violet: 1200, neon: 1450, chrome: 1700, christmas: 2000, gold: 2300, galaxy: 2800 };
+function isHoliday() { const d = new Date(); const m = d.getMonth(), day = d.getDate(); return m === 11 || (m === 0 && day <= 7); }
+function grantSkin(id, k) {
+  if (!skinData.granted) skinData.granted = {};
+  const a = skinData.granted[id] || (skinData.granted[id] = []);
+  if (!a.includes(k)) { a.push(k); LS.set('tamakiSkins', skinData); }
+}
+if (!skinData.migratedV5) {
+  skinData.granted = skinData.granted || {};
+  for (const id of Object.keys(WEAPON_DEFS)) {
+    const have = wKills[id] || 0;
+    const got = skinData.granted[id] || (skinData.granted[id] = []);
+    for (const k in OLD_SKIN_KILLS) if (have >= OLD_SKIN_KILLS[k] && !got.includes(k)) got.push(k);
+  }
+  skinData.migratedV5 = 1;
+  LS.set('tamakiSkins', skinData);
+}
+if (isHoliday()) { for (const id of Object.keys(WEAPON_DEFS)) grantSkin(id, 'christmas'); }
+const skinUnlocked = (id, k) => k === 'none' || (skinData.granted[id] && skinData.granted[id].includes(k)) || (k === 'christmas' && isHoliday()) || (wKills[id] || 0) >= (SKIN_KILLS[k] || 1e9);
 const skinOf = (id) => (skinData.eq[id] && SKINS[skinData.eq[id]] && skinUnlocked(id, skinData.eq[id]) ? skinData.eq[id] : 'none');
 function applySkin(id) {
   const g = weaponMeshes[id]; if (!g) return;
@@ -3800,10 +3952,14 @@ function gunsInClass(cls) { return WPN_ORDER.filter((id) => AMMO_CLASS[id] === c
 function skinRowsHtml(id, show) {
   const kills = wKills[id] || 0;
   return Object.keys(SKINS).map((k) => {
-    const S = SKINS[k], un = skinUnlocked(id, k), eq = skinOf(id) === k, req = SKIN_KILLS[k];
+    const S = SKINS[k], un = skinUnlocked(id, k), eq = skinOf(id) === k, req = SKIN_KILLS[k] || 0;
     const pct = Math.min(100, (kills / Math.max(1, req)) * 100);
     const right = eq ? '<button class="skb eq" disabled>✓ EQUIPPED</button>' : un ? `<button class="skb" data-skeq="${k}" data-gun="${id}">EQUIP</button>` : `<span class="skreq">🔒 ${kills}/${req}</span>`;
-    return `<div class="skrow ${un ? '' : 'locked'} ${show === k ? 'view' : ''}" data-skview="${k}" data-gun="${id}"><i class="sw" style="background:${S.css}"></i><div class="skt"><b>${S.name}</b>${un ? '<small>' + (req ? 'Unlocked' : 'Base finish') + '</small>' : `<small>Slay ${req} slimes with this gun</small><div class="skbar"><i style="width:${pct}%"></i></div>`}</div>${right}</div>`;
+    let note;
+    if (un) note = '<small>' + (k === 'christmas' ? 'Holiday gift' : (req ? 'Unlocked' : 'Base finish')) + '</small>';
+    else if (k === 'christmas') note = `<small>Holiday skin · or slay ${req}</small><div class="skbar"><i style="width:${pct}%"></i></div>`;
+    else note = `<small>Slay ${req} slimes with this gun</small><div class="skbar"><i style="width:${pct}%"></i></div>`;
+    return `<div class="skrow ${un ? '' : 'locked'} ${show === k ? 'view' : ''} ${k === 'christmas' ? 'holiday' : ''}" data-skview="${k}" data-gun="${id}"><i class="sw" style="background:${S.css}"></i><div class="skt"><b>${S.name}</b>${note}</div>${right}</div>`;
   }).join('');
 }
 function renderArmory() {
@@ -3819,7 +3975,7 @@ function renderArmory() {
   }
   const list = gunsInClass(viewer.tab);
   if (AMMO_CLASS[viewer.id] !== viewer.tab && list[0]) { viewer.id = list[0]; viewer.preview = null; }
-  const grid = $('armgrid'); grid.innerHTML = '';
+  const grid = $('armgrid'); const skinScroll = (grid.querySelector('.armskins') || {}).scrollTop || 0; grid.innerHTML = '';
   for (const id of list) {
     const k = wKills[id] || 0, nUn = Object.keys(SKINS).filter((s2) => skinUnlocked(id, s2)).length, on = id === viewer.id;
     const el = document.createElement('div'); el.className = 'armgun' + (on ? ' on' : '');
@@ -3841,6 +3997,8 @@ function renderArmory() {
     viewer.id = r.dataset.gun; viewer.preview = r.dataset.skview; AU.uiTap(); renderArmory();
   }));
   grid.querySelectorAll('[data-skeq]').forEach((b2) => b2.addEventListener('click', () => { equipSkin(b2.dataset.gun, b2.dataset.skeq); viewer.id = b2.dataset.gun; viewer.preview = null; AU.chime(); renderArmory(); }));
+  const skinsEl = grid.querySelector('.armskins');
+  if (skinsEl) skinsEl.scrollTop = skinScroll;
   const onEl = grid.querySelector('.armgun.on');
   if (onEl) onEl.scrollIntoView({ block: 'nearest' });
 }
@@ -4075,6 +4233,7 @@ $('vmenu').addEventListener('click', () => { AU.uiTap(); goMenu(); });
 function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (wheel.open && state.phase === 'play') dt *= 0.12;
+  skinTime.value += dt;
   if (player) update(dt);
   tickMap(state.phase === 'pause' ? 0 : dt, now / 1000, camera);
   if (curScreen === 'armory') renderViewer(dt);

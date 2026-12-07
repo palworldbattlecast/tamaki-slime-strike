@@ -513,7 +513,9 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .armgun .slain,.slain{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:900;color:#ffd24a}
 .armgun .slain img,.slimeico{width:14px;height:14px;object-fit:contain;background:none!important;display:inline-block;border-radius:0;flex:0 0 auto;vertical-align:middle}
 .armgun .sk{display:inline;font-size:9px;opacity:.8;margin-left:6px;font-weight:800}
-.armskins{padding:0 7px 7px}
+.armskins{padding:0 7px 7px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;max-height:min(46vh, 250px)}
+.skrow.holiday .sw{box-shadow:0 0 7px #ffd24a}
+@media (max-height:430px){.armskins{max-height:168px}}
 .armskins .uphead{margin:2px 0 4px;font-size:9px}
 .skrow{display:flex;align-items:center;gap:6px;padding:3px 6px;margin-top:2px;border-radius:9px;background:rgba(0,0,0,.28);border:2px solid transparent;cursor:pointer}
 .skrow.view{border-color:#fff}
