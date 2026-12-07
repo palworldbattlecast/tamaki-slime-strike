@@ -293,6 +293,28 @@ function stripRoot(clip) {
   }
   return clip;
 }
+// Lift a clip so the mesh never sinks below the floor (fixes Commander's breakdance, etc.).
+function liftClipToFloor(model, mixer, clip) {
+  const hip = clip.tracks.find((tr) => /Hips\.position$/.test(tr.name));
+  if (!hip) return;
+  const act = mixer.clipAction(clip);
+  mixer.stopAllAction();
+  act.reset().play(); act.paused = true;
+  const box = new THREE.Box3();
+  let minY = 0;
+  const step = Math.max(1 / 30, clip.duration / 48);
+  for (let tm = 0; tm <= clip.duration + 1e-4; tm += step) {
+    act.time = Math.min(tm, clip.duration);
+    mixer.update(0);
+    model.updateMatrixWorld(true);
+    box.setFromObject(model, true);
+    if (box.min.y < minY) minY = box.min.y;
+  }
+  act.stop(); mixer.stopAllAction();
+  if (minY >= -0.03) return;
+  const dy = -minY / Math.max(1e-6, model.scale.y);
+  for (let i = 0; i < hip.values.length; i += 3) hip.values[i + 1] += dy;
+}
 function prepareChar(id, gltf) {
   const model = gltf.scene;
   let hand = null;
@@ -313,6 +335,9 @@ function prepareChar(id, gltf) {
   model.scale.multiplyScalar(s);
   model.position.y -= box.min.y * s;
   if (idle) idle.stop();
+  mixer.stopAllAction();
+  const dance = CHAR_DEFS[id] && CHAR_DEFS[id].dance;
+  if (dance && actions[dance]) liftClipToFloor(model, mixer, gltf.animations.find((c) => c.name === dance) || actions[dance].getClip());
   mixer.stopAllAction();
   return { gltf, model, mixer, actions, hand };
 }
@@ -451,7 +476,7 @@ async function init() {
   applyMapEnv();
   setCharacter(state.char, true);
   weaponHold = weaponMeshes[state.equipped];
-  renderThumbs();
+  renderThumbs(); renderSlimeIcon();
   state.phase = 'ready';
   $('startbtn').disabled = false; $('startbtn').textContent = 'START'; $('loading').textContent = '';
   $('tload').textContent = 'Ready!';
@@ -484,6 +509,22 @@ function renderThumbs(only) {
     thumbs[id] = r.domElement.toDataURL('image/png');
     sc.remove(g);
   }
+}
+function renderSlimeIcon() {
+  if (!thumbR || !slimeProto.blue) return;
+  const { r, sc } = thumbR;
+  const prevW = r.domElement.width, prevH = r.domElement.height;
+  r.setSize(96, 96, false); r.setClearColor(0x000000, 0);
+  const g = slimeProto.blue.clone(true);
+  g.position.set(0, 0, 0); g.rotation.set(0, 0.35, 0); sc.add(g); g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+  const m = Math.max(size.x, size.y, size.z, 0.2);
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.01, 20);
+  cam.position.set(ctr.x, ctr.y + m * 0.05, ctr.z + m * 1.7); cam.lookAt(ctr);
+  r.render(sc, cam);
+  thumbs.slime = r.domElement.toDataURL('image/png');
+  sc.remove(g);
+  r.setSize(prevW, prevH, false); r.setClearColor(0x3a4554, 1);
 }
 const bubble = new THREE.Mesh(
   new THREE.SphereGeometry(0.95, 16, 12),
@@ -813,9 +854,8 @@ function tickPowers(dt, playing) {
     state.poisonT -= dt; state.poisonTick -= dt;
     if (state.poisonTick <= 0) {
       state.poisonTick = 0.5;
-      state.hp = Math.max(1, state.hp - (1.6 + state.wave * 0.12));
+      hurt(1.6 + state.wave * 0.12, { minHp: 1, soft: true });
       burst(tmpV2.set(player.position.x, 1.1, player.position.z), 0x66ff88, 3, 1.6);
-      updateHud();
     }
     if (state.poisonT <= 0) { state.poisonT = 0.0001; clearStatuses(); }
   }
@@ -1203,7 +1243,7 @@ function ensureBeretta() {
   equipWeapon('m9');
   maybeEmergencyAmmo();
 }
-function hurt(amt) {
+function hurt(amt, opts = {}) {
   if (state.phase !== 'play' || state.downT > 0) return;
   state.hitT = 0;
   if (state.mode !== 'arena') amt *= 1 - 0.06 * bt('red');
@@ -1212,9 +1252,10 @@ function hurt(amt) {
     state.shield -= ab; amt -= ab;
   }
   if (amt > 0) state.hp -= amt;
+  if (opts.minHp != null) state.hp = Math.max(opts.minHp, state.hp);
   const hb = $('hpbar'); hb.classList.remove('hit'); void hb.offsetWidth; hb.classList.add('hit');
   updateHud();
-  $('flash').style.opacity = 1; setTimeout(() => ($('flash').style.opacity = 0), 120);
+  if (!opts.soft) { $('flash').style.opacity = 1; setTimeout(() => ($('flash').style.opacity = 0), 120); }
   if (state.hp <= 0) {
     if (state.mode === 'arena') { if (arenaPlayer) arenaDown(arenaPlayer, 'world', null); }
     else gameOver();
@@ -3398,7 +3439,7 @@ function renderArmory() {
   for (const id of WPN_ORDER) {
     const k = wKills[id] || 0, nUn = Object.keys(SKINS).filter((s2) => skinUnlocked(id, s2)).length;
     const el = document.createElement('button'); el.className = 'armgun' + (id === viewer.id ? ' on' : '');
-    el.innerHTML = (thumbs[id] ? `<img alt="" src="${thumbs[id]}">` : '<div class="noimg"></div>') + `<b>${WEAPON_DEFS[id].name}</b><span class="slain">☠ ${k} slain</span><span class="sk">${nUn}/${Object.keys(SKINS).length} skins</span>`;
+    el.innerHTML = (thumbs[id] ? `<img alt="" src="${thumbs[id]}">` : '<div class="noimg"></div>') + `<b>${WEAPON_DEFS[id].name}</b><span class="slain">${thumbs.slime ? `<img class="slimeico" alt="" src="${thumbs.slime}">` : ''} ${k} slain</span><span class="sk">${nUn}/${Object.keys(SKINS).length} skins</span>`;
     el.addEventListener('click', () => { viewer.id = id; viewer.preview = null; AU.uiTap(); renderArmory(); });
     grid.appendChild(el);
   }
@@ -3406,7 +3447,7 @@ function renderArmory() {
   const show = viewer.preview && SKINS[viewer.preview] ? viewer.preview : skinOf(id);
   setViewerGun(id, show);
   $('vhint').textContent = skinUnlocked(id, show) ? '◀ drag to spin ▶' : '🔒 PREVIEW: ' + SKINS[show].name + ' · drag to spin';
-  $('vname').innerHTML = `${WEAPON_DEFS[id].name} <small>☠ ${kills} slain</small>`;
+  $('vname').innerHTML = `${WEAPON_DEFS[id].name} <small class="slain">${thumbs.slime ? `<img class="slimeico" alt="" src="${thumbs.slime}">` : ''} ${kills} slain</small>`;
   $('vinfo').innerHTML = `<div class="st"><span>CLASS</span><b style="color:${CLASS_INFO[AMMO_CLASS[id]].color}">${CLASS_INFO[AMMO_CLASS[id]].name}</b></div><div class="st"><span>EQUIPPED</span><b>${SKINS[skinOf(id)].name}</b></div>`;
   $('vskins').innerHTML = Object.keys(SKINS).map((k) => {
     const S = SKINS[k], un = skinUnlocked(id, k), eq = skinOf(id) === k, req = SKIN_KILLS[k];

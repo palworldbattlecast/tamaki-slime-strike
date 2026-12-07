@@ -388,7 +388,7 @@ export function createVolley(D) {
     const s = M.serving, r = 1 - s, srv = team[s][M.sIdx[s]], mate = partner(srv);
     M.server = srv; M.phase = 'serve'; M.t = 0; M.served = false; B.live = false; B.touches = [0, 0]; B.last = null; B.lastTeam = s; B.netHit = false; B.spike = false;
     const lane = M.sIdx[s] ? 1.4 : -1.4;
-    place(srv, sgn(s) * (CX + 0.9), lane); place(mate, sgn(s) * 2.3, -lane * 0.8);
+    place(srv, sgn(s) * (CX + 0.9), srv.isPlayer ? lane : clamp(lane + rnd(-2.2, 2.2), -CZ + 0.4, CZ - 0.4)); place(mate, sgn(s) * 2.3, -lane * 0.8);
     place(team[r][0], sgn(r) * 5.2, -2.0); place(team[r][1], sgn(r) * 5.2, 2.0);
     for (const c of all) { c.mode = 'hold'; c.anim = null; c.obj.rotation.y = c.team === 0 ? Math.PI / 2 : -Math.PI / 2; }
     setFace('smug');
@@ -490,7 +490,12 @@ export function createVolley(D) {
 
     // player movement (also free to step around while waiting to receive a serve)
     let pMoving = false;
-    if (playing && (M.phase === 'rally' || (M.phase === 'serve' && !M.server.isPlayer)) && mag > 0.12) {
+    if (playing && M.phase === 'serve' && M.server.isPlayer && Math.abs(mx) > 0.12) {
+      P.obj.position.x = -(CX + 0.9);
+      P.obj.position.z = clamp(P.obj.position.z + mx * P.speed * sdt, -CZ + 0.35, CZ - 0.35);
+      pMoving = true;
+      faceTo(P, 2, P.obj.position.z, sdt);
+    } else if (playing && (M.phase === 'rally' || (M.phase === 'serve' && !M.server.isPlayer)) && mag > 0.12) {
       const n = Math.hypot(mx, my) || 1;
       const vx = (-my / n) * mag * P.speed, vz = (mx / n) * mag * P.speed;
       P.obj.position.x = clamp(P.obj.position.x + vx * sdt, -11.5, -0.45);

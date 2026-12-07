@@ -21,7 +21,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 #badge{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,var(--cc) 45%,rgba(0,0,0,.55) 120%);border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.6);box-shadow:0 0 12px var(--cc),0 3px 8px rgba(0,0,0,.5)}
 #hpcol{flex:1;min-width:0}
 #hpname{font-size:12px;font-weight:900;letter-spacing:.1em;color:#fff;text-shadow:0 0 6px var(--cc),0 2px 3px #000;margin-bottom:2px;display:flex;justify-content:space-between}
-#hptext{font-size:11px;opacity:.95}
+#hptext{display:none}
 #hpbar{position:relative;height:14px;border-radius:8px;background:rgba(0,0,0,.55);border:2px solid #fff;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 #hpghost{position:absolute;inset:0 auto 0 0;width:100%;background:#fff;opacity:.75;transition:width .7s ease-out .35s}
 #hpfill{position:absolute;inset:0 auto 0 0;width:100%;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 55%),var(--cc);transition:width .18s ease-out}
@@ -440,7 +440,8 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .armgun.on{border-color:#fff;background:rgba(255,255,255,.25)}
 .armgun img,.armgun .noimg{display:block;width:100%;height:40px;object-fit:contain;border-radius:6px;background:#3a4554}
 .armgun b{display:block;font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.armgun .slain{display:block;font-size:10px;font-weight:900;color:#ffd24a}
+.armgun .slain,.slain{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:900;color:#ffd24a}
+.armgun .slain img,.slimeico{width:16px;height:16px;object-fit:contain;background:none!important;display:inline-block;border-radius:0;flex:0 0 auto;vertical-align:middle}
 .armgun .sk{display:block;font-size:8px;opacity:.75}
 #vname small{font-size:11px;color:#ffd24a;margin-left:6px}
 #vside{width:30%}
