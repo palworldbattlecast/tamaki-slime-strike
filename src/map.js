@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildXmas, XC, XR } from './xmas.js';
 
 export const TILE = 9;
 export const FILES = [
@@ -22,6 +23,11 @@ export const BOUNDS = { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.1
 export const ARENA = HALF;
 
 const obstacles = []; // { cx, cz, hx, hz, cos, sin, top }
+const circle = { on: false, x: 0, z: 0, r: 0 }; // round dome bound (Christmas map)
+let mapTicker = null;
+let mapEnvDef = null;
+let playerSpawnPt = { x: 0, z: 0 };
+function addRound(x, z, r, top = 8) { addObstacle(x, z, r * 0.9, r * 0.9, 0, top); addObstacle(x, z, r * 0.9, r * 0.9, Math.PI / 4, top); }
 const spawns = [];
 const cars = [];
 const _box = new THREE.Box3();
@@ -85,8 +91,13 @@ export function resolvePos(x, z, r) {
     }
     if (!pushed) break;
   }
-  x = Math.max(BOUNDS.minX + r, Math.min(BOUNDS.maxX - r, x));
-  z = Math.max(BOUNDS.minZ + r, Math.min(BOUNDS.maxZ - r, z));
+  if (circle.on) {
+    const dx = x - circle.x, dz = z - circle.z, d = Math.hypot(dx, dz), lim = circle.r - r;
+    if (d > lim) { x = circle.x + (dx / d) * lim; z = circle.z + (dz / d) * lim; }
+  } else {
+    x = Math.max(BOUNDS.minX + r, Math.min(BOUNDS.maxX - r, x));
+    z = Math.max(BOUNDS.minZ + r, Math.min(BOUNDS.maxZ - r, z));
+  }
   return { x, z };
 }
 
@@ -481,6 +492,8 @@ function place(scene, obj, x, z, rot, opts = {}) {
 }
 
 async function loadCityMap(loadFn, scene) {
+  Object.assign(BOUNDS, { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.15, maxZ: HALF - 0.15 });
+  mapEnvDef = null; playerSpawnPt = { x: 0, z: 0 };
   obstacles.length = 0;
   spawns.length = 0;
   cars.length = 0;
@@ -677,6 +690,7 @@ async function loadCityMap(loadFn, scene) {
 
 // Mid-street and intersection pads used by Arena pickups and spawns.
 export function streetPads() {
+  if (currentMapId !== 'city') return navNodes.map((n) => ({ x: n.x, z: n.z }));
   const out = [];
   for (let iz = I0; iz <= I1; iz++) {
     for (let ix = I0; ix <= I1; ix++) {
@@ -774,13 +788,74 @@ export function navPath(ax, az, bx, bz) {
   return path;
 }
 
-// Map registry so later themes (Christmas dome, etc.) can register without rewriting callers.
+// Free-space grid graph (used by non-street maps): links only where a body-wide corridor is clear.
+function buildGridNav(cx, cz, R, step) {
+  navNodes.length = 0;
+  const idx = Object.create(null), key = (i, j) => i + ',' + j;
+  const n = Math.ceil(R / step);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const x = cx + i * step, z = cz + j * step;
+    if (Math.hypot(x - cx, z - cz) > R) continue;
+    const p = resolvePos(x, z, 0.75);
+    if (Math.hypot(p.x - x, p.z - z) > 0.05) continue;
+    idx[key(i, j)] = navNodes.length;
+    navNodes.push({ x, z, ix: i, iz: j, links: [] });
+  }
+  const clear = (a, b) => {
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, ox = -dz / d * 0.5, oz = dx / d * 0.5;
+    return !segmentHit(a.x, a.z, b.x, b.z, 0.3) && !segmentHit(a.x + ox, a.z + oz, b.x + ox, b.z + oz, 0.3) && !segmentHit(a.x - ox, a.z - oz, b.x - ox, b.z - oz, 0.3);
+  };
+  navNodes.forEach((a, ai) => {
+    for (const [di, dj] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+      const bi = idx[key(a.ix + di, a.iz + dj)];
+      if (bi == null) continue;
+      if (clear(a, navNodes[bi])) { a.links.push(bi); navNodes[bi].links.push(ai); }
+    }
+  });
+  // drop isolated islands: keep the largest connected component
+  const comp = new Int32Array(navNodes.length).fill(-1); let best = -1, bestN = 0, c = 0;
+  for (let s = 0; s < navNodes.length; s++) {
+    if (comp[s] !== -1) continue;
+    let cnt = 0; const st = [s]; comp[s] = c;
+    while (st.length) { const u = st.pop(); cnt++; for (const v of navNodes[u].links) if (comp[v] === -1) { comp[v] = c; st.push(v); } }
+    if (cnt > bestN) { bestN = cnt; best = c; } c++;
+  }
+  const keep = navNodes.map((_, i) => comp[i] === best), remap = new Int32Array(navNodes.length).fill(-1); let k = 0;
+  navNodes.forEach((_, i) => { if (keep[i]) remap[i] = k++; });
+  const out = navNodes.filter((_, i) => keep[i]).map((nd) => ({ ...nd, links: nd.links.map((l) => remap[l]).filter((l) => l >= 0) }));
+  navNodes.length = 0; navNodes.push(...out);
+  return navNodes;
+}
+
+async function loadXmasMap(loadFn, scene) {
+  obstacles.length = 0; spawns.length = 0; cars.length = 0;
+  circle.on = true; circle.x = XC.x; circle.z = XC.z; circle.r = XR - 0.7;
+  Object.assign(BOUNDS, { minX: XC.x - XR, maxX: XC.x + XR, minZ: XC.z - XR, maxZ: XC.z + XR });
+  const built = buildXmas(scene, { addObstacle, addRound });
+  mapTicker = built.tick;
+  mapEnvDef = { sky: 0x22325e, fogNear: 70, fogFar: 190, hemiSky: 0xdfe9ff, hemiGround: 0x8c9cc4, hemi: 1.95, sun: 1.55, sunColor: 0xfff0dc, exposure: 1.1 };
+  playerSpawnPt = { x: XC.x, z: XC.z + 12 };
+  buildGridNav(XC.x, XC.z, XR - 2.2, 3.4);
+  for (const nd of navNodes) if (Math.hypot(nd.x - XC.x, nd.z - XC.z) > 15) spawns.push({ x: nd.x, z: nd.z });
+  window.__map = { ARENA, TILE, BOUNDS, obstacles, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, navNodes, getNavNodes, nearestNav, navPath, snapToNav, currentMapId, MAPS, stats: built.stats };
+  return true;
+}
+
+// Map registry so later themes can register without rewriting callers.
 export const MAPS = {
-  city: { id: 'city', name: 'Chinatown', files: FILES, load: loadCityMap },
+  city: { id: 'city', name: 'City', files: FILES, load: loadCityMap },
+  xmas: { id: 'xmas', name: 'Christmas Dome', files: [], load: loadXmasMap },
 };
 export let currentMapId = 'city';
+export function mapEnv() { return mapEnvDef; }
+export function playerSpawn() { return playerSpawnPt; }
+export function tickMap(dt, t, cam) { if (mapTicker) mapTicker(dt, t, cam); }
 export async function loadMap(loadFn, scene, id) {
-  const def = MAPS[id] || MAPS[currentMapId] || MAPS.city;
+  const def = MAPS[id] || MAPS.city;
+  // reset shared state and clear the previous map's objects
+  for (let i = scene.children.length - 1; i >= 0; i--) scene.remove(scene.children[i]);
+  obstacles.length = 0; spawns.length = 0; cars.length = 0; navNodes.length = 0;
+  circle.on = false; mapTicker = null;
   currentMapId = def.id;
   return def.load(loadFn, scene);
 }

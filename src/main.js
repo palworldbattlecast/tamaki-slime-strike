@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as AU from './audio.js';
-import { FILES as MAP_FILES, loadMap, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
+import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -215,7 +215,9 @@ const SKY = 0x8ab6e0;
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 80, 320);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 420);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7d5a, 2.2));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x6b7d5a, 2.2);
+scene.add(hemi);
+const mapRoot = new THREE.Group(); scene.add(mapRoot);
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(6, 12, 8);
 scene.add(sun);
@@ -443,7 +445,8 @@ async function init() {
     slimeProto[id] = proto;
     slimeSize[id] = { h: target, r: Math.max(es.x, es.z) * escale * 0.5 };
   });
-  await loadMap(loadP, scene);
+  await loadMap(loadP, mapRoot, curMapId());
+  applyMapEnv();
   setCharacter(state.char, true);
   weaponHold = weaponMeshes[state.equipped];
   renderThumbs();
@@ -1678,7 +1681,7 @@ function update(dt) {
     if (state.freezeT <= 0) { state.freezeT = 0.0001; clearStatuses(); }
   } else if (playing && state.sleepT > 0) {
     state.sleepT -= dt;
-    if (state.sleepT <= 0) clearSleep();
+    if (state.sleepT <= 0) { state.sleepT = 0.0001; clearSleep(); }
   } else if (playing && state.charmT > 0) {
     state.charmT -= dt;
     const src = state.charmFrom;
@@ -1696,7 +1699,7 @@ function update(dt) {
       constrain(player, 0.45);
       faceAngle = Math.atan2(cx, cz); moving = true;
     }
-    if (state.charmT <= 0) clearCharm();
+    if (state.charmT <= 0) { state.charmT = 0.0001; clearCharm(); }
   } else if (alive && mag > 0.12) {
     const n = Math.hypot(mx, my); const vx = (mx / n) * mag, vz = (my / n) * mag;
     const speed = (mag > 0.6 ? 5.2 : 2.4) * (1 + 0.08 * bt('spd'));
@@ -3594,10 +3597,37 @@ window.addEventListener('resize', resize); window.addEventListener('orientationc
 resize();
 
 let last = performance.now();
+// ---------- map picker (City / Christmas) ----------
+function curMapId() { const q = Q.get('map'); const id = q || localStorage.getItem('tamakiMap') || 'city'; return MAPS[id] ? id : 'city'; }
+let activeMap = null, mapBusy = false;
+function applyMapEnv() {
+  const e = mapEnv();
+  const sky = e ? e.sky : SKY;
+  scene.background.set(sky); scene.fog.color.set(sky);
+  scene.fog.near = e ? e.fogNear : 80; scene.fog.far = e ? e.fogFar : 320;
+  hemi.color.set(e ? e.hemiSky : 0xffffff); hemi.groundColor.set(e ? e.hemiGround : 0x6b7d5a); hemi.intensity = e ? e.hemi : 2.2;
+  sun.color.set(e ? e.sunColor : 0xffffff); sun.intensity = e ? e.sun : 2.2;
+  renderer.toneMappingExposure = e ? e.exposure : 1.15;
+  activeMap = curMapId();
+  renderMapPick();
+}
+function renderMapPick() {
+  document.querySelectorAll('[data-map]').forEach((b) => b.classList.toggle('on', b.dataset.map === (activeMap || curMapId())));
+  const mp = $('mappick'); if (mp) mp.classList.toggle('busy', mapBusy);
+}
+async function switchMap(id) {
+  if (mapBusy || !MAPS[id] || id === activeMap || state.phase !== 'ready') return;
+  mapBusy = true; localStorage.setItem('tamakiMap', id); renderMapPick();
+  try { await loadMap(loadP, mapRoot, id); applyMapEnv(); } catch (e) { console.warn(e); }
+  mapBusy = false; renderMapPick();
+}
+document.querySelectorAll('[data-map]').forEach((b) => b.addEventListener('click', () => switchMap(b.dataset.map)));
+
 function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (wheel.open && state.phase === 'play') dt *= 0.12;
   if (player) update(dt);
+  tickMap(state.phase === 'pause' ? 0 : dt, now / 1000, camera);
   if (curScreen === 'armory') renderViewer(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
