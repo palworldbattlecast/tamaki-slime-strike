@@ -266,10 +266,10 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 .mbtn.play.arena{background:linear-gradient(180deg,#ff8a6a,#e23d4d);color:#fff;text-shadow:0 2px 0 rgba(80,0,20,.45)}
 .mbtn.spec{background:linear-gradient(180deg,#7ee0ff,#3a8bff);color:#0a2040;text-shadow:none}
 .mbtn.prof{background:linear-gradient(180deg,#e8c4ff,#9b5de5)}
-#vrankbtn.vrank,.vrank{display:block;font-size:8px;letter-spacing:.1em;font-weight:900;margin-top:1px;text-shadow:0 1px 0 rgba(0,0,0,.55)}
+#vrankbtn.vrank,.vrank{display:flex;align-items:center;justify-content:center;gap:3px;font-size:8px;letter-spacing:.1em;font-weight:900;margin-top:1px;text-shadow:0 1px 0 rgba(0,0,0,.55)}
 .mbtn.vball{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding-top:7px;padding-bottom:7px;line-height:1.15}
-#vrankres{margin-top:8px;font-weight:900;letter-spacing:.06em;font-size:16px;text-shadow:0 2px 0 #3a1050}
-#vrankres .vpromo{margin-top:6px;font-size:14px;letter-spacing:.12em}
+#vrankres{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-weight:900;letter-spacing:.06em;font-size:16px;text-shadow:0 2px 0 #3a1050}
+#vrankres .vpromo{flex:0 0 100%;margin-top:2px;font-size:14px;letter-spacing:.12em}
 #vrankres .vpromo.up{color:#ffe36a}
 #vrankres .vpromo.down{color:#ffb08a}
 #moderow{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:inherit}
@@ -470,6 +470,10 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 #armory-screen .uphead{color:#fff;opacity:.9}
 #armory-screen .stats .st b{text-shadow:0 1px 2px rgba(0,0,0,.6)}
 @media (max-height:430px){#armbody{height:66vh}}
+.hm{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;z-index:25}
+.hm::before,.hm::after{content:'';position:absolute;left:-10px;top:-1.5px;width:20px;height:3px;border-radius:2px;background:#fff;box-shadow:0 0 4px #000,0 0 8px rgba(255,255,255,.7)}
+.hm::before{transform:rotate(45deg)}.hm::after{transform:rotate(-45deg)}
+.hm.kill::before,.hm.kill::after{left:-16px;top:-2px;width:32px;height:4px;background:#ff4545;box-shadow:0 0 5px #000,0 0 12px #ff2a2a}
 </style>
 </head>
 <body>
@@ -561,6 +565,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
   <div id="shopbody"><div id="shoprow"></div><div id="shopside" class="scrolly"></div></div>
   <div id="shopfoot"><div id="shopmsg"></div><button id="skip" class="btn">SKIP</button></div>
 </div>
+<div class="hm" id="hm0"></div><div class="hm" id="hm1"></div><div class="hm" id="hm2"></div><div class="hm" id="hm3"></div>
 <div id="title" class="menuscreen">
   <div id="fx"></div>
   <h1 class="logo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span><span class="hrt" style="left:-8%;top:4%">💖</span><span class="hrt" style="right:-6%;top:40%;animation-delay:.5s">✨</span><span class="hrt" style="left:6%;bottom:-14%;animation-delay:.9s">💚</span><span class="hrt" style="right:10%;top:-12%;animation-delay:.3s">💛</span></h1>
@@ -571,7 +576,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:b
 <div id="menu" class="menuscreen hidden">
   <h1 class="logo mlogo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span></h1>
   <div class="mgrid">
-    <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button><button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button><button class="mbtn play vball" data-mode="volley" data-go="start">🏐 SLIME BALL<span id="vrankbtn" class="vrank">PUDDLE III</span></button></div>
+    <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start">▶ WAVE</button><button class="mbtn play arena" data-mode="arena" data-go="start">⚔ ARENA</button><button class="mbtn play vball" data-mode="volley" data-go="start">🏐 SLIME BALL<span id="vrankbtn" class="vrank">LITTLE SLIME</span></button></div>
     <div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 CHRISTMAS</button></div>
     <div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div>
     <button class="mbtn spec" data-go="spectate">👁 SPECTATE</button>

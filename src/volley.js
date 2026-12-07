@@ -2,60 +2,52 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const ROMAN = { 3: 'III', 2: 'II', 1: 'I' };
-export const VOLLEY_TIERS = [
-  { id: 'puddle', name: 'PUDDLE', color: '#9fd9ff', divisions: 3 },
-  { id: 'droplet', name: 'DROPLET', color: '#5ec8ff', divisions: 3 },
-  { id: 'splash', name: 'SPLASH', color: '#2ea4ff', divisions: 3 },
-  { id: 'wave', name: 'WAVE', color: '#2ee0c5', divisions: 3 },
-  { id: 'tidal', name: 'TIDAL', color: '#4b7cff', divisions: 3 },
-  { id: 'tsunami', name: 'TSUNAMI', color: '#7a5cff', divisions: 3 },
-  { id: 'king', name: 'SLIME KING', color: '#ffd24a', divisions: 1 },
-];
-const DIV_RP = 100, VOLLEY_LS = 'tamakiVolley';
+// Slime Ball uses the same rank tiers/badges as Arena (LITTLE SLIME / SLIME / SUPER SLIME / SLIME SLAYER),
+// but keeps its own SR (start 1000) so Arena and Slime Ball progress separately.
+const VOLLEY_LS = 'tamakiVolley', SR_BASE = 1000;
+let KIT = { tiers: [{ id: 'little', name: 'LITTLE SLIME', min: 0, emblem: 'bronze' }], srTier: (sr) => KIT.tiers[0], emblemHtml: () => '' };
+export function setRankKit(k) { KIT = k; }
+const EMB_COLOR = { bronze: '#f0b080', silver: '#dfe6f2', plat: '#c9b0ff', gold: '#ffd24a' };
 
 export function loadVolleyRec() {
-  try {
-    const r = JSON.parse(localStorage.getItem(VOLLEY_LS) || '{}');
-    return { w: r.w | 0, l: r.l | 0, rp: Math.max(0, r.rp | 0), peak: r.peak | 0 };
-  } catch { return { w: 0, l: 0, rp: 0, peak: 0 }; }
+  let r = {};
+  try { r = JSON.parse(localStorage.getItem(VOLLEY_LS) || '{}') || {}; } catch (e) { r = {}; }
+  if (r.sr == null) { // migrate the old Puddle..Slime King RP (0..1800) onto the Arena SR scale
+    r.sr = SR_BASE + Math.round(Math.max(0, r.rp | 0) * 0.4);
+    r.peak = SR_BASE + Math.round(Math.max(0, r.peak | 0) * 0.4);
+    const out = { w: r.w | 0, l: r.l | 0, sr: r.sr, peak: r.peak };
+    localStorage.setItem(VOLLEY_LS, JSON.stringify(out));
+    return out;
+  }
+  return { w: r.w | 0, l: r.l | 0, sr: Math.max(0, +r.sr || SR_BASE), peak: +r.peak || SR_BASE };
 }
 export function saveVolleyRec(r) { localStorage.setItem(VOLLEY_LS, JSON.stringify(r)); }
 
-export function volleyRankAt(rp) {
-  rp = Math.max(0, rp | 0);
-  let lo = 0;
-  const last = VOLLEY_TIERS[VOLLEY_TIERS.length - 1];
-  for (const t of VOLLEY_TIERS) {
-    for (let d = t.divisions; d >= 1; d--) {
-      const top = t === last && d === 1;
-      const hi = top ? Infinity : lo + DIV_RP;
-      if (rp < hi || top) {
-        const name = t.divisions > 1 ? `${t.name} ${ROMAN[d]}` : t.name;
-        return { tier: t, div: t.divisions > 1 ? d : 0, name, rp, lo, hi, next: top ? null : hi };
-      }
-      lo += DIV_RP;
-    }
-  }
+export function volleyRankAt(sr) {
+  sr = Math.max(0, Math.round(sr));
+  const tier = KIT.srTier(sr);
+  let next = null;
+  for (const t of KIT.tiers) if (t.min > sr && (next == null || t.min < next)) next = t.min;
+  return { tier, name: tier.name, sr, next, color: EMB_COLOR[tier.emblem] || '#fff' };
 }
-export function volleySkill(rp) { return Math.max(0, Math.min(1, (rp || 0) / (18 * DIV_RP))); }
+export function volleySkill(sr) { return Math.max(0, Math.min(1, ((sr || SR_BASE) - SR_BASE) / 800)); }
 
 export function applyVolleyResult(won, a, b) {
   const rec = loadVolleyRec();
-  const before = volleyRankAt(rec.rp);
+  const before = volleyRankAt(rec.sr);
   const margin = Math.abs(a - b), close = Math.min(a, b) >= 9;
-  const d = won ? (20 + Math.min(14, margin * 2) + (close ? 6 : 0)) : -(close ? 6 : Math.min(a, b) >= 6 ? 9 : 12);
-  rec.rp = Math.max(0, rec.rp + d);
+  const d = won ? (14 + Math.min(10, Math.round(margin * 1.4)) + (close ? 4 : 0)) : -(close ? 5 : Math.min(a, b) >= 6 ? 8 : 10);
+  rec.sr = Math.max(0, rec.sr + d);
   if (won) rec.w++; else rec.l++;
-  if (rec.rp > (rec.peak || 0)) rec.peak = rec.rp;
+  if (rec.sr > (rec.peak || 0)) rec.peak = rec.sr;
   saveVolleyRec(rec);
-  const after = volleyRankAt(rec.rp);
-  return { rec, before, after, delta: after.rp - before.rp, promo: after.name === before.name ? 0 : (after.rp >= before.rp ? 1 : -1) };
+  const after = volleyRankAt(rec.sr);
+  return { rec, before, after, delta: after.sr - before.sr, promo: after.name === before.name ? 0 : (after.sr >= before.sr ? 1 : -1) };
 }
 export function paintVolleyRank() {
-  const r = volleyRankAt(loadVolleyRec().rp);
+  const r = volleyRankAt(loadVolleyRec().sr);
   const btn = document.getElementById('vrankbtn');
-  if (btn) { btn.textContent = r.name; btn.style.color = r.tier.color; }
+  if (btn) { btn.innerHTML = KIT.emblemHtml(r.sr) + ' ' + r.name; btn.style.color = r.color; }
 }
 
 export function createVolley(D) {
@@ -475,7 +467,7 @@ export function createVolley(D) {
     $('vwins').textContent = `${M.score[0]} – ${M.score[1]}  ·  RECORD ${res.rec.w}W ${res.rec.l}L`;
     const sign = res.delta >= 0 ? '+' : '';
     const rr = $('vrankres');
-    if (rr) rr.innerHTML = `<b style="color:${res.after.tier.color}">${sign}${res.delta} RP</b>  ·  ${res.after.name}` +
+    if (rr) rr.innerHTML = `${KIT.emblemHtml(res.after.sr, 'lg')} <b style="color:${res.after.color}">${sign}${res.delta} SR</b>  ·  ${res.after.name} · ${res.after.sr}` +
       (res.promo === 1 ? `<div class="vpromo up">PROMOTED TO ${res.after.name}!</div>` : res.promo === -1 ? `<div class="vpromo down">DEMOTED TO ${res.after.name}</div>` : '');
     paintVolleyRank(); hud();
     $('vwin').classList.remove('hidden');
@@ -685,7 +677,7 @@ export function createVolley(D) {
       const c = makeEnt(ch, g, false, i === 0 ? 0 : 1, CHAR_DEFS[id].name); c.cid = id;
       team[i === 0 ? 0 : 1].push(c);
     });
-    V.skill = volleySkill(loadVolleyRec().rp);
+    V.skill = volleySkill(loadVolleyRec().sr);
     all = [...team[0], ...team[1]];
     $('vna').textContent = 'YOU + ' + team[0][1].name; $('vnb').textContent = team[1][0].name + ' + ' + team[1][1].name;
     M.score = [0, 0]; M.serving = 0; M.sIdx = [0, 0];
