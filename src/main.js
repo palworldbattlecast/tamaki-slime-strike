@@ -204,12 +204,18 @@ const ACH = [
 ];
 const achData = LS.get('tamakiAch', {});
 const toastQ = [];
+let arenaEndWait = 0;
+function endScreenUp() {
+  const o = $('over');
+  return performance.now() < arenaEndWait || (o && o.classList.contains('ao') && !o.classList.contains('hidden')) || (typeof VB !== 'undefined' && VB && VB.active && state.phase === 'over');
+}
 function toast(html) {
   toastQ.push(html);
-  if (toastQ.length === 1) showToast();
+  if (toastQ.length === 1) setTimeout(showToast, 60);
 }
 function showToast() {
   const el = $('toast'); if (!el || !toastQ.length) return;
+  if (endScreenUp()) { setTimeout(showToast, 500); return; } // p11: never cover the Slime Ball / Arena end screens
   el.innerHTML = toastQ[0]; el.classList.add('on');
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => { toastQ.shift(); showToast(); }, 350); }, 2300);
 }
@@ -2120,7 +2126,7 @@ function gameOver() {
   state.phase = 'dead';
   const ot = $('overtitle'); if (ot) ot.textContent = 'GAME OVER';
   const os = $('oversub'); if (os) os.classList.remove('hidden');
-  const ob = $('overboard'); if (ob) ob.classList.add('hidden');
+  const ob = $('overboard'); if (ob) ob.classList.add('hidden'); $('over').classList.remove('ao');
   if (weaponHold) weaponHold.visible = false;
   playAction(curChar, 'Dead', 0.1, true);
   playControls(false);
@@ -3730,6 +3736,16 @@ function nearestLoot(bot, kinds, readyOnly) {
   }
   return best;
 }
+// p11: commit to a pickup; only drop it when it is gone / no longer wanted, stale, or a clearly closer one appears
+function stickyLoot(bot, key, cand, valid) {
+  const bp = bot.obj.position, cur = bot[key], now = performance.now();
+  const dd = (it) => Math.hypot(it.mesh.position.x - bp.x, it.mesh.position.z - bp.z);
+  if (cur && (!cur.mesh || !cur.ready || !arenaLoot.includes(cur) || !valid(cur) || now - bot[key + 'T'] > 14000)) { if (cur && now - bot[key + 'T'] > 14000) bot.skipLoot = { it: cur, until: now + 6000 }; bot[key] = null; }
+  if (cand && bot.skipLoot && bot.skipLoot.it === cand && now < bot.skipLoot.until) cand = null;
+  if (bot[key] && cand && cand !== bot[key] && dd(cand) < dd(bot[key]) * 0.5) bot[key] = null;
+  if (!bot[key] && cand) { bot[key] = cand; bot[key + 'T'] = now; }
+  return bot[key];
+}
 function botSetPath(bot, x, z) {
   const g = snapToNav(x, z);
   bot.goalX = g.x; bot.goalZ = g.z;
@@ -3811,6 +3827,7 @@ function tickBot(bot, dt) {
   if (bot.downT > 0) {
     bot.downT -= dt;
     if (bot.weaponHold) bot.weaponHold.visible = false;
+    bot.svx = 0; bot.svz = 0; bot.pickTgt = null; bot.rearmTgt = null;
     if (bot.downT <= 0) arenaRespawn(bot);
     else playAction(bot.char, 'Dead', 0.08, true, bot);
     return;
@@ -3872,7 +3889,7 @@ function tickBot(bot, dt) {
   // 1) out of ammo -> ammo / gun pads
   if (rearm) {
     urgent = true; speed = botSpd(bot) + 0.7;
-    const loot = nearestLoot(bot, ['ammo', 'gun'], true);
+    const loot = stickyLoot(bot, 'rearmTgt', nearestLoot(bot, ['ammo', 'gun'], true), (it) => it.kind === 'ammo' || it.kind === 'gun');
     if (loot) { gx = loot.mesh.position.x; gz = loot.mesh.position.z; bot.rearming = true; }
     else {
       if (!bot.wander || Math.hypot((bot.wander.x || 0) - bp.x, (bot.wander.z || 0) - bp.z) < 1.6) bot.wander = roamNode(bp.x, bp.z);
@@ -3956,8 +3973,10 @@ function tickBot(bot, dt) {
     let tgt = null;
     const wantGun = () => { let best = null, bd = 1e9; for (const it of arenaLoot) { if (it.kind !== 'gun' || !it.ready || !it.mesh) continue; if (!botWantsGun(bot, it.id) || (!bot.slots.includes(it.id) && gunScoreAt(it.id) <= gunScoreAt(bot.equipped) + 0.2 && bot.slots.length >= MAX_SLOTS)) continue; const d = Math.hypot(it.mesh.position.x - bp.x, it.mesh.position.z - bp.z); if (d < bd && d < 22) { bd = d; best = it; } } return best; };
     tgt = wantGun();
-    if (!tgt && bot.hp < 75) { const h = nearestLoot(bot, ['health'], true); if (h && Math.hypot(h.mesh.position.x - bp.x, h.mesh.position.z - bp.z) < 20) tgt = h; }
-    if (!tgt && bot.shield < 20) { const h = nearestLoot(bot, ['shield'], true); if (h && Math.hypot(h.mesh.position.x - bp.x, h.mesh.position.z - bp.z) < 16) tgt = h; }
+    const hasT = bot.pickTgt && bot.pickTgt.ready;
+    if (!tgt && (bot.hp < 75 || (hasT && bot.pickTgt.kind === 'health' && bot.hp < 92))) { const h = nearestLoot(bot, ['health'], true); if (h && Math.hypot(h.mesh.position.x - bp.x, h.mesh.position.z - bp.z) < 20) tgt = h; }
+    if (!tgt && (bot.shield < 20 || (hasT && bot.pickTgt.kind === 'shield' && bot.shield < 45))) { const h = nearestLoot(bot, ['shield'], true); if (h && Math.hypot(h.mesh.position.x - bp.x, h.mesh.position.z - bp.z) < 16) tgt = h; }
+    tgt = stickyLoot(bot, 'pickTgt', tgt, (it) => it.kind === 'gun' ? botWantsGun(bot, it.id) : it.kind === 'health' ? bot.hp < 92 : it.kind === 'shield' ? bot.shield < 45 : false);
     if (tgt) { gx = tgt.mesh.position.x; gz = tgt.mesh.position.z; }
     else {
       const hear = lastShotPos && (performance.now() - lastShotPos.at < 8000) ? lastShotPos : null;
@@ -3982,10 +4001,17 @@ function tickBot(bot, dt) {
     const moving = botFollowPath(bot, speed, dt);
     if (!moving && gx != null) moveAlong(bot.obj, gx, gz, speed, dt, 0.45);
   }
+  if (dt > 0 && !hold) {
+    let dx = bp.x - ox, dz = bp.z - oz;
+    if (bot.shoveT > 0) { bot.shoveT -= dt; dx += bot.shoveX * dt; dz += bot.shoveZ * dt; }
+    const k = Math.min(1, dt * 9);
+    bot.svx = (bot.svx || 0) + (dx / dt - (bot.svx || 0)) * k; bot.svz = (bot.svz || 0) + (dz / dt - (bot.svz || 0)) * k;
+    bp.x = ox + bot.svx * dt; bp.z = oz + bot.svz * dt; constrain(bot.obj, 0.45);
+  } else { bot.svx = 0; bot.svz = 0; }
   const ran = Math.hypot(bp.x - ox, bp.z - oz) > 0.002;
   bot.moveNow = ran;
   // never stand around: if nothing moved us for a moment and we're not deliberately holding, get going
-  if (!hold && !ran) { bot.idleT += dt; if (bot.idleT > 0.7) { bot.idleT = 0; bot.strafeSign = -(bot.strafeSign || 1); bot.wander = roamNode(bp.x, bp.z); if (bot.wander) botSetPath(bot, bot.wander.x, bot.wander.z); } }
+  if (!hold && !ran) { bot.idleT += dt; if (bot.idleT > 1.1) { bot.idleT = 0; bot.strafeSign = -(bot.strafeSign || 1); bot.wander = roamNode(bp.x, bp.z); if (bot.wander) botSetPath(bot, bot.wander.x, bot.wander.z); } }
   else bot.idleT = 0;
   bot.obj.rotation.y = bot.yaw;
   if (bot.shadow) bot.shadow.position.set(bot.obj.position.x, 0.02, bot.obj.position.z);
@@ -3999,9 +4025,11 @@ function tickBot(bot, dt) {
       bot.stuckLong = (bot.stuckLong || 0) + bot.moveAcc;
       botDetour(bot);
       if (bot.stuckLong >= 2.5) {
-        const n = roamNode(bot.obj.position.x, bot.obj.position.z);
-        if (n) { bot.obj.position.x = n.x; bot.obj.position.z = n.z; constrain(bot.obj, 0.45); }
-        bot.wander = roamNode(n ? n.x : bot.obj.position.x, n ? n.z : bot.obj.position.z);
+        // p11: no teleporting - shove sideways and re-plan toward a nearby node
+        const sa = bot.yaw + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2;
+        bot.shoveX = Math.sin(sa) * 3.2; bot.shoveZ = Math.cos(sa) * 3.2; bot.shoveT = 0.7; bot.strafeSign = -(bot.strafeSign || 1);
+        bot.pickTgt = null; bot.rearmTgt = null;
+        bot.wander = roamNode(bp.x, bp.z);
         if (bot.wander) botSetPath(bot, bot.wander.x, bot.wander.z);
         bot.stuckLong = 0;
       }
@@ -4225,7 +4253,7 @@ function standings() {
 let arenaSimulating = false;
 function endArena() {
   if (arenaEnded || arenaSimulating) return;
-  arenaEnded = true;
+  arenaEnded = true; arenaEndWait = performance.now() + 900;
   state.phase = 'dead';
   playControls(false);
   input.fire = false;
@@ -4272,13 +4300,13 @@ function endArena() {
   $('oversub').classList.add('hidden');
   $('best').textContent = state.spectate ? 'All-AI match' : `SEASON  ${arenaSeason().wins}W · ${arenaSeason().matches}M · ${arenaSeason().kills} KILLS`;
   const board = $('overboard');
-  board.classList.remove('hidden');
-  board.innerHTML = deltas.map(({ f, i, after, delta }) => {
+  board.classList.remove('hidden'); $('over').classList.add('ao');
+  board.innerHTML = '<div class="ar hd"><span class="pl"></span><span class="emb0"></span><span class="nm">PLAYER</span><span class="fr">K</span><span class="dth">D</span><span class="srd">SR±</span><span class="srv">SR</span></div>' + deltas.map(({ f, i, after, delta }) => {
     const sr = after, tier = srTier(sr);
     const nm = f.isPlayer ? displayName() : f.name;
     const gold = tier.id === 'slayer' ? ' tier-slayer' : '';
     const ds = (delta >= 0 ? '+' : '') + delta;
-    return `<div class="ar${f.isPlayer ? ' me' : ''}"><span class="pl">${i + 1}</span>${emblemHtml(sr)}<span class="nm${gold}">${nm}</span><span class="fr">${f.kills}</span><span class="srd${delta < 0 ? ' neg' : ''}">${ds}</span><span>SR ${sr}</span></div>`;
+    return `<div class="ar${f.isPlayer ? ' me' : ''}"><span class="pl">${i + 1}</span>${emblemHtml(sr)}<span class="nm${gold}">${nm}</span><span class="fr">${f.kills}</span><span class="dth">${f.deaths || 0}</span><span class="srd${delta < 0 ? ' neg' : ''}">${ds}</span><span class="srv">${sr}</span></div>`;
   }).join('');
   setTimeout(() => $('over').classList.remove('hidden'), 600);
 }
@@ -4697,7 +4725,7 @@ function goMenu() {
   clearArena();
   const ot = $('overtitle'); if (ot) ot.textContent = 'GAME OVER';
   const os = $('oversub'); if (os) os.classList.remove('hidden');
-  const ob = $('overboard'); if (ob) ob.classList.add('hidden');
+  const ob = $('overboard'); if (ob) ob.classList.add('hidden'); $('over').classList.remove('ao');
   for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
