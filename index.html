@@ -715,16 +715,49 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
 #vprelineup .vlpcol small{font-size:8px;margin-right:1px}
 
 /* p8: compact Slime Ball pre-match so START SLIME BALL fits at 844x390 */
-#start.vb h1{font-size:32px;margin-bottom:0}
-#start.vb #startmode{margin-bottom:2px}
-#start.vb #startsr{margin-bottom:3px}
-#start.vb #vprelineup{margin-bottom:1px}
-#start.vb #hint1,#start.vb #hint2{font-size:11px;line-height:1.25;margin:1px 0;max-width:56vw}
-#start.vb #chars{margin-top:4px;gap:4px}
-#start.vb #chars button{min-height:30px;padding:3px 3px}
-#start.vb #startbtn{margin-top:6px;padding:8px 30px;font-size:16px}
+#start h1{font-size:32px;margin-bottom:0}
+#start #startmode{margin-bottom:2px}
+#start #startsr{margin-bottom:3px}
+#start #vprelineup{margin-bottom:1px}
+#start #hint1,#start #hint2{font-size:11px;line-height:1.25;margin:1px 0;max-width:56vw}
+#start #chars{margin-top:4px;gap:4px}
+#start #chars button{min-height:30px;padding:3px 3px}
+#start #startbtn{margin-top:6px;padding:8px 30px;font-size:16px}
 /* p8: keep the achievement toast clear of the Slime Ball results buttons */
-body:has(#vwin:not(.hidden)) #toast{bottom:auto;top:calc(54px + var(--st))}
+body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{bottom:auto;top:calc(54px + var(--st))}
+
+/* p9: hub 5-column layout (5 + 3 + wide Shop), shop, trail picker, diamond HUD */
+#hubgrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#hubgrid .htile b{font-size:clamp(7px,2vh,12px);letter-spacing:-.02em}
+#hubgrid .htile.shop b{font-size:clamp(10px,3vh,17px);letter-spacing:.04em}
+#hubgrid .htile i{font-size:clamp(16px,5.4vh,38px)}
+.htile.shop{grid-column:span 2;aspect-ratio:auto;flex-direction:row;gap:8px;background:linear-gradient(180deg,#8ff3ff,#2fb4ff 60%,#1a6ad8);color:#06304a;text-shadow:none;position:relative;flex-wrap:wrap;align-content:center}
+.htile.shop b{font-size:clamp(10px,3vh,17px);letter-spacing:.04em}
+.htile.shop em{display:none}
+@media (min-height:560px){#hubgrid .htile{aspect-ratio:1/0.9}.htile.shop{aspect-ratio:auto}}
+.msec #homedia{float:right;color:#8ff3ff;opacity:1;letter-spacing:.04em;font-size:11px}
+#diap{border-color:#8ff3ff}#diap small{font-size:13px;letter-spacing:0;opacity:1}#diap span{color:#8ff3ff}
+#dshpanel{position:relative;width:min(900px,94vw)}
+#dshpanel h1 .dsub{font-size:11px;opacity:.7;letter-spacing:.18em;margin-left:6px}
+#dshbal{position:absolute;right:14px;top:8px;font-weight:900;font-size:16px;color:#8ff3ff;text-shadow:0 2px 0 rgba(0,0,0,.4);background:rgba(10,20,40,.45);border:2px solid #8ff3ff;border-radius:12px;padding:1px 10px}
+#dshgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;overflow-y:auto;min-height:0}
+.dcard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;border-radius:12px;border:2px solid rgba(255,255,255,.55);background:rgba(20,8,40,.4);min-width:0}
+.dcard.prem{border-color:#ffd24a;box-shadow:0 0 8px rgba(255,210,74,.45)}
+.dcard.on{background:rgba(93,255,154,.18);border-color:#5dff9a}
+.dcard canvas{width:100%;height:auto;aspect-ratio:168/76;border-radius:8px;display:block}
+.dcard b{font-size:9.5px;letter-spacing:.06em;white-space:nowrap}
+.dbtn{width:100%;padding:4px 2px;border-radius:9px;border:2px solid #fff;background:linear-gradient(180deg,#3fb6ff,#1f6fe0);color:#fff;font-weight:900;font-size:10px;font-family:inherit;white-space:nowrap}
+.dbtn.own{background:linear-gradient(180deg,#7be07b,#2fa84f)}
+.dbtn.conf{background:linear-gradient(180deg,#ffd24a,#f08a00);color:#3a2000}
+.dbtn.eq{background:rgba(255,255,255,.18);opacity:.9}
+.dbtn.short{background:rgba(255,255,255,.12);opacity:.55}
+#trailpick{display:flex;align-items:center;gap:8px;margin:5px 0 0;width:min(460px,56vw)}
+#trailpick small{font-size:9px;font-weight:900;letter-spacing:.12em;opacity:.9;white-space:nowrap;min-width:64px;line-height:1.1}
+#trailpick small b{display:block;font-size:9px;color:#8ff3ff;letter-spacing:.04em}
+#trailrow{display:flex;gap:5px;overflow-x:auto;padding:3px 2px;flex:1;min-width:0;scrollbar-width:none}
+#trailrow::-webkit-scrollbar{display:none}
+.tsw{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.55);padding:0;color:#fff;font-size:13px;line-height:1;font-family:inherit}
+.tsw.on{border-color:#5dff9a;box-shadow:0 0 0 2px #5dff9a,0 0 8px #5dff9a;transform:scale(1.08)}
 </style>
 </head>
 <body>
@@ -738,6 +771,7 @@ body:has(#vwin:not(.hidden)) #toast{bottom:auto;top:calc(54px + var(--st))}
       <div class="pill" id="scorep"><small>SCORE</small><span id="score">0</span></div>
       <div class="pill" id="wavep"><small>WAVE</small><span id="wave">1</span></div>
       <div class="pill" id="coinp"><small>COINS</small><span id="coin">0</span></div>
+      <div class="pill" id="diap"><small>💎</small><span id="dia">0</span></div>
     </div>
   </div>
 </div>
@@ -787,6 +821,7 @@ body:has(#vwin:not(.hidden)) #toast{bottom:auto;top:calc(54px + var(--st))}
     <button data-char="anko">ANKO</button>
     <button data-char="rin">RIN</button>
   </div>
+  <div id="trailpick"><small>TRAIL <b id="trailname">WHITE</b></small><div id="trailrow"></div></div>
   <button id="startbtn" class="btn" disabled>LOADING…</button>
   <div id="loading">0%</div>
 </div>
@@ -839,7 +874,7 @@ body:has(#vwin:not(.hidden)) #toast{bottom:auto;top:calc(54px + var(--st))}
       <div id="menumeta"><div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 XMAS</button></div><div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div></div>
     </section>
     <section id="homeR">
-      <div class="msec">HUB</div>
+      <div class="msec">HUB<span id="homedia">💎 0</span></div>
       <div id="hubgrid">
         <button class="htile spec" data-go="spectate"><i>👁</i><b>SPECTATE</b></button>
         <button class="htile prof" data-go="profile"><i>👤</i><b>PROFILE</b></button>
@@ -849,9 +884,14 @@ body:has(#vwin:not(.hidden)) #toast{bottom:auto;top:calc(54px + var(--st))}
         <button class="htile" data-go="achievements"><i>🏆</i><b>ACHIEVEMENTS</b></button>
         <button class="htile stage" data-go="stage"><i>🪩</i><b>STAGE</b></button>
         <button class="htile" data-go="settings"><i>⚙️</i><b>SETTINGS</b></button>
+        <button class="htile shop" data-go="dshop"><i>💎</i><b>SHOP</b><em id="shoptilebal"></em></button>
       </div>
     </section>
   </div>
+</div>
+<div id="dshop-screen" class="menuscreen hidden">
+  <button class="backbtn" data-back="menu">◀ BACK</button>
+  <div class="panel widepanel" id="dshpanel"><h1>SHOP <span class="dsub">TRAILS</span></h1><div id="dshbal">💎 0</div><div id="dshgrid" class="scrolly"></div></div>
 </div>
 <div id="profile-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>

@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
+import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTrailPreview } from './trails.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit } from './volley.js';
 import { createStage } from './stage.js';
 import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
@@ -1627,7 +1628,117 @@ function pickupDrop(d) {
   }
   AU.chime(); updateHud(); return true;
 }
-function clearDrops() { for (const d of drops) { scene.remove(d.mesh); scene.remove(d.glow); } drops.length = 0; }
+
+// ---------- DIAMONDS (persistent currency) + TRAILS (cosmetic) ----------
+let diaBank = Math.max(0, Math.floor(+LS.get('tamakiDiamonds', 0)) || 0);
+const trailData = loadTrails();
+function addDiamonds(n) { diaBank += n; LS.set('tamakiDiamonds', diaBank); paintDiamonds(); updateHud(); }
+function paintDiamonds() {
+  const h = $('homedia'); if (h) h.textContent = '💎 ' + diaBank;
+  const b = $('dshbal'); if (b) b.textContent = '💎 ' + diaBank;
+}
+const DIA_RATE = { blue: 0.03, green: 0.035, pink: 0.035, white: 0.04, red: 0.04, yellow: 0.05, ink: 0.06, purple: 1 };
+const diamonds = [];
+const diaGeo = new THREE.OctahedronGeometry(0.27, 0).scale(1, 1.4, 1);
+const diaMat = new THREE.MeshPhongMaterial({ color: 0x0fb8ff, emissive: 0x0a8fd0, emissiveIntensity: 1.1, specular: 0xbff6ff, shininess: 160, flatShading: true });
+const diaGlowMat = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, 'rgba(210,255,255,.95)'); g.addColorStop(0.3, 'rgba(70,225,255,.45)'); g.addColorStop(1, 'rgba(40,200,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = 'rgba(220,255,255,.9)'; x.fillRect(31, 6, 2, 52); x.fillRect(6, 31, 52, 2);
+  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+})();
+function spawnDiamond(x, z) {
+  const m = new THREE.Mesh(diaGeo, diaMat); m.position.set(x, 0.8, z);
+  const sp = new THREE.Sprite(diaGlowMat); sp.scale.setScalar(0.9); sp.material = diaGlowMat; m.add(sp);
+  scene.add(m);
+  diamonds.push({ mesh: m, glow: sp, life: 26, t: Math.random() * 6, ph: Math.random() * 6 });
+}
+function maybeDiamond(e, p) {
+  if (state.mode !== 'wave') return;
+  if (e.kind === 'purple' && !e.mini) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; spawnDiamond(p.x + Math.cos(a) * 0.9, p.z + Math.sin(a) * 0.9); } return; }
+  const r = e.mini ? 0.015 : (DIA_RATE[e.kind] || 0.03);
+  if (Math.random() < r) spawnDiamond(p.x + (Math.random() - 0.5) * 0.6, p.z + (Math.random() - 0.5) * 0.6);
+}
+function tickDiamonds(dt, playing) {
+  for (let i = diamonds.length - 1; i >= 0; i--) {
+    const d = diamonds[i];
+    if (state.phase !== 'pause') { d.life -= dt; d.t += dt; }
+    d.mesh.rotation.y = d.t * 2.6; d.mesh.position.y = 0.8 + Math.sin(d.t * 3 + d.ph) * 0.13;
+    d.glow.scale.setScalar(0.85 + 0.25 * Math.sin(d.t * 7 + d.ph));
+    d.mesh.visible = d.life > 4 || Math.floor(d.t * 8) % 2 === 0;
+    const dx = player.position.x - d.mesh.position.x, dz = player.position.z - d.mesh.position.z, dist = Math.hypot(dx, dz);
+    if (playing && dist < 2.2) { d.mesh.position.x += (dx / Math.max(dist, 0.05)) * 4 * dt; d.mesh.position.z += (dz / Math.max(dist, 0.05)) * 4 * dt; }
+    if (playing && dist < 0.95) { scene.remove(d.mesh); diamonds.splice(i, 1); addDiamonds(1); AU.chime(); toast('<span style="color:#4deaff">💎</span> +1 DIAMOND'); const pe = $('diap'); if (pe) { pe.classList.remove('pop'); void pe.offsetWidth; pe.classList.add('pop'); } }
+    else if (d.life <= 0) { scene.remove(d.mesh); diamonds.splice(i, 1); }
+  }
+}
+const trailSys = createTrailSystem(scene, camera, renderer);
+trailSys.setTrail(trailData.equipped);
+function tickTrail(dt) {
+  if (state.phase === 'pause') return;
+  const on = state.phase === 'play' && !state.spectate && state.downT <= 0 && !(STG && STG.active) && !curScreen;
+  trailSys.tick(dt, player.position.x, player.position.y, player.position.z, on);
+}
+// Arena AI shield bubbles: one shared translucent material, one sphere mesh per shielded bot
+const aiShMat = new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.3, depthWrite: false });
+const aiShGeo = new THREE.SphereGeometry(0.95, 14, 10);
+function tickAiShields() {
+  const pulse = 0.3 + 0.07 * Math.sin(performance.now() / 230);
+  aiShMat.opacity = pulse;
+  for (const f of fighters) {
+    if (f.isPlayer) continue;
+    const on = state.mode === 'arena' && f.shield > 0 && f.downT <= 0;
+    if (on && !f.shMesh) { f.shMesh = new THREE.Mesh(aiShGeo, aiShMat); scene.add(f.shMesh); }
+    if (f.shMesh) {
+      f.shMesh.visible = on;
+      if (on) {
+        const k = f.shield / Math.max(1, f.shieldMax);
+        f.shMesh.position.set(f.obj.position.x, 0.9, f.obj.position.z);
+        f.shMesh.scale.setScalar((0.9 + 0.15 * k) * (1 + Math.sin(performance.now() / 250 + f.obj.id) * 0.04));
+        if (k < 0.3 && Math.floor(performance.now() / 140) % 2 === 0) f.shMesh.visible = false; // flicker when about to break
+      }
+    }
+  }
+}
+function equipTrail(id) { if (!trailData.owned.includes(id) || !TRAIL_BY_ID[id]) return; trailData.equipped = id; saveTrails(trailData); trailSys.setTrail(id); renderTrailPick(); renderTrailShop(); }
+function renderTrailPick() {
+  const row = $('trailrow'); if (!row) return;
+  row.innerHTML = TRAILS.filter((t) => trailData.owned.includes(t.id)).map((t) => `<button class="tsw${t.id === trailData.equipped ? ' on' : ''}" data-trail="${t.id}" title="${t.name}" style="background:${t.css}">${t.id === 'none' ? '⊘' : ''}</button>`).join('');
+  row.querySelectorAll('[data-trail]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipTrail(b.dataset.trail); }));
+  const nm = $('trailname'); if (nm) nm.textContent = TRAIL_BY_ID[trailData.equipped].name;
+}
+let trailPend = null, trailPendT = 0, shopCvs = [], shopRaf = 0;
+function renderTrailShop() {
+  const g = $('dshgrid'); if (!g) return;
+  paintDiamonds();
+  g.innerHTML = TRAILS.map((t) => {
+    const owned = trailData.owned.includes(t.id), eq = trailData.equipped === t.id, short = !owned && diaBank < t.price;
+    const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
+      : owned ? `<button class="dbtn own" data-eq="${t.id}">EQUIP</button>`
+      : trailPend === t.id ? `<button class="dbtn conf" data-buy="${t.id}">CONFIRM? 💎${t.price}</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-buy="${t.id}" ${short ? 'disabled' : ''}>💎 ${t.price}</button>`;
+    return `<div class="dcard${t.premium ? ' prem' : ''}${eq ? ' on' : ''}"><canvas width="168" height="76" data-pv="${t.id}"></canvas><b>${t.name}${t.premium ? ' ★' : ''}</b>${btn}</div>`;
+  }).join('');
+  shopCvs = [...g.querySelectorAll('canvas[data-pv]')].map((c) => ({ c, g: c.getContext('2d'), d: TRAIL_BY_ID[c.dataset.pv] }));
+  g.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipTrail(b.dataset.eq); }));
+  g.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
+    const t = TRAIL_BY_ID[b.dataset.buy]; if (!t || trailData.owned.includes(t.id)) return;
+    if (trailPend !== t.id) { trailPend = t.id; trailPendT = performance.now(); AU.uiTap(); renderTrailShop(); setTimeout(() => { if (trailPend === t.id && performance.now() - trailPendT >= 2900) { trailPend = null; renderTrailShop(); } }, 3000); return; }
+    trailPend = null;
+    if (diaBank < t.price) { renderTrailShop(); return; }
+    diaBank -= t.price; LS.set('tamakiDiamonds', diaBank); trailData.owned.push(t.id); trailData.equipped = t.id; saveTrails(trailData); trailSys.setTrail(t.id);
+    AU.chime(); toast(`<span style="color:#4deaff">💎</span> ${t.name} TRAIL UNLOCKED`); paintDiamonds(); renderTrailShop(); renderTrailPick();
+  }));
+}
+function shopLoop(now) {
+  shopRaf = 0; if (curScreen !== 'dshop') return;
+  const t = now / 1000;
+  for (const s of shopCvs) drawTrailPreview(s.g, s.d, t, 168, 76);
+  shopRaf = requestAnimationFrame(shopLoop);
+}
+function openTrailShop() { trailPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
+function clearDrops() { for (const d of drops) { scene.remove(d.mesh); scene.remove(d.glow); } drops.length = 0; for (const d of diamonds) scene.remove(d.mesh); diamonds.length = 0; }
 window.__drop = (kind) => { const a = Math.random() * 6.28; spawnDrop({ x: player.position.x + Math.cos(a) * 2.2, z: player.position.z + Math.sin(a) * 2.2 }, kind); };
 
 // shield aura visuals
@@ -1938,7 +2049,7 @@ function damageEnemy(e, dmg, wid) {
     state.score += def.score * state.wave; state.kills++;
     const base = def.gold[0] + Math.floor(Math.random() * (def.gold[1] - def.gold[0] + 1));
     const drop = Math.max(1, Math.round(base * (1 + (state.wave - 1) * 0.2) * coinMult() * (e.mini ? 0.35 : 1)));
-    spawnCoins(p, drop); maybeDrop(p);
+    spawnCoins(p, drop); maybeDrop(p); maybeDiamond(e, p);
     if (state.mode !== 'arena') spawnOrbs(p, e.mini ? 1 : (XP_VAL[e.kind] || 1));
     const by = e.lastBy;
     if (by && WEAPON_DEFS[by]) { wKills[by] = (wKills[by] || 0) + 1; LS.set('tamakiWKills', wKills); }
@@ -1965,7 +2076,7 @@ function setPop(id, v) {
 }
 function updateHud() {
   updateXpHud();
-  setPop('score', state.score); setPop('wave', state.wave); setPop('coin', state.coins);
+  setPop('score', state.score); setPop('wave', state.wave); setPop('coin', state.coins); setPop('dia', diaBank);
   const hpPct = Math.max(0, (state.hp / state.maxHp) * 100);
   $('hpfill').style.width = hpPct + '%'; $('hpghost').style.width = hpPct + '%';
   $('hptext').textContent = Math.max(0, Math.ceil(state.hp));
@@ -2300,6 +2411,8 @@ function requestReload() {
 function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 
 function update(dt) {
+  tickTrail(dt);
+  tickAiShields();
   if (VB && VB.active) { VB.update(dt); return; }
   if (STG && STG.active) { STG.update(dt); return; }
   const playing = state.phase === 'play';
@@ -2944,6 +3057,8 @@ function update(dt) {
       state.coins += c.val || 1; if (state.coins >= 1000) ach('rich'); scene.remove(c.mesh); coins.splice(i, 1); updateHud(); AU.chime('coin');
     } else if (c.life <= 0) { scene.remove(c.mesh); coins.splice(i, 1); }
   }
+
+  tickDiamonds(dt, playing);
 
   // prismatic orbs
   orbHaloMat.color.setHSL((t * 0.5) % 1, 1, 0.7);
@@ -4082,6 +4197,7 @@ function clearArena(keepMode) {
     if (f.weaponHold) f.weaponHold.visible = false;
     for (const k in f.guns) if (f.guns[k]) scene.remove(f.guns[k]);
     if (f.shadow) scene.remove(f.shadow);
+    if (f.shMesh) { scene.remove(f.shMesh); f.shMesh = null; }
     if (f.char && f.char.model.parent === f.obj) f.obj.remove(f.char.model);
     scene.remove(f.obj);
   }
@@ -4347,7 +4463,7 @@ function hitArenaTargets(b, ox, oz, wall) {
 }
 
 // ---------- menus ----------
-const SCREENS = { title: 'title', menu: 'menu', start: 'start', stats: 'stats-screen', armory: 'armory-screen', achievements: 'achievements-screen', settings: 'settings-screen', profile: 'profile-screen', spectate: 'spectate-screen', stage: 'stage-screen' };
+const SCREENS = { title: 'title', menu: 'menu', start: 'start', stats: 'stats-screen', armory: 'armory-screen', achievements: 'achievements-screen', settings: 'settings-screen', profile: 'profile-screen', spectate: 'spectate-screen', stage: 'stage-screen', dshop: 'dshop-screen' };
 let curScreen = 'title';
 function showScreen(name) {
   for (const k in SCREENS) $(SCREENS[k]).classList.toggle('hidden', k !== name);
@@ -4361,8 +4477,9 @@ function showScreen(name) {
   if (name === 'armory') renderArmory();
   if (name === 'achievements') renderAch();
   if (name === 'settings') syncAudioButtons();
-  if (name === 'menu') { renderArenaRecord(); paintVolleyRank(); }
-  if (name === 'start') { state.spectate = false; refreshStartScreen(); }
+  if (name === 'menu') { renderArenaRecord(); paintVolleyRank(); paintDiamonds(); }
+  if (name === 'dshop') openTrailShop();
+  if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); }
   if (name === 'profile') renderProfile();
   if (name === 'spectate') renderSpecLobby();
 }
