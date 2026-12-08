@@ -193,10 +193,12 @@ const SHOTS = {
   smg: { gap: 0.04, v: 0.38, d: 0.08, nf: 3200, nt: 'bandpass', q: 1.1, th: [220, 90, 0.05, 0.35] },
   ar: { gap: 0.045, v: 0.5, d: 0.16, nf: 2000, nt: 'bandpass', q: 0.8, th: [150, 55, 0.12, 0.65] },
   shotgun: { gap: 0.08, v: 0.9, d: 0.45, nf: 1100, nt: 'lowpass', q: 0.6, th: [95, 35, 0.3, 1] },
+  lmg: { gap: 0.03, v: 0.55, d: 0.2, nf: 1500, nt: 'bandpass', q: 0.7, th: [110, 45, 0.16, 0.8] },
   sniper: { gap: 0.1, v: 0.9, d: 0.9, nf: 3600, nt: 'lowpass', q: 0.5, th: [130, 35, 0.35, 0.9], tail: 1 },
 };
 export function shot(kind, silenced) {
   if (kind === 'plasma') return plasma();
+  if (kind === 'glitter') return glitterShot();
   if (kind === 'launcher') return whoosh();
   const p = SHOTS[kind] || SHOTS.pistol;
   if (!ok('shot', p.gap)) return;
@@ -207,6 +209,19 @@ export function shot(kind, silenced) {
   const [f0, f1, td, tv] = p.th; tone(t0, 'sine', f0, f1, td, v * tv);
   if (p.tail) noise(t0 + 0.05, 0.9, v * 0.25, 'lowpass', 900, 0.4, 0.85, 200);
   track(p.d + (p.tail ? 1 : 0));
+}
+const PENTA = [880, 988, 1175, 1319, 1568, 1760, 2093];
+function glitterShot() {
+  if (!ok('shot', 0.05)) return;
+  const t0 = ctx.currentTime, f = PENTA[(Math.random() * PENTA.length) | 0];
+  tone(t0, 'sine', f * 1.5, f, 0.13, 0.17); tone(t0 + 0.02, 'triangle', f * 2, f * 1.6, 0.1, 0.09);
+  noise(t0, 0.04, 0.1, 'highpass', 5000, 0.7, 0.03); track(0.16);
+}
+export function glitterPop() {
+  if (!ok('gpop', 0.04)) return;
+  const t0 = ctx.currentTime;
+  for (let i = 0; i < 3; i++) { const f = PENTA[(Math.random() * PENTA.length) | 0] * 1.5; tone(t0 + i * 0.035, 'sine', f, f, 0.1, 0.08); }
+  track(0.25);
 }
 function plasma() {
   if (!ok('shot', 0.05)) return;
