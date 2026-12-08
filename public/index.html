@@ -774,6 +774,23 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 #vwin.vicmode h2{font-size:12px;margin:0 0 2px}
 #vwin.vicmode #vlineup{margin:2px 0 4px;transform:scale(.82);transform-origin:center bottom}
 #vwin.vicmode .pbrow{margin-top:2px}
+/* p11: compact Arena end screen */
+#over.ao{display:grid;grid-template-columns:minmax(210px,34%) 1fr;grid-template-rows:auto auto 1fr;grid-template-areas:"t b" "s b" "p b";column-gap:14px;align-content:center;justify-items:center;align-items:start;padding:8px calc(12px + var(--sr)) 8px calc(12px + var(--sl))}
+#over.ao h1{grid-area:t;font-size:28px;margin:0;align-self:end}
+#over.ao #best{grid-area:s;font-size:11px;margin:2px 0 8px}
+#over.ao .pbrow{grid-area:p;flex-direction:column;flex-wrap:nowrap;width:100%;gap:10px;align-self:start}
+#over.ao .pbrow .btn{margin:0;width:100%;min-height:58px;font-size:20px;padding:12px 10px}
+#over.ao #overboard{grid-area:b;width:100%;max-width:none;margin:0;align-self:center;max-height:calc(100vh - 16px);overflow-y:auto}
+#over.ao #overboard .ar{padding:2px 6px;margin:2px 0;gap:5px;font-size:11px;border-radius:8px}
+#over.ao #overboard .ar.me{border-width:1px}
+#over.ao #overboard .ar.hd{background:none;font-size:9px;opacity:.7;letter-spacing:.08em;margin:0}
+#over.ao #overboard .emb{width:14px;height:14px;font-size:8px;border-width:1px}
+#over.ao #overboard .emb0{width:14px}
+#over.ao #overboard .fr,#over.ao #overboard .dth{min-width:1.8em;text-align:right;font-variant-numeric:tabular-nums}
+#over.ao #overboard .dth{color:#ff9a9a}
+#over.ao #overboard .srd{min-width:2.6em;text-align:right;color:#7dff9a}
+#over.ao #overboard .srd.neg{color:#ff8a8a}
+#over.ao #overboard .srv{min-width:2.8em;text-align:right;opacity:.85}
 </style>
 </head>
 <body>
