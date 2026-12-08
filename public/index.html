@@ -791,6 +791,14 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 #over.ao #overboard .srd{min-width:2.6em;text-align:right;color:#7dff9a}
 #over.ao #overboard .srd.neg{color:#ff8a8a}
 #over.ao #overboard .srv{min-width:2.8em;text-align:right;opacity:.85}
+/* p12: pets */
+#petpick{display:flex;align-items:center;gap:8px;margin:2px 0 0;width:min(460px,56vw)}
+#petpick small{font-size:9px;font-weight:900;letter-spacing:.12em;opacity:.9;white-space:nowrap;min-width:64px;line-height:1.1}
+#petpick small b{display:block;font-size:9px;color:#ffb3e0;letter-spacing:.04em}
+#petrow{display:flex;gap:5px;overflow-x:auto;padding:3px 2px;flex:1;min-width:0;scrollbar-width:none}
+#petrow::-webkit-scrollbar{display:none}
+.dtab{margin:0 3px;padding:3px 9px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.1);color:#fff;font:900 10px inherit;font-family:inherit;letter-spacing:.12em;opacity:.8}
+.dtab.on{background:#3fb6ff;border-color:#fff;opacity:1}
 </style>
 </head>
 <body>
@@ -855,6 +863,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
     <button data-char="rin">RIN</button>
   </div>
   <div id="trailpick"><small>TRAIL <b id="trailname">WHITE</b></small><div id="trailrow"></div></div>
+  <div id="petpick"><small>PET <b id="petname">NO PET</b></small><div id="petrow"></div></div>
   <button id="startbtn" class="btn" disabled>LOADING…</button>
   <div id="loading">0%</div>
 </div>
@@ -924,7 +933,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 </div>
 <div id="dshop-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel widepanel" id="dshpanel"><h1>SHOP <span class="dsub">TRAILS</span></h1><div id="dshbal">💎 0</div><div id="dshgrid" class="scrolly"></div></div>
+  <div class="panel widepanel" id="dshpanel"><h1>SHOP <span class="dsub"><button id="dtabT" class="dtab on">TRAILS</button><button id="dtabP" class="dtab">PETS</button></span></h1><div id="dshbal">💎 0</div><div id="dshgrid" class="scrolly"></div></div>
 </div>
 <div id="profile-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
