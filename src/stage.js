@@ -1,5 +1,5 @@
 // STAGE: a little late-night club. Light-up floor tiles, moving spotlights, haze, DJ booth + speakers,
-// all 7 guardians on the floor (dance -> walk -> talk in groups -> swap), slow orbit camera with drag, mini music player.
+// all guardians on the floor (dance -> walk -> talk in groups -> swap), slow orbit camera with drag, mini music player.
 import * as THREE from 'three';
 
 const PAL = [0x8a2be2, 0xff2050, 0x2a5cff, 0xff2bd6, 0x20e8ff]; // purple, red, blue, magenta, cyan
@@ -165,9 +165,10 @@ export function createStage(D) {
     return slots.map(([x, z]) => [x + rnd(-0.35, 0.35), z + rnd(-0.3, 0.3)]);
   }
   function makeGroups() {
-    // random partition of 7 into 2 / 2 / 3, never the same pairs as last time (shuffle is enough over a cycle)
+    // random partition of all guardians into 3 groups, never the same pairs as last time (shuffle is enough over a cycle)
     const ids = shuffle(folk.map((f) => f.id));
-    const sizes = shuffle([2, 2, 3]);
+    const nF = ids.length, base = Math.floor(nF / 3); // 3 groups: 7 -> 2/2/3, 10 -> 3/3/4
+    const sizes = shuffle([base, base, nF - 2 * base]);
     const anch = shuffle(ANCHORS);
     let a = 0; const out = []; // keep 3 anchors that are far enough apart
     const chosen = [];
@@ -187,7 +188,7 @@ export function createStage(D) {
     } else {
       groups = makeGroups();
       for (const g of groups) {
-        const n = g.members.length, rad = n === 2 ? 0.58 : 0.74;
+        const n = g.members.length, rad = n <= 2 ? 0.58 : n === 3 ? 0.74 : 0.92;
         g.members.forEach((id, k) => {
           const f = folk.find((q) => q.id === id), a = g.rot + (k / n) * Math.PI * 2;
           f.tx = g.cx + Math.cos(a) * rad; f.tz = g.cz + Math.sin(a) * rad; f.mode = 'walk'; f.act = 'talk'; f.group = g;

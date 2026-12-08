@@ -19,8 +19,11 @@ const CHAR_DEFS = {
   dizze: { name: 'DIZZE', file: 'models/dizze.glb', dance: 'Pop_Dance_LSA2' },
   loftie: { name: 'LOFTIE', file: 'models/loftie.glb', dance: 'Hip_Hop_Dance_2' },
   wuki: { name: 'WUKI', file: 'models/wuki.glb', dance: 'Bass_Beats' },
+  mamushi: { name: 'MAMUSHI', file: 'models/mamushi.glb', dance: 'Arm_Circle_Shuffle' },
+  anko: { name: 'ANKO', file: 'models/anko.glb', dance: 'Cherish_Pop_Dance' },
+  rin: { name: 'RIN', file: 'models/rin.glb', dance: 'You_Groove' },
 };
-const CHAR_COLOR = { tamaki: '#3ddc84', ruby: '#ff3b5c', gold: '#ffc83d', commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', wuki: '#ffe03d' };
+const CHAR_COLOR = { tamaki: '#3ddc84', ruby: '#ff3b5c', gold: '#ffc83d', commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', wuki: '#ffe03d', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4' };
 const MAX_SLOTS = 4;
 const SND = { m9: 'pistol', glock: 'pistol', deagle: 'magnum', python: 'magnum', mp5: 'smg', type100: 'smg', ak47: 'ar', sig552: 'ar', aug: 'ar', high_power_ar: 'ar', rifle: 'plasma', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'launcher', javelin: 'launcher', m202: 'launcher', uzi: 'smg', draco: 'ar', rpd: 'lmg', mg42: 'lmg', glitter: 'glitter' };
 const CHAR_ALIAS = { beats: 'wuki', pop: 'dizze', break: 'commander', hiphop: 'loftie' };
@@ -353,7 +356,7 @@ function resetAmmo() {
   state.ammo.m9.reserve = WEAPON_DEFS.m9.startReserve;
 }
 resetAmmo();
-window.__game = state; window.__camRef = () => camera; window.__playerRef = () => player;
+window.__game = state;
 let VB = null; // Slime Ball mode controller
 let STG = null; // Stage (club) scene controller
 
@@ -1323,7 +1326,6 @@ function glitterPop(pos) {
   flashFx(pos, 1.0, GLIT_COLS[(Math.random() * 6) | 0], 0.14);
   try { AU.glitterPop(); } catch (e) {}
 }
-window.__glitterPop = (x, y, z) => glitterPop(new THREE.Vector3(x, y, z));
 const bulletPool = [];
 function getBulletMesh(kind, len, width) {
   let g = bulletPool.pop();
