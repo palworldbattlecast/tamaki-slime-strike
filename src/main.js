@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
 import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTrailPreview } from './trails.js';
+import { PETS, PET_BY_ID, loadPets, savePets, createPetMesh, flapPet, drawPetPreview } from './pets.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit } from './volley.js';
 import { createStage } from './stage.js';
 import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
@@ -1714,6 +1715,91 @@ function tickAiShields() {
     }
   }
 }
+// ---------- PETS ----------
+const petData = loadPets();
+const pet = { id: 'none', mesh: null, tgt: null, scanT: 0, t: 0, init: false };
+function setPet(id) {
+  if (pet.mesh) { scene.remove(pet.mesh); pet.mesh = null; }
+  pet.id = id; pet.tgt = null; pet.init = false;
+  if (id !== 'none' && PET_BY_ID[id]) { pet.mesh = createPetMesh(id); pet.mesh.visible = false; scene.add(pet.mesh); }
+}
+function petPick() {
+  const px = player.position.x, pz = player.position.z; let best = null, bd = 81;
+  for (const [arr, kind] of [[coins, 'c'], [diamonds, 'd'], [orbs, 'o']]) for (const it of arr) {
+    const m = it.mesh.position, d = (m.x - px) * (m.x - px) + (m.z - pz) * (m.z - pz) + (kind === 'd' ? -9 : 0);
+    if (d < bd) { bd = d; best = { arr, it, kind }; }
+  }
+  return best;
+}
+function tickPet(dt) {
+  const m = pet.mesh; if (!m) return;
+  const on = !curScreen && !state.spectate && !(STG && STG.active) && player.visible && state.phase !== 'title';
+  m.visible = on; if (!on) { pet.init = false; return; }
+  if (state.phase === 'pause') return;
+  pet.t += dt; const t = pet.t, yaw = player.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw);
+  const gx = player.position.x + 0.75 * c - (-0.65) * sn, gz = player.position.z - 0.75 * sn + (-0.65) * c, gy = 1.75 + Math.sin(t * 3.1) * 0.1;
+  if (!pet.init || Math.hypot(m.position.x - gx, m.position.z - gz) > 14) { m.position.set(gx, gy, gz); pet.init = true; }
+  let tx = gx, ty = gy, tz = gz, k = 5;
+  const hunt = state.mode === 'wave' && state.phase === 'play' && !(VB && VB.active);
+  if (hunt) {
+    if (pet.tgt && pet.tgt.arr.indexOf(pet.tgt.it) < 0) pet.tgt = null;
+    if (!pet.tgt && (pet.scanT -= dt) <= 0) { pet.scanT = 0.2; pet.tgt = petPick(); }
+    if (pet.tgt) {
+      const it = pet.tgt.it, ip = it.mesh.position; tx = ip.x; tz = ip.z; ty = Math.max(0.6, ip.y + 0.15); k = 11;
+      if (Math.hypot(m.position.x - tx, m.position.z - tz) < 0.55 && Math.abs(m.position.y - ty) < 0.7) {
+        const { arr, kind } = pet.tgt, i = arr.indexOf(it); pet.tgt = null;
+        if (i >= 0) {
+          scene.remove(it.mesh); arr.splice(i, 1);
+          if (kind === 'c') { state.coins += it.val || 1; if (state.coins >= 1000) ach('rich'); updateHud(); AU.chime('coin'); }
+          else if (kind === 'o') gainXp(1);
+          else { addDiamonds(1); AU.chime(); toast('<span style="color:#4deaff">💎</span> +1 DIAMOND'); }
+        }
+      }
+    }
+  }
+  const dx = tx - m.position.x, dy = ty - m.position.y, dz = tz - m.position.z, f = Math.min(1, dt * k), L = Math.hypot(dx, dy, dz) * f, cap = 15 * dt, sc = L > cap ? cap / L : 1;
+  m.position.x += dx * f * sc; m.position.y += dy * f * sc; m.position.z += dz * f * sc;
+  const face = pet.tgt ? Math.atan2(dx, dz) : yaw;
+  m.rotation.y = angLerp(m.rotation.y, face, Math.min(1, dt * 8));
+  m.rotation.z = Math.max(-0.35, Math.min(0.35, -dx * 0.05)); flapPet(m, t);
+}
+function equipPet(id) { if (!petData.owned.includes(id) || !PET_BY_ID[id]) return; petData.equipped = id; savePets(petData); setPet(id); renderPetPick(); if (dsTab === 'pets') renderPetShop(); }
+function renderPetPick() {
+  const row = $('petrow'); if (!row) return;
+  row.innerHTML = PETS.filter((p) => petData.owned.includes(p.id)).map((p) => `<button class="tsw${p.id === petData.equipped ? ' on' : ''}" data-pet="${p.id}" title="${p.name}" style="background:${p.c ? `radial-gradient(circle at 35% 30%,#fff 0,${p.c} 55%)` : TRAIL_BY_ID.none.css}">${p.c ? '' : '⊘'}</button>`).join('');
+  row.querySelectorAll('[data-pet]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipPet(b.dataset.pet); }));
+  const nm = $('petname'); if (nm) nm.textContent = PET_BY_ID[petData.equipped].name;
+}
+let dsTab = 'trails', petPend = null;
+function renderPetShop() {
+  const g = $('dshgrid'); if (!g) return; paintDiamonds();
+  g.innerHTML = PETS.filter((p) => p.c).map((p) => {
+    const owned = petData.owned.includes(p.id), eq = petData.equipped === p.id, short = !owned && diaBank < p.price;
+    const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
+      : owned ? `<button class="dbtn own" data-peq="${p.id}">EQUIP</button>`
+      : petPend === p.id ? `<button class="dbtn conf" data-pbuy="${p.id}">CONFIRM? 💎${p.price}</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-pbuy="${p.id}" ${short ? 'disabled' : ''}>💎 ${p.price}</button>`;
+    return `<div class="dcard${eq ? ' on' : ''}"><canvas width="168" height="76" data-pp="${p.id}"></canvas><b>${p.name} PET</b>${btn}</div>`;
+  }).join('') + `<div class="dcard"><canvas width="168" height="76" data-pp="none"></canvas><b>NO PET</b>${petData.equipped === 'none' ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>' : '<button class="dbtn own" data-peq="none">EQUIP</button>'}</div>`;
+  shopCvs = [...g.querySelectorAll('canvas[data-pp]')].map((c) => ({ c, g: c.getContext('2d'), d: PET_BY_ID[c.dataset.pp], pet: true }));
+  g.querySelectorAll('[data-peq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipPet(b.dataset.peq); }));
+  g.querySelectorAll('[data-pbuy]').forEach((b) => b.addEventListener('click', () => {
+    const p = PET_BY_ID[b.dataset.pbuy]; if (!p || petData.owned.includes(p.id)) return;
+    if (petPend !== p.id) { petPend = p.id; AU.uiTap(); renderPetShop(); setTimeout(() => { if (petPend === p.id) { petPend = null; if (dsTab === 'pets') renderPetShop(); } }, 3000); return; }
+    petPend = null;
+    if (diaBank < p.price) { renderPetShop(); return; }
+    diaBank -= p.price; LS.set('tamakiDiamonds', diaBank); petData.owned.push(p.id); petData.equipped = p.id; savePets(petData); setPet(p.id);
+    AU.chime(); toast(`<span style="color:#4deaff">💎</span> ${p.name} PET UNLOCKED`); paintDiamonds(); renderPetShop(); renderPetPick();
+  }));
+}
+function setShopTab(t) {
+  dsTab = t; trailPend = null; petPend = null;
+  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets');
+  renderTrailShop();
+}
+$('dtabT').addEventListener('click', () => { AU.uiTap(); setShopTab('trails'); });
+$('dtabP').addEventListener('click', () => { AU.uiTap(); setShopTab('pets'); });
+setPet(petData.equipped);
 function equipTrail(id) { if (!trailData.owned.includes(id) || !TRAIL_BY_ID[id]) return; trailData.equipped = id; saveTrails(trailData); trailSys.setTrail(id); renderTrailPick(); renderTrailShop(); }
 function renderTrailPick() {
   const row = $('trailrow'); if (!row) return;
@@ -1723,6 +1809,7 @@ function renderTrailPick() {
 }
 let trailPend = null, trailPendT = 0, shopCvs = [], shopRaf = 0;
 function renderTrailShop() {
+  if (dsTab === 'pets') return renderPetShop();
   const g = $('dshgrid'); if (!g) return;
   paintDiamonds();
   g.innerHTML = TRAILS.map((t) => {
@@ -1747,10 +1834,10 @@ function renderTrailShop() {
 function shopLoop(now) {
   shopRaf = 0; if (curScreen !== 'dshop') return;
   const t = now / 1000;
-  for (const s of shopCvs) drawTrailPreview(s.g, s.d, t, 168, 76);
+  for (const s of shopCvs) { if (s.pet) drawPetPreview(s.g, s.d, t, 168, 76); else drawTrailPreview(s.g, s.d, t, 168, 76); }
   shopRaf = requestAnimationFrame(shopLoop);
 }
-function openTrailShop() { trailPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
+function openTrailShop() { trailPend = null; petPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
 function clearDrops() { for (const d of drops) { scene.remove(d.mesh); scene.remove(d.glow); } drops.length = 0; for (const d of diamonds) scene.remove(d.mesh); diamonds.length = 0; }
 window.__drop = (kind) => { const a = Math.random() * 6.28; spawnDrop({ x: player.position.x + Math.cos(a) * 2.2, z: player.position.z + Math.sin(a) * 2.2 }, kind); };
 
@@ -2424,7 +2511,7 @@ function requestReload() {
 function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 
 function update(dt) {
-  tickTrail(dt);
+  tickTrail(dt); tickPet(dt);
   tickAiShields();
   if (VB && VB.active) { VB.update(dt); return; }
   if (STG && STG.active) { STG.update(dt); return; }
@@ -4514,7 +4601,7 @@ function showScreen(name) {
   if (name === 'settings') syncAudioButtons();
   if (name === 'menu') { renderArenaRecord(); paintVolleyRank(); paintDiamonds(); }
   if (name === 'dshop') openTrailShop();
-  if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); }
+  if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); renderPetPick(); }
   if (name === 'profile') renderProfile();
   if (name === 'spectate') renderSpecLobby();
 }
