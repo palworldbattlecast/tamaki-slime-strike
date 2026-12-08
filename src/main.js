@@ -1536,9 +1536,16 @@ const orbGeo = (() => {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 })();
-const orbMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-const orbHaloGeo = new THREE.SphereGeometry(0.27, 8, 6);
-const orbHaloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+// p10: orbs were washing out to white (pastel vertex colours under a full-coverage additive white halo).
+// Now: saturated hue-cycling core + fresnel rainbow rim halo (transparent centre), both untouched by tone mapping.
+const ORB_HSV = 'vec3 hsv(float h,float s,float v){vec3 k=clamp(abs(mod(h*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0,0.0,1.0);return v*mix(vec3(1.0),k,s);}';
+const orbU = { uT: { value: 0 } };
+const ORB_VS = 'varying vec3 vP;varying vec3 vN;varying vec3 vV;void main(){vP=position;vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}';
+const orbMat = new THREE.ShaderMaterial({ uniforms: orbU, toneMapped: false, vertexShader: ORB_VS,
+  fragmentShader: 'uniform float uT;varying vec3 vP;varying vec3 vN;varying vec3 vV;' + ORB_HSV + 'void main(){float h=fract(atan(vP.z,vP.x)/6.2832+vP.y*2.2+uT*0.45);float f=max(dot(normalize(vN),normalize(vV)),0.0);vec3 c=hsv(h,0.9,1.0)*(0.7+0.45*f)+vec3(0.25)*pow(f,8.0);gl_FragColor=vec4(c,1.0);}' });
+const orbHaloGeo = new THREE.SphereGeometry(0.3, 14, 10);
+const orbHaloMat = new THREE.ShaderMaterial({ uniforms: orbU, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: ORB_VS,
+  fragmentShader: 'uniform float uT;varying vec3 vP;varying vec3 vN;varying vec3 vV;' + ORB_HSV + 'void main(){float r=1.0-abs(dot(normalize(vN),normalize(vV)));float h=fract(uT*0.6+atan(vP.y,vP.x)/6.2832);float a=pow(r,1.6)*(0.85+0.15*sin(uT*7.0));gl_FragColor=vec4(hsv(h,0.85,1.0)*a,1.0);}' });
 function spawnOrbs(pos, n) {
   for (let i = 0; i < n; i++) {
     if (orbs.length >= 120) { gainXp(1); continue; }
@@ -3061,7 +3068,7 @@ function update(dt) {
   tickDiamonds(dt, playing);
 
   // prismatic orbs
-  orbHaloMat.color.setHSL((t * 0.5) % 1, 1, 0.7);
+  orbU.uT.value = t;
   if (state.phase !== 'pause') for (let i = orbs.length - 1; i >= 0; i--) {
     const o = orbs[i];
     o.life -= dt;

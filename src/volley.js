@@ -493,6 +493,9 @@ export function createVolley(D) {
     const oppAvg = team[1].length ? team[1].reduce((a, c) => a + (c.sr || 0), 0) / team[1].length : null;
     const res = applyVolleyResult(you, M.score[0], M.score[1], oppAvg);
     P.sr = res.after.sr;
+    const margin = Math.abs(M.score[0] - M.score[1]), close = Math.min(M.score[0], M.score[1]) >= 9;
+    const aiGain = 14 + Math.min(10, Math.round(margin * 1.4)) + (close ? 4 : 0), srFrom = new Map();
+    for (const c of team[M.winner]) if (!c.isPlayer) { srFrom.set(c, c.sr || 1000); c.sr = (c.sr || 1000) + aiGain; }
     for (const [c, el] of plates) if (c.isPlayer) { const r = volleyRankAt(c.sr); el.innerHTML = `<b>${c.name}</b>${KIT.emblemHtml(c.sr)}<span style="color:${r.color}">${r.sr}</span>`; }
     try { if (D.recordVolleyMatch) D.recordVolleyMatch({ won: you, a: M.score[0], b: M.score[1], points: matchSt.points, assists: matchSt.assists, spikes: matchSt.spikes, aces: matchSt.aces, char: matchSt.char || state.char }); } catch (e) {}
     $('vwint').textContent = you ? 'YOU WIN! 🏆' : 'DEFEAT';
@@ -506,10 +509,23 @@ export function createVolley(D) {
     if (!lb && rr) { lb = document.createElement('div'); lb.id = 'vlineup'; rr.after(lb); }
     if (lb) lb.innerHTML = `<div class="vlpcol"><small>YOUR TEAM</small>${team[0].map(cell).join('')}</div><div class="vlpcol"><small>OPPONENTS${oppAvg != null ? ' · AVG SR ' + Math.round(oppAvg) : ''}</small>${team[1].map(cell).join('')}</div>`;
     paintVolleyRank(); hud();
-    $('vwin').classList.remove('hidden');
+    // p10 victory stage: the two winners dance side by side, SR ticks up above each, then the results panel
+    const W = team[M.winner];
+    const items = W.map((c, i) => {
+      const from = c.isPlayer ? res.before.sr : srFrom.get(c), to = c.isPlayer ? res.after.sr : c.sr;
+      c.obj.position.set(-6.2, 0, i ? 2.6 : -2.6); c.y = 0; c.vy = 0; c.obj.rotation.y = -Math.PI / 2; c.anim = null;
+      const el = document.createElement('div'); el.className = 'vsrup' + (c.isPlayer ? ' me' : '');
+      return { c, from, to, el };
+    });
+    for (const c of all) { const win = W.includes(c); c.obj.visible = win; c.ring.visible = false; if (c.shadow) c.shadow.visible = win; }
+    ballG.visible = false; ballShadow.visible = false; marker.visible = false;
+    let box = $('vvic'); if (!box) { box = document.createElement('div'); box.id = 'vvic'; document.body.appendChild(box); }
+    box.innerHTML = ''; for (const it of items) box.appendChild(it.el); box.classList.remove('hidden');
+    V.vic = { t: 0, t0: performance.now(), items, shown: false };
+    $('vwin').classList.add('vicmode');
     if (plateBox) plateBox.classList.add('hidden'); // p8: results has its own lineup
-    for (const c of team[M.winner]) { const dn = CHAR_DEFS[c.cid] && CHAR_DEFS[c.cid].dance; if (dn) { if (c.isPlayer) playAction(c.ch, dn, 0.2); else playAction(c.ch, dn, 0.2, false, c); c.dancing = true; } }
-    $('vhit').classList.add('hidden'); $('vjump').classList.add('hidden');
+    for (const c of W) { const dn = CHAR_DEFS[c.cid] && CHAR_DEFS[c.cid].dance; if (dn) { if (c.isPlayer) playAction(c.ch, dn, 0.2); else playAction(c.ch, dn, 0.2, false, c); c.dancing = true; } }
+    $('vhit').classList.add('hidden'); $('vjump').classList.add('hidden'); $('vhud').classList.add('hidden');
     state.phase = 'over';
   }
 
@@ -601,7 +617,7 @@ export function createVolley(D) {
       if (c.shadow) c.shadow.position.set(c.obj.position.x, 0.02, c.obj.position.z);
       c.ring.position.x = c.obj.position.x; c.ring.position.z = c.obj.position.z;
     }
-    const psh = D.getPlayer().userData.shadow; if (psh) psh.position.set(P.obj.position.x, 0.02, P.obj.position.z);
+    const psh = D.getPlayer().userData.shadow; if (psh) psh.visible = P.obj.visible; if (psh) psh.position.set(P.obj.position.x, 0.02, P.obj.position.z);
 
     // ball
     if (M.phase === 'serve') {
@@ -675,10 +691,22 @@ export function createVolley(D) {
     // camera: behind our baseline, looking toward the sunset
     const fz = clamp(B.p.z * 0.3 + P.obj.position.z * 0.2, -2.2, 2.2);
     V.camZ = (V.camZ || 0) + (fz - (V.camZ || 0)) * Math.min(1, dt * 3);
+    if (V.vic) {
+      const vc = V.vic; vc.t = (performance.now() - vc.t0) / 1000;
+      camera.position.set(-13.4, 1.7, 0); camera.lookAt(-6.2, 0.75, 0); camera.updateMatrixWorld();
+      const w = window.innerWidth, h = window.innerHeight, k = Math.min(1, Math.max(0, (vc.t - 0.5) / 1.8)), e = 1 - Math.pow(1 - k, 3);
+      for (const it of vc.items) {
+        const v = Math.round(it.from + (it.to - it.from) * e), r = volleyRankAt(v);
+        it.el.innerHTML = `<b>${it.c.isPlayer ? 'YOU' : it.c.name}</b><span class="n" style="color:${r.color}">${KIT.emblemHtml(v)} ${v}</span><span class="d">+${Math.max(0, v - it.from)}</span>`;
+        _pv.set(it.c.obj.position.x, 2.0, it.c.obj.position.z).project(camera);
+        it.el.style.transform = `translate(-50%,-100%) translate(${((_pv.x + 1) / 2 * w).toFixed(1)}px,${Math.max(58, (1 - _pv.y) / 2 * h).toFixed(1)}px)`;
+      }
+      if (!vc.shown && vc.t > 2.6) { vc.shown = true; $('vwin').classList.remove('hidden'); }
+      return;
+    }
     camera.position.set(-17.5, 5.3, V.camZ);
     camera.lookAt(2.2, 1.25, V.camZ * 0.5);
     camera.updateMatrixWorld();
-    updatePlates();
   };
 
   function hitPress() { if (V.active && state.phase === 'play') { hitBuf = 0.32; $('vhit').classList.add('on'); setTimeout(() => $('vhit').classList.remove('on'), 120); } }
@@ -778,10 +806,12 @@ export function createVolley(D) {
     });
     V.skill = volleySkill(loadVolleyRec().sr);
     all = [...team[0], ...team[1]];
-    const chip = (c) => `<span class="vchip${c.isPlayer ? ' me' : ''}">${c.name}${aiRankBadge(c.sr, 'sm')}</span>`;
-    $('vna').innerHTML = chip(team[0][0]) + '<i class="vplus">+</i>' + chip(team[0][1]);
-    $('vnb').innerHTML = chip(team[1][0]) + '<i class="vplus">+</i>' + chip(team[1][1]);
-    buildPlates();
+    // p10: clean HUD - only "TEAM <name>" + score. Enemy team is named after its highest-rated AI.
+    const topFoe = team[1].reduce((a, c) => ((c.sr || 0) > (a.sr || 0) ? c : a), team[1][0]);
+    $('vna').textContent = 'TEAM ' + ((CHAR_DEFS[state.char] && CHAR_DEFS[state.char].name) || 'YOU');
+    $('vnb').textContent = 'TEAM ' + topFoe.name;
+    if (plateBox) plateBox.classList.add('hidden');
+    V.vic = null; P.obj.visible = true; ballG.visible = true; ballShadow.visible = true;
     M.score = [0, 0]; M.serving = 0; M.sIdx = [0, 0];
     ['vhud', 'vhit', 'vjump', 'pause'].forEach((id) => $(id).classList.remove('hidden'));
     $('vwin').classList.add('hidden');
@@ -801,6 +831,9 @@ export function createVolley(D) {
     ['vhud', 'vhit', 'vjump', 'vwin'].forEach((id) => $(id).classList.add('hidden'));
     if (plateBox) plateBox.classList.add('hidden');
     $('vmsg').classList.remove('show');
+    { const ps = D.getPlayer().userData.shadow; if (ps) ps.visible = true; }
+    const vv = $('vvic'); if (vv) vv.classList.add('hidden');
+    V.vic = null; P && (P.obj.visible = true); ballG.visible = true; $('vwin').classList.remove('vicmode'); ballShadow.visible = true;
     if (keepScene) return;
     root.visible = false; mapRoot.visible = true;
     if (saved) sun.position.copy(saved.sunPos);
