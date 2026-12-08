@@ -671,6 +671,60 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
 #spbarwrap{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.18)}
 #spbar{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2bd6,#20e8ff)}
 @media (max-height:430px){#stageplayer{padding:5px 12px 8px;gap:10px;margin-bottom:calc(6px + var(--sb))}#sptitle{font-size:12px}#spbtns button{height:30px;width:42px}#spbtns button#spplay{width:50px}}
+
+/* ---- Character select: 10 Guardians in a compact 5x2 grid kept to the left so the dancing character stays fully visible ---- */
+#start #chars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:min(460px,54vw);max-width:460px;margin:8px 0 2px}
+#start #chars button{padding:5px 3px;min-height:36px;border-radius:10px;font-size:10.5px;justify-content:center}
+#start #chars button small{font-size:8px;letter-spacing:.03em;white-space:nowrap}
+#inkov{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;pointer-events:none;z-index:3;display:none}
+
+/* p8: reliable Back button - bigger visible button + invisible padded hit area on top of titles/panels */
+/* visible size unchanged; invisible ::before padding makes the tap area ~110x59 */
+.backbtn{z-index:30;touch-action:manipulation;cursor:pointer;-webkit-user-select:none;user-select:none}
+.backbtn::before{content:"";position:absolute;left:-16px;right:-16px;top:-14px;bottom:-14px}
+
+/* p8: Slime Ball AI ranks */
+#vplates{position:fixed;inset:0;pointer-events:none;z-index:5}
+#vplates.hidden{display:none}
+.vplate{position:absolute;left:0;top:0;display:flex;align-items:center;gap:3px;padding:1px 6px 1px 7px;border-radius:9px;background:rgba(20,8,30,.62);border:1.5px solid rgba(122,216,255,.85);color:#fff;font-weight:900;font-size:10px;letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 2px #000;will-change:transform}
+.vplate.foe{border-color:rgba(255,106,106,.9)}
+.vplate.me{border-color:#5dff9a}
+.vplate b{font-size:10px}
+.vplate .emb{width:12px;height:12px;font-size:7px;border-width:1px}
+#vhud .vteam b{display:flex;align-items:center;gap:5px}
+#vhud .vchip{display:inline-flex;align-items:center;gap:3px}
+#vhud .vchip .emb{width:12px;height:12px;font-size:7px;border-width:1px}
+#vhud .vchip .vsr{font-size:10px}
+#vhud .vplus{font-style:normal;opacity:.7}
+#vhud .vteam{padding:3px 8px}
+#vprelineup,#vlineup{display:flex;gap:10px;margin:2px 0 6px}
+#vprelineup.hidden{display:none}
+#vlineup{justify-content:center;margin-top:8px}
+.vlpcol{display:flex;flex-direction:column;gap:3px;min-width:0}
+.vlpcol small{font-size:9px;letter-spacing:.12em;opacity:.8;font-weight:900}
+.vlp{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9px;background:rgba(20,8,30,.45);border:1.5px solid rgba(122,216,255,.8);font-size:10px;font-weight:900;white-space:nowrap}
+.vlp.foe{border-color:rgba(255,106,106,.85)}
+.vlp.me{border-color:#5dff9a}
+.vlp .emb{width:13px;height:13px;font-size:7px;border-width:1px}
+@media (max-height:430px){#vprelineup{margin:0 0 4px}.vlp{font-size:9.5px;padding:1px 6px}}
+
+/* p8: volley pre-match lineup is compact (single row) and the start screen anchors to the top so the title never slides under BACK */
+#start{justify-content:flex-start}
+#vprelineup{flex-direction:row;gap:6px;align-items:center;margin:0 0 3px}
+#vprelineup .vlpcol{flex-direction:row;align-items:center;gap:4px}
+#vprelineup .vlpcol small{font-size:8px;margin-right:1px}
+
+/* p8: compact Slime Ball pre-match so START SLIME BALL fits at 844x390 */
+#start.vb h1{font-size:32px;margin-bottom:0}
+#start.vb #startmode{margin-bottom:2px}
+#start.vb #startsr{margin-bottom:3px}
+#start.vb #vprelineup{margin-bottom:1px}
+#start.vb #hint1,#start.vb #hint2{font-size:11px;line-height:1.25;margin:1px 0;max-width:56vw}
+#start.vb #chars{margin-top:4px;gap:4px}
+#start.vb #chars button{min-height:30px;padding:3px 3px}
+#start.vb #startbtn{margin-top:6px;padding:8px 30px;font-size:16px}
+/* p8: keep the achievement toast clear of the Slime Ball results buttons */
+body:has(#vwin:not(.hidden)) #toast{bottom:auto;top:calc(54px + var(--st))}
 </style>
 </head>
 <body>
@@ -697,6 +751,7 @@ body.inmenu #hud,body.inmenu #ammo,body.inmenu #stickhint,body.inmenu #emote,bod
 <button id="specprev" class="hidden">◀</button>
 <button id="specnext" class="hidden">▶</button>
 <div id="ammo" class="hidden"><svg id="ring" viewBox="0 0 34 34"><circle class="bg" cx="17" cy="17" r="14"/><circle class="fg" id="ringfg" cx="17" cy="17" r="14"/></svg><div id="ammotxt"><div id="ammoname">BERETTA</div><div id="ammocount"><b>15</b><i> / ∞</i></div></div></div>
+<canvas id="inkov"></canvas>
 <div id="icetint"></div><div id="poisontint"></div>
 <div id="statusbar" class="hidden"></div>
 <div id="lvpop"></div>

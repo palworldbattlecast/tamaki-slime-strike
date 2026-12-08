@@ -110,7 +110,7 @@ const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) * [1.5
 // ---------- XP / levels (wave mode; resets every run) ----------
 const MAX_LEVEL = 12;
 const XP_AT = [0, 15, 40, 75, 120, 175, 240, 315, 400, 495, 600, 715]; // cumulative XP to reach level n+1
-const XP_VAL = { blue: 1, green: 1, red: 2, pink: 2, yellow: 2, purple: 4, white: 2 };
+const XP_VAL = { blue: 1, green: 1, red: 2, pink: 2, yellow: 2, purple: 4, white: 2, ink: 2 };
 const GUN_LV = { m9: 1, glock: 1, rifle: 1, deagle: 2, mp5: 2, python: 3, ak47: 3, mossberg: 3, type100: 4, sig552: 5, spas: 5, aug: 6, tac_sniper: 7, high_power_ar: 8, rpg7: 8, aa12: 9, javelin: 10, barrett: 11, m202: 12, uzi: 3, draco: 6, rpd: 7, mg42: 10, glitter: 8 };
 const gunLv = (id) => GUN_LV[id] || 1;
 const upgLv = (id, i) => Math.min(MAX_LEVEL, Math.max([2, 5, 8][i], gunLv(id) + [0, 1, 2][i]));
@@ -278,10 +278,13 @@ const SLIME = {
   yellow: { h: 1.20, hp: (w) => 4 + Math.floor(w * 0.85), spd: 2.4, spdW: 0.16, gold: [10, 15], score: 22, shadow: 1.9, sc: 1.05, atk: 0, color: 0xffe14a, fly: 3.25, face: 0 },
   purple: { h: 1.85, hp: (w) => 14 + Math.floor(w * 2.2), spd: 0.85, spdW: 0.06, gold: [16, 22], score: 32, shadow: 2.3, sc: 1.5, atk: 16, color: 0x9a4dff, tank: true, face: 0 },
   white:  { h: 1.30, hp: (w) => 3 + Math.floor(w * 0.7), spd: 1.35, spdW: 0.11, gold: [6, 10], score: 16, shadow: 1.35, sc: 0.95, atk: 0, color: 0xf2f0ea, face: 0 },
+  // Black Ink Slime: the blue slime model, recolored glossy black at runtime (no new model file)
+  ink:    { h: 1.30, hp: (w) => 4 + Math.floor(w * 0.8), spd: 1.5, spdW: 0.12, gold: [8, 12], score: 22, shadow: 1.35, sc: 0.95, atk: 0, color: 0x3a2a66, face: 0 },
 };
 const SLIME_IDS = Object.keys(SLIME_FILES);
 const ALIVE_CAP = 28;
-const RANGED = { green: 1, pink: 1, white: 1 };
+const RANGED = { green: 1, pink: 1, white: 1, ink: 1 };
+const INK_WIND = 0.6; // wind-up tell before an ink spit
 
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -464,6 +467,7 @@ function setCharacter(id, dancing) {
   $('badge').textContent = CHAR_DEFS[id].name[0];
   document.documentElement.style.setProperty('--cc', CHAR_COLOR[id] || '#3ddc84');
   document.querySelectorAll('#chars button').forEach((b) => b.classList.toggle('on', b.dataset.char === id));
+  if (state.mode === 'volley' && VB && VB.previewLineup) refreshStartScreen();
 }
 const origMats = new WeakMap();
 const envTex = (() => {
@@ -695,6 +699,7 @@ async function init() {
     slimeProto[id] = proto;
     slimeSize[id] = { h: target, r: Math.max(es.x, es.z) * escale * 0.5 };
   });
+  slimeProto.ink = slimeProto.blue; slimeSize.ink = slimeSize.blue;
   await loadMap(loadP, mapRoot, curMapId());
   applyMapEnv();
   setCharacter(state.char, true);
@@ -814,6 +819,158 @@ const bubble = new THREE.Mesh(
 );
 bubble.visible = false; scene.add(bubble);
 
+
+// ======================= BLACK INK SLIME =======================
+// Recolor of the blue slime: glossy black body, bright eyes kept readable, violet-blue fresnel rim so it reads on dark ground.
+const INK_GLSL_COLOR = `
+  {
+    float inkLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    float inkEye = smoothstep(0.55, 0.8, inkLum);
+    diffuseColor.rgb = mix(vec3(0.006, 0.006, 0.010), vec3(0.80, 0.84, 0.95), inkEye);
+  }`;
+const INK_GLSL_RIM = `
+  {
+    float inkF = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2);
+    totalEmissiveRadiance += vec3(0.16, 0.13, 0.55) * inkF * 0.8;
+  }`;
+function inkify(mat) {
+  mat.customProgramCacheKey = () => 'inkslime';
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + INK_GLSL_COLOR)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + INK_GLSL_RIM);
+  };
+  mat.roughness = 0.28; mat.metalness = 0.0;
+  mat.metalnessMap = null; mat.roughnessMap = null;
+  return mat;
+}
+// ---- ink blobs (dodgeable projectiles) ----
+const inkBlobMat = new THREE.MeshPhongMaterial({ color: 0x07050f, specular: 0x9a86ff, shininess: 110 });
+const inkBlobRimMat = new THREE.MeshBasicMaterial({ color: 0x7a52ff, transparent: true, opacity: 0.9, side: THREE.BackSide, depthWrite: false });
+const inkBlobGeo = new THREE.SphereGeometry(0.34, 12, 9);
+const inkTrailGeo = new THREE.SphereGeometry(0.1, 6, 5);
+const inkTrailMat = new THREE.MeshBasicMaterial({ color: 0x2a1a55, transparent: true, opacity: 0.55, depthWrite: false });
+function spawnInkBlob(origin, target) {
+  const m = new THREE.Mesh(inkBlobGeo, inkBlobMat);
+  const rim = new THREE.Mesh(inkBlobGeo, inkBlobRimMat); rim.scale.setScalar(1.16); m.add(rim);
+  m.position.copy(origin); scene.add(m);
+  const trail = [0, 1].map(() => { const t = new THREE.Mesh(inkTrailGeo, inkTrailMat); t.position.copy(origin); scene.add(t); return t; });
+  // aim at where the player is now (no homing) -> strafe to dodge
+  const dir = new THREE.Vector3(target.x - origin.x, 0.9 - origin.y, target.z - origin.z).normalize();
+  eBullets.push({ mesh: m, v: dir.multiplyScalar(6.2), life: 3.4, ink: { trail, hist: [], t: 0 } });
+}
+// ---- wind-up tell: pulsing violet ring under the slime ----
+const inkTellGeo = new THREE.RingGeometry(0.62, 0.86, 28).rotateX(-Math.PI / 2);
+function inkTell(e) {
+  if (e.tell) return e.tell;
+  const m = new THREE.Mesh(inkTellGeo, new THREE.MeshBasicMaterial({ color: 0x8a4dff, transparent: true, opacity: 0.85, depthWrite: false }));
+  m.position.y = 0.04; e.obj.add(m); e.tell = m; return m;
+}
+// ---- ground ink puddles (death puddle + blob landing) ----
+const puddleTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.translate(64, 64);
+  g.fillStyle = '#07050d';
+  g.beginPath();
+  for (let i = 0; i <= 26; i++) { const a = (i / 26) * Math.PI * 2, r = 44 + 12 * Math.sin(a * 3 + 1) + 6 * Math.sin(a * 7); const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.9; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+  g.closePath(); g.fill();
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 50 + (i % 3) * 6; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r * 0.9, 4 + (i % 3) * 2, 0, 6.3); g.fill(); }
+  g.strokeStyle = 'rgba(120,80,220,0.55)'; g.lineWidth = 3; g.stroke();
+  return new THREE.CanvasTexture(c);
+})();
+const puddleGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const puddles = [];
+function addInkPuddle(x, z, size = 2.2, life = 5) {
+  let p = puddles.find((q) => !q.on);
+  if (!p) {
+    if (puddles.length >= 10) { p = puddles.reduce((a, b) => (a.life < b.life ? a : b)); }
+    else { p = { mesh: new THREE.Mesh(puddleGeo, new THREE.MeshBasicMaterial({ map: puddleTex, transparent: true, depthWrite: false, opacity: 0.9 })) }; scene.add(p.mesh); puddles.push(p); }
+  }
+  p.on = true; p.life = p.max = life; p.mesh.visible = true; p.mesh.position.set(x, 0.035, z); p.mesh.rotation.y = Math.random() * 6.28; p.mesh.scale.setScalar(size); p.size = size;
+}
+function tickPuddles(dt) {
+  for (const p of puddles) {
+    if (!p.on) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.on = false; p.mesh.visible = false; continue; }
+    const k = p.life / p.max;
+    p.mesh.material.opacity = 0.92 * Math.min(1, k * 2.2);
+  }
+}
+// ---- screen ink overlay (canvas, sits under the HUD) ----
+const inkCv = $('inkov'), inkCtx = inkCv ? inkCv.getContext('2d') : null;
+const inkBlots = [];
+const INK_MAX_BLOTS = 5, INK_LIFE = 3.6;
+function inkResize() {
+  if (!inkCv) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (inkCv.width !== w || inkCv.height !== h) { inkCv.width = w; inkCv.height = h; }
+}
+window.addEventListener('resize', inkResize);
+function addInkSplat() {
+  if (!inkCv) return;
+  inkResize();
+  const W = inkCv.width, H = inkCv.height;
+  const n = 2;
+  for (let k = 0; k < n; k++) {
+    if (inkBlots.length >= INK_MAX_BLOTS) { // drop the most faded blotch
+      let wi = 0; inkBlots.forEach((b, i) => { if (b.life < inkBlots[wi].life) wi = i; }); inkBlots.splice(wi, 1);
+    }
+    // keep the middle of the screen (where the player is) mostly clear: blotches land toward the edges / corners
+    const side = Math.random();
+    let x, y;
+    if (side < 0.5) { x = (Math.random() < 0.5 ? 0.04 + Math.random() * 0.22 : 0.74 + Math.random() * 0.22) * W; y = (0.08 + Math.random() * 0.84) * H; }
+    else { x = (0.15 + Math.random() * 0.7) * W; y = (Math.random() < 0.5 ? 0.02 + Math.random() * 0.2 : 0.78 + Math.random() * 0.2) * H; }
+    const r = H * (0.17 + Math.random() * 0.1);
+    const pts = []; const np = 11;
+    for (let i = 0; i < np; i++) pts.push(0.72 + Math.random() * 0.5);
+    const drips = []; const nd = 2 + ((Math.random() * 3) | 0);
+    for (let i = 0; i < nd; i++) drips.push({ dx: (Math.random() - 0.5) * r * 1.3, len: r * (0.8 + Math.random() * 1.8), w: r * (0.08 + Math.random() * 0.08) });
+    const drops = [];
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, d = r * (1.1 + Math.random() * 0.7); drops.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: r * (0.05 + Math.random() * 0.1) }); }
+    inkBlots.push({ x, y, r, pts, drips, drops, life: INK_LIFE, max: INK_LIFE, age: 0 });
+  }
+  inkCv.style.display = 'block';
+}
+function clearInkSplat() { inkBlots.length = 0; if (inkCv) { inkCv.style.display = 'none'; inkCtx.clearRect(0, 0, inkCv.width, inkCv.height); } }
+function drawInkSplat(dt) {
+  if (!inkCv || !inkBlots.length) return;
+  const ctx = inkCtx;
+  ctx.clearRect(0, 0, inkCv.width, inkCv.height);
+  for (let i = inkBlots.length - 1; i >= 0; i--) {
+    const b = inkBlots[i]; b.life -= dt; b.age += dt;
+    if (b.life <= 0) { inkBlots.splice(i, 1); continue; }
+    const fade = Math.min(1, b.life / 1.6);           // hold, then fade over the last 1.6 s
+    const grow = Math.min(1, b.age / 0.12);            // quick splat-in
+    const a = 0.9 * fade;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(grow, grow);
+    ctx.fillStyle = `rgba(6,4,12,${a.toFixed(3)})`;
+    ctx.beginPath();
+    const np = b.pts.length;
+    for (let k = 0; k <= np; k++) {
+      const ang = (k / np) * Math.PI * 2, rr = b.r * b.pts[k % np];
+      const px = Math.cos(ang) * rr, py = Math.sin(ang) * rr * 0.86;
+      if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    for (const d of b.drips) { // drip running down
+      const len = d.len * Math.min(1, 0.35 + b.age * 0.5);
+      ctx.beginPath(); ctx.moveTo(d.dx - d.w, b.r * 0.5); ctx.lineTo(d.dx + d.w, b.r * 0.5); ctx.lineTo(d.dx + d.w * 0.45, b.r * 0.5 + len); ctx.lineTo(d.dx - d.w * 0.45, b.r * 0.5 + len); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(d.dx, b.r * 0.5 + len, d.w * 0.9, 0, 6.3); ctx.fill();
+    }
+    for (const d of b.drops) { ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.3); ctx.fill(); }
+    // faint violet sheen along the rim
+    ctx.strokeStyle = `rgba(120,80,220,${(0.35 * fade).toFixed(3)})`; ctx.lineWidth = Math.max(1.5, b.r * 0.035); ctx.stroke();
+    ctx.restore();
+  }
+  if (!inkBlots.length) inkCv.style.display = 'none';
+}
+function tickInk(dt) {
+  tickPuddles(dt);
+  if (inkBlots.length && state.phase !== 'pause') drawInkSplat(dt);
+}
+
 // effects
 const bulletGeo = new THREE.SphereGeometry(0.11, 8, 6);
 const bulletMat = new THREE.MeshBasicMaterial({ color: 0xfff27a });
@@ -839,6 +996,7 @@ function killSpit(b, splat) {
   if (b.kiss) { for (const t of b.kiss.trail) scene.remove(t); }
   if (b.puff) { for (const t of b.puff.trail) scene.remove(t); }
   if (b.smoke) { for (const t of b.smoke) scene.remove(t); }
+  if (b.ink) { for (const t of b.ink.trail) scene.remove(t); }
   if (splat) burst(b.mesh.position, b.puff ? 0xd8d4ee : b.kiss ? 0xff6ab5 : 0x8cff3a, b.puff ? 10 : b.kiss ? 14 : 12, 3.2);
 }
 
@@ -1118,6 +1276,7 @@ function onSlimeDeath(e) {
   const x = e.obj.position.x, z = e.obj.position.z;
   if (e.leap) endLeap(e);
   if (e.kind === 'red') addHazard('boom', x, z, 2.3, 0.65, 0xff5a10, { dmg: 14 + state.wave });
+  if (e.kind === 'ink') { addInkPuddle(x, z, 2.4 * e.obj.scale.x, 5); burst(tmpV.copy(e.obj.position).setY(0.4), 0x2a1a55, 12, 3.5); }
   if (e.kind === 'purple' && !e.mini) {
     for (let k = 0; k < 2; k++) {
       const a = k * Math.PI + Math.random();
@@ -1563,6 +1722,7 @@ function startGame() {
   for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
+  clearInkSplat();
   for (const c of coins) scene.remove(c.mesh); coins.length = 0;
   clearOrbs(); clearPowers(); state.xp = Q.has('lv') ? XP_AT[Math.max(0, Math.min(MAX_LEVEL, +Q.get('lv')) - 1)] : 0; state.level = Q.has('lv') ? Math.max(1, Math.min(MAX_LEVEL, +Q.get('lv'))) : 1;
   clearDrops();
@@ -1701,7 +1861,8 @@ function wavePlan(w) {
   if (w >= 4) counts.red = Math.min(1 + Math.floor((w - 4) * 0.7), Math.floor(total * 0.2));
   if (w >= 5) counts.yellow = Math.min(1 + Math.floor((w - 5) * 0.4), 2);
   if (w >= 6) counts.purple = Math.min(1 + Math.floor((w - 6) * 0.35), 2);
-  const used = counts.green + counts.red + counts.pink + counts.yellow + counts.purple + counts.white;
+  if (w >= 5) counts.ink = Math.min(1 + Math.floor((w - 5) * 0.5), 4); // Black Ink Slime from wave 5: 1, 1, 2, 2, 3, 3, 4 ...
+  const used = counts.green + counts.red + counts.pink + counts.yellow + counts.purple + counts.white + (counts.ink || 0);
   counts.blue = Math.max(0, total - used);
   return counts;
 }
@@ -1722,7 +1883,7 @@ function nextWave() {
   const plan = wavePlan(state.wave);
   for (const w of [5, 10, 15, 20]) if (state.wave >= w) ach('wave' + w);
   spawnQueue = [];
-  for (const k of SLIME_IDS) for (let i = 0; i < (plan[k] || 0); i++) spawnQueue.push(k);
+  for (const k of Object.keys(plan)) for (let i = 0; i < (plan[k] || 0); i++) spawnQueue.push(k);
   for (let i = spawnQueue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spawnQueue[i], spawnQueue[j]] = [spawnQueue[j], spawnQueue[i]]; }
   spawnTimer = 0.8;
   const b = $('wavebanner'); b.textContent = 'WAVE ' + state.wave; b.style.opacity = 1; setTimeout(() => (b.style.opacity = 0), 1400);
@@ -1733,7 +1894,7 @@ function spawnEnemy(kind, at) {
   const proto = slimeProto[kind] || slimeProto.blue;
   const obj = new THREE.Group();
   const m = proto.clone(true);
-  m.traverse((o) => { if (o.isMesh && o.material) o.material = o.material.clone(); });
+  m.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); if (kind === 'ink') inkify(o.material); } });
   obj.add(m);
   const p = at || spawnAroundPlayer(player.position.x, player.position.z, 14, 26, 0.65);
   const fly = def.fly || 0;
@@ -1835,6 +1996,7 @@ function updateHud() {
 
 
 function gameOver() {
+  clearInkSplat();
   clearStatuses(true);
   clearStatuses(true);
   state.phase = 'dead';
@@ -2505,6 +2667,12 @@ function update(dt) {
         sp.ring.position.set(b.mesh.position.x, 0.05, b.mesh.position.z);
         sp.tgt.material.opacity = Math.min(0.85, sp.t * 2) * (0.6 + 0.4 * Math.abs(Math.sin(sp.t * 10)));
       }
+      if (b.ink) {
+        const ik = b.ink; ik.t += dt;
+        ik.hist.unshift(b.mesh.position.clone()); if (ik.hist.length > 7) ik.hist.length = 7;
+        ik.trail.forEach((t, k) => { const h = ik.hist[Math.min(ik.hist.length - 1, (k + 1) * 3)]; if (h) t.position.copy(h); });
+        b.mesh.scale.set(1 + Math.sin(ik.t * 18) * 0.08, 1 - Math.sin(ik.t * 18) * 0.08, 1);
+      }
       if (b.kiss) {
         const k = b.kiss; k.t += dt;
         k.hist.unshift(b.mesh.position.clone()); if (k.hist.length > 9) k.hist.length = 9;
@@ -2525,6 +2693,7 @@ function update(dt) {
       const wall = (b.puff && wallY > 0.85) ? null : segmentHit(b.mesh.position.x - b.v.x * dt, b.mesh.position.z - b.v.z * dt, b.mesh.position.x, b.mesh.position.z, wallY);
       if (wall) {
         b.mesh.position.set(wall.x, b.mesh.position.y, wall.z);
+        if (b.ink) addInkPuddle(wall.x, wall.z, 1.0, 3.5);
         killSpit(b, true); eBullets.splice(i, 1);
         continue;
       }
@@ -2537,11 +2706,17 @@ function update(dt) {
           if (Math.random() < 0.3) setSleep();
           killSpit(b, true);
         }
+        else if (b.ink) {
+          const hp0 = state.hp;
+          hurt(4 + state.wave * 0.3);
+          if (state.hp < hp0) addInkSplat(); // shield absorbs the hit first (same as every other attack); ink only splats the screen if HP was lost
+          killSpit(b, true);
+        }
         else { hurt(10); setPoison(4); killSpit(b, true); }
         eBullets.splice(i, 1);
         continue;
       }
-      if (b.life <= 0 || b.mesh.position.y < 0) { killSpit(b, b.mesh.position.y < 0); eBullets.splice(i, 1); }
+      if (b.life <= 0 || b.mesh.position.y < 0) { if (b.ink && b.mesh.position.y < 0.3) addInkPuddle(b.mesh.position.x, b.mesh.position.z, 1.0, 3.5); killSpit(b, b.mesh.position.y < 0); eBullets.splice(i, 1); }
     }
   }
 
@@ -2558,6 +2733,7 @@ function update(dt) {
           if (kind === 'yellow' && live('yellow') >= 2) kind = 'blue';
           if (kind === 'purple' && live('purple') >= 2) spawnQueue.unshift('purple'), kind = 'blue';
           if (kind === 'white' && live('white') >= 3) kind = 'blue';
+          if (kind === 'ink' && live('ink') >= 2) kind = 'blue';
           spawnEnemy(kind);
           spawnTimer = Math.max(0.18, 0.52 - state.wave * 0.025);
         }
@@ -2605,7 +2781,33 @@ function update(dt) {
     let leaping = false;
     if (playing && !e.falling && e.kind === 'purple' && !e.mini) leaping = purpleLeap(e, dt, dist);
     if (playing && !e.falling && !leaping) {
-      if (e.kind === 'green' || e.kind === 'white') {
+      if (e.kind === 'ink') {
+        const ideal = 8.8;
+        if (e.wind > 0) move = 0; // stands still while winding up the spit
+        else if (dist > ideal + 1.0) move = e.speed * (0.4 + hop * 0.8);
+        else if (dist < ideal - 1.2) move = -e.speed * 0.9;
+        const sx = -dz / dist * e.speed * 0.3 * dt, sz = dx / dist * e.speed * 0.3 * dt;
+        if (!(e.wind > 0) && !segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, 0.9)) { o.position.x += sx; o.position.z += sz; }
+        if (e.wind > 0) {
+          e.wind -= dt;
+          const t = 1 - Math.max(0, e.wind) / INK_WIND;
+          const tell = inkTell(e); tell.visible = true;
+          tell.scale.setScalar((1.0 + 0.55 * t) / o.scale.x); tell.material.opacity = 0.35 + 0.6 * Math.abs(Math.sin(t * 14));
+          e.model.scale.set(ps.x * (1 + 0.16 * t), ps.y * (1 - 0.2 * t), ps.z * (1 + 0.16 * t)); // squashes down as it charges
+          if (e.wind <= 0) {
+            e.wind = 0; tell.visible = false;
+            e.atkCd = 2.8 + Math.random() * 0.8;
+            const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.72;
+            spawnInkBlob(origin, player.position);
+          }
+        } else {
+          e.atkCd -= dt;
+          if (e.atkCd <= 0 && dist < 15) {
+            if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, 1.0)) e.atkCd = 0.4;
+            else e.wind = INK_WIND;
+          }
+        }
+      } else if (e.kind === 'green' || e.kind === 'white') {
         const ideal = e.kind === 'white' ? 7.4 : 8.2;
         if (dist > ideal + 1.0) move = e.speed * (0.4 + hop * 0.8);
         else if (dist < ideal - 1.2) move = -e.speed * 0.9;
@@ -2772,6 +2974,7 @@ function update(dt) {
 
   if (state.phase !== 'pause') tickBlastFx(dt);
   if (state.phase !== 'pause') tickFx(dt);
+  tickInk(dt);
 
   if (state.phase === 'ready') {
     camera.position.set(-1.0, 1.45, 4.2); camera.lookAt(-1.35, 0.95, 0);
@@ -4061,6 +4264,7 @@ function refreshStartScreen() {
   const mode = state.mode === 'arena' ? 'ARENA' : state.mode === 'volley' ? 'SLIME BALL' : 'WAVE MODE';
   const sm = $('startmode'); if (sm) sm.textContent = mode + '  ·  Tamaki : Slime Slayer';
   const vb = state.mode === 'volley', h1 = $('hint1'), h2 = $('hint2');
+  $('start').classList.toggle('vb', vb);
   if (h1) { h1.dataset.orig = h1.dataset.orig || h1.textContent; h1.textContent = vb ? '2v2 beach volleyball · you + an AI teammate · rally to 11, win by 2' : h1.dataset.orig; }
   if (h2) { h2.dataset.orig = h2.dataset.orig || h2.textContent; h2.textContent = vb ? 'Drag to move · HIT near the ball (Space) · push toward the net + HIT to send it over · HIT high at the net = SPIKE · JUMP (J/Shift) to block' : h2.dataset.orig; }
   const sb = $('startbtn'); if (sb && !sb.disabled) sb.textContent = state.mode === 'arena' ? 'START ARENA' : state.mode === 'volley' ? 'START SLIME BALL' : 'START WAVE';
@@ -4073,6 +4277,18 @@ function refreshStartScreen() {
       box.innerHTML = `${emblemHtml(r.sr, 'lg')} <span style="color:${r.color};font-weight:900">${r.name}</span> <span>SLIME BALL SR ${r.sr}</span><span>${nxt}</span>`;
     } else box.innerHTML = `${emblemHtml(sr, 'lg')} <span>YOUR SR ${sr}</span> <span class="${tier.id === 'slayer' ? 'tier-slayer' : ''}">${tier.name}</span>`;
   }
+  // p8: Slime Ball pre-match lineup with each AI's SR + rank badge
+  let lu = $('vprelineup');
+  if (vb && VB && VB.previewLineup) {
+    if (!lu && box) { lu = document.createElement('div'); lu.id = 'vprelineup'; box.after(lu); }
+    if (lu) {
+      const L = VB.previewLineup();
+      const cell = (name, sr, cls) => { const r = volleyRankAt(sr); return `<span class="vlp ${cls}"><b>${name}</b>${emblemHtml(r.sr)}<span style="color:${r.color}">${r.sr}</span></span>`; };
+      lu.innerHTML = `<div class="vlpcol"><small>YOUR TEAM</small>${cell('YOU', L.psr, 'ally me')}${cell(CHAR_DEFS[L.ai[0].id].name, L.ai[0].sr, 'ally')}</div>` +
+        `<div class="vlpcol"><small>OPPONENTS</small>${cell(CHAR_DEFS[L.ai[1].id].name, L.ai[1].sr, 'foe')}${cell(CHAR_DEFS[L.ai[2].id].name, L.ai[2].sr, 'foe')}</div>`;
+      lu.classList.remove('hidden');
+    }
+  } else if (lu) lu.classList.add('hidden');
   document.querySelectorAll('#chars button').forEach((b) => {
     const id = b.dataset.char;
     const val = getSR(id);
@@ -4361,6 +4577,7 @@ function goMenu() {
   for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
+  clearInkSplat();
   for (const c of coins) scene.remove(c.mesh); coins.length = 0;
   clearDrops(); auraRing.visible = false; pulseRing.visible = false;
   if (state.phase === 'play' || state.phase === 'pause' || state.phase === 'shop') {
@@ -4403,7 +4620,28 @@ window.addEventListener('pointerup', (e) => {
 });
 $('pname').addEventListener('input', () => { profile.name = $('pname').value.slice(0, 16); saveProfile(); });
 $('pname').addEventListener('change', () => { profile.name = sanitizeName($('pname').value); saveProfile(); $('pname').value = profile.name; renderProfile(); });
-document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); showScreen(b.dataset.back); }));
+// p8: Back acts on pointerup (a small finger slide cancels the synthesized click on iOS when touchmove is
+// preventDefault()ed), falls back to click for keyboard/assistive tech, and swallows the follow-up click so the
+// tap can never land on a Home tile underneath the Back button.
+{
+  let down = null, lastBackAt = -1e9;
+  const now = () => performance.now();
+  const goBack = (b) => { lastBackAt = now(); AU.uiTap(); showScreen(b.dataset.back || 'menu'); };
+  document.querySelectorAll('[data-back]').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => { down = { id: e.pointerId, x: e.clientX, y: e.clientY, b }; });
+    b.addEventListener('pointerup', (e) => {
+      const d = down; down = null;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (d && d.b === b && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 40) return; // a drag, not a tap
+      goBack(b);
+    });
+    b.addEventListener('pointercancel', () => { down = null; });
+    b.addEventListener('click', (e) => { if (now() - lastBackAt < 700) { e.preventDefault(); e.stopPropagation(); return; } goBack(b); });
+  });
+  document.addEventListener('click', (e) => {
+    if (now() - lastBackAt < 400 && !(e.target && e.target.closest && e.target.closest('[data-back]'))) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
 $('overmenu').addEventListener('click', goMenu);
 $('pmenu').addEventListener('click', goMenu);
 $('pmus').addEventListener('click', () => { AU.toggle('musicOn'); syncAudioButtons(); });

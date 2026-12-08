@@ -31,12 +31,25 @@ export function volleyRankAt(sr) {
   return { tier, name: tier.name, sr, next, color: EMB_COLOR[tier.emblem] || '#fff' };
 }
 export function volleySkill(sr) { return Math.max(0, Math.min(1, ((sr || SR_BASE) - SR_BASE) / 800)); }
+// p8: AI players get their own Slime Ball SR, rolled near the player's SR (±150), and a skill value from it.
+export const AI_SR_SPREAD = 150;
+// Per-AI skill on the existing 0..1 curve, extended below 0 (down to -0.5) so bots rated under 1000 are a bit
+// weaker than today's baseline instead of all identical. Same SR as the player = same skill as before.
+export function aiSkillFromSr(sr) { return Math.max(-0.5, Math.min(1, ((sr == null ? SR_BASE : sr) - SR_BASE) / 800)); }
+export function rollAiSr(playerSr) { return Math.max(0, Math.round((playerSr || SR_BASE) + (Math.random() * 2 - 1) * AI_SR_SPREAD)); }
+export function aiRankBadge(sr, cls) { const r = volleyRankAt(sr); return `${KIT.emblemHtml(r.sr, cls)}<span class="vsr" style="color:${r.color}">${r.sr}</span>`; }
 
-export function applyVolleyResult(won, a, b) {
+export function applyVolleyResult(won, a, b, oppAvg) {
   const rec = loadVolleyRec();
   const before = volleyRankAt(rec.sr);
   const margin = Math.abs(a - b), close = Math.min(a, b) >= 9;
-  const d = won ? (14 + Math.min(10, Math.round(margin * 1.4)) + (close ? 4 : 0)) : -(close ? 5 : Math.min(a, b) >= 6 ? 8 : 10);
+  let d = won ? (14 + Math.min(10, Math.round(margin * 1.4)) + (close ? 4 : 0)) : -(close ? 5 : Math.min(a, b) >= 6 ? 8 : 10);
+  // p8: opponents rated above you pay a bit more on a win / cost less on a loss (and vice versa), clamped to the
+  // existing +14..+28 and -10..-5 ranges.
+  if (oppAvg != null && isFinite(oppAvg)) {
+    const adj = Math.max(-3, Math.min(3, Math.round((oppAvg - before.sr) / 50)));
+    d = won ? Math.max(14, Math.min(28, d + adj)) : Math.max(-10, Math.min(-5, d + adj));
+  }
   rec.sr = Math.max(0, rec.sr + d);
   if (won) rec.w++; else rec.l++;
   if (rec.sr > (rec.peak || 0)) rec.peak = rec.sr;
@@ -366,8 +379,9 @@ export function createVolley(D) {
     if (aim) tg = aim;
     if (!c.isPlayer) {
       const r = Math.random();
-      if (r < 0.07) tg = Math.random() < 0.5 ? { x: tg.x, z: Math.sign(tg.z || 1) * (CZ + rnd(0.6, 1.6)) } : { x: sgn(o) * (CX + rnd(0.8, 2)), z: tg.z };
-      else if (r < 0.1 && spikeOK) { contact(c, 'spike'); drive(sgn(o) * 1.2, tg.z, 0.5, 1.6, false); return; }
+      const skA = c.skill != null ? c.skill : (V.skill || 0), miss = 0.07 * (1.25 - 0.6 * skA);
+      if (r < miss) tg = Math.random() < 0.5 ? { x: tg.x, z: Math.sign(tg.z || 1) * (CZ + rnd(0.6, 1.6)) } : { x: sgn(o) * (CX + rnd(0.8, 2)), z: tg.z };
+      else if (r < miss + 0.03 * (1.2 - 0.5 * skA) && spikeOK) { contact(c, 'spike'); drive(sgn(o) * 1.2, tg.z, 0.5, 1.6, false); return; }
     }
     if (spikeOK) { contact(c, 'spike'); drive(tg.x, tg.z, c.isPlayer ? 0.62 : rnd(0.82, 1.0)); }
     else { contact(c, 'set'); launch(tg.x, tg.z, rnd(3.6, 4.6)); }
@@ -409,7 +423,7 @@ export function createVolley(D) {
     V.landing = L;
     for (const T of [0, 1]) for (const c of team[T]) {
       if (c.isPlayer) continue;
-      const sk = V.skill || 0;
+      const sk = c.skill != null ? c.skill : (V.skill || 0);
       c.react = rnd(0.28 - 0.18 * sk, 0.36 - 0.20 * sk);
       c.whiff = Math.random() < (T === 1 ? 0.085 * (1 - 0.7 * sk) : 0.05 * (1 - 0.5 * sk));
       const big = Math.random() < (T === 1 ? 0.13 * (1 - 0.65 * sk) : 0.08);
@@ -476,7 +490,10 @@ export function createVolley(D) {
   }
   function showWin() {
     const you = M.winner === 0;
-    const res = applyVolleyResult(you, M.score[0], M.score[1]);
+    const oppAvg = team[1].length ? team[1].reduce((a, c) => a + (c.sr || 0), 0) / team[1].length : null;
+    const res = applyVolleyResult(you, M.score[0], M.score[1], oppAvg);
+    P.sr = res.after.sr;
+    for (const [c, el] of plates) if (c.isPlayer) { const r = volleyRankAt(c.sr); el.innerHTML = `<b>${c.name}</b>${KIT.emblemHtml(c.sr)}<span style="color:${r.color}">${r.sr}</span>`; }
     try { if (D.recordVolleyMatch) D.recordVolleyMatch({ won: you, a: M.score[0], b: M.score[1], points: matchSt.points, assists: matchSt.assists, spikes: matchSt.spikes, aces: matchSt.aces, char: matchSt.char || state.char }); } catch (e) {}
     $('vwint').textContent = you ? 'YOU WIN! 🏆' : 'DEFEAT';
     $('vwins').textContent = `${M.score[0]} – ${M.score[1]}  ·  RECORD ${res.rec.w}W ${res.rec.l}L`;
@@ -484,8 +501,13 @@ export function createVolley(D) {
     const rr = $('vrankres');
     if (rr) rr.innerHTML = `${KIT.emblemHtml(res.after.sr, 'lg')} <b style="color:${res.after.color}">${sign}${res.delta} SR</b>  ·  ${res.after.name} · ${res.after.sr}` +
       (res.promo === 1 ? `<div class="vpromo up">PROMOTED TO ${res.after.name}!</div>` : res.promo === -1 ? `<div class="vpromo down">DEMOTED TO ${res.after.name}</div>` : '');
+    const cell = (c) => { const r = volleyRankAt(c.sr); return `<div class="vlp ${c.team === 0 ? 'ally' : 'foe'}${c.isPlayer ? ' me' : ''}"><b>${c.name}</b>${KIT.emblemHtml(c.sr)}<span style="color:${r.color}">${r.name} · SR ${r.sr}</span></div>`; };
+    let lb = $('vlineup');
+    if (!lb && rr) { lb = document.createElement('div'); lb.id = 'vlineup'; rr.after(lb); }
+    if (lb) lb.innerHTML = `<div class="vlpcol"><small>YOUR TEAM</small>${team[0].map(cell).join('')}</div><div class="vlpcol"><small>OPPONENTS${oppAvg != null ? ' · AVG SR ' + Math.round(oppAvg) : ''}</small>${team[1].map(cell).join('')}</div>`;
     paintVolleyRank(); hud();
     $('vwin').classList.remove('hidden');
+    if (plateBox) plateBox.classList.add('hidden'); // p8: results has its own lineup
     for (const c of team[M.winner]) { const dn = CHAR_DEFS[c.cid] && CHAR_DEFS[c.cid].dance; if (dn) { if (c.isPlayer) playAction(c.ch, dn, 0.2); else playAction(c.ch, dn, 0.2, false, c); c.dancing = true; } }
     $('vhit').classList.add('hidden'); $('vjump').classList.add('hidden');
     state.phase = 'over';
@@ -655,6 +677,8 @@ export function createVolley(D) {
     V.camZ = (V.camZ || 0) + (fz - (V.camZ || 0)) * Math.min(1, dt * 3);
     camera.position.set(-17.5, 5.3, V.camZ);
     camera.lookAt(2.2, 1.25, V.camZ * 0.5);
+    camera.updateMatrixWorld();
+    updatePlates();
   };
 
   function hitPress() { if (V.active && state.phase === 'play') { hitBuf = 0.32; $('vhit').classList.add('on'); setTimeout(() => $('vhit').classList.remove('on'), 120); } }
@@ -668,8 +692,56 @@ export function createVolley(D) {
   });
 
   let saved = null, aiIds = [];
+  // p8: floating nameplates (name + rank badge + SR) above each player, projected from 3D each frame
+  let plateBox = null; const plates = new Map(); const _pv = new THREE.Vector3();
+  function buildPlates() {
+    if (!plateBox) { plateBox = document.createElement('div'); plateBox.id = 'vplates'; document.body.appendChild(plateBox); }
+    plateBox.innerHTML = ''; plates.clear();
+    for (const c of all) {
+      const el = document.createElement('div');
+      el.className = 'vplate ' + (c.team === 0 ? 'ally' : 'foe') + (c.isPlayer ? ' me' : '');
+      const r = volleyRankAt(c.sr);
+      el.innerHTML = `<b>${c.name}</b>${KIT.emblemHtml(c.sr)}<span style="color:${r.color}">${r.sr}</span>`;
+      plateBox.appendChild(el); plates.set(c, el);
+    }
+    plateBox.classList.remove('hidden');
+  }
+  function updatePlates() {
+    if (!plateBox || plateBox.classList.contains('hidden')) return;
+    const w = window.innerWidth, h = window.innerHeight, list = [];
+    for (const [c, el] of plates) {
+      _pv.set(c.obj.position.x, 2.45 + (c.y || 0), c.obj.position.z).project(camera);
+      const vis = _pv.z < 1 && V.active;
+      el.style.display = vis ? '' : 'none';
+      if (vis) list.push({ el, x: (_pv.x + 1) / 2 * w, y: (1 - _pv.y) / 2 * h, w: el.offsetWidth || 70, h: el.offsetHeight || 16 });
+    }
+    // keep the centre message ("TAP HIT TO SERVE", point calls) readable: push plates above it
+    const msg = $('vmsg');
+    if (msg && msg.classList.contains('show')) {
+      const mr = msg.getBoundingClientRect();
+      for (const p of list) if (p.x + p.w / 2 > mr.left - 4 && p.x - p.w / 2 < mr.right + 4 && p.y > mr.top - 4 && p.y - p.h < mr.bottom + 4) p.y = mr.top - 6;
+    }
+    // separate plates that overlap each other (stack the upper one higher)
+    list.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < list.length; i++) for (let j = 0; j < i; j++) {
+      const a = list[j], b = list[i];
+      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 3 && b.y - b.h < a.y + 3 && b.y > a.y - a.h - 3) b.y = a.y - a.h - 4;
+    }
+    for (const p of list) p.el.style.transform = `translate(-50%,-100%) translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+  }
+  // p8: pre-match lineup for the character-select screen (same AI ids + SR the match will use)
+  V.previewLineup = function () {
+    const psr = loadVolleyRec().sr;
+    if (!(V.lineup && V.lineup.char === state.char && V.lineup.psr === psr)) {
+      const ids = Object.keys(CHAR_DEFS).filter((id) => id !== state.char && charCache[id]);
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      V.lineup = { char: state.char, psr, ai: ids.slice(0, 3).map((id) => ({ id, sr: rollAiSr(psr) })) };
+    }
+    return V.lineup;
+  };
   V.start = function () {
     if (!built) build();
+    if (V.active && M.phase === 'won') V.lineup = null; // p8: rematch after a finished match rolls a new AI lineup
     if (V.active) V.stop(true);
     V.active = true; root.visible = true; mapRoot.visible = false; tSim = 0;
     saved = { sunPos: sun.position.clone() };
@@ -681,9 +753,17 @@ export function createVolley(D) {
     const pl = D.getPlayer();
     const ids = Object.keys(CHAR_DEFS).filter((id) => id !== state.char && charCache[id]);
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    aiIds = ids.slice(0, 3);
+    aiIds = V.lineup && V.lineup.char === state.char && V.lineup.psr === loadVolleyRec().sr && V.lineup.ai.length === 3 && V.lineup.ai.every((a) => ids.includes(a.id)) ? V.lineup.ai.map((a) => a.id) : ids.slice(0, 3);
+    // p8: each AI gets an SR near the player's Slime Ball SR (±150); the pre-match lineup is reused if it matches
+    {
+      const psr = loadVolleyRec().sr;
+      const pre = V.lineup;
+      if (!(pre && pre.char === state.char && pre.psr === psr && pre.ai.length === 3 && pre.ai.every((a, i) => a.id === aiIds[i]))) {
+        V.lineup = { char: state.char, psr, ai: aiIds.map((id) => ({ id, sr: rollAiSr(psr) })) };
+      }
+    }
     team[0].length = 0; team[1].length = 0;
-    P = makeEnt(D.getCurChar(), pl, true, 0, 'YOU'); P.cid = state.char;
+    P = makeEnt(D.getCurChar(), pl, true, 0, 'YOU'); P.cid = state.char; P.sr = loadVolleyRec().sr;
     matchSt = { points: 0, assists: 0, spikes: 0, aces: 0, char: state.char };
     rally = [];
     team[0].push(P);
@@ -692,11 +772,16 @@ export function createVolley(D) {
       if (ch.model.parent) ch.model.parent.remove(ch.model);
       g.add(ch.model); root.add(g); ch.mixer.stopAllAction();
       const c = makeEnt(ch, g, false, i === 0 ? 0 : 1, CHAR_DEFS[id].name); c.cid = id;
+      c.sr = V.lineup.ai[i].sr; c.skill = aiSkillFromSr(c.sr);
+      c.speed = c.team === 0 ? 4.55 + 0.35 * c.skill : 4.25 + 0.95 * c.skill;
       team[i === 0 ? 0 : 1].push(c);
     });
     V.skill = volleySkill(loadVolleyRec().sr);
     all = [...team[0], ...team[1]];
-    $('vna').textContent = 'YOU + ' + team[0][1].name; $('vnb').textContent = team[1][0].name + ' + ' + team[1][1].name;
+    const chip = (c) => `<span class="vchip${c.isPlayer ? ' me' : ''}">${c.name}${aiRankBadge(c.sr, 'sm')}</span>`;
+    $('vna').innerHTML = chip(team[0][0]) + '<i class="vplus">+</i>' + chip(team[0][1]);
+    $('vnb').innerHTML = chip(team[1][0]) + '<i class="vplus">+</i>' + chip(team[1][1]);
+    buildPlates();
     M.score = [0, 0]; M.serving = 0; M.sIdx = [0, 0];
     ['vhud', 'vhit', 'vjump', 'pause'].forEach((id) => $(id).classList.remove('hidden'));
     $('vwin').classList.add('hidden');
@@ -714,6 +799,7 @@ export function createVolley(D) {
     }
     all = []; team[0].length = 0; team[1].length = 0;
     ['vhud', 'vhit', 'vjump', 'vwin'].forEach((id) => $(id).classList.add('hidden'));
+    if (plateBox) plateBox.classList.add('hidden');
     $('vmsg').classList.remove('show');
     if (keepScene) return;
     root.visible = false; mapRoot.visible = true;
