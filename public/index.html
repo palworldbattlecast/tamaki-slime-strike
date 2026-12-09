@@ -799,6 +799,20 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 #petrow::-webkit-scrollbar{display:none}
 .dtab{margin:0 3px;padding:3px 9px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.1);color:#fff;font:900 10px inherit;font-family:inherit;letter-spacing:.12em;opacity:.8}
 .dtab.on{background:#3fb6ff;border-color:#fff;opacity:1}
+/* p13: character select fits the real visible height (Safari bottom bar) and pins START bottom-right */
+#start{height:var(--vvh,100dvh);display:grid;grid-template-columns:minmax(0,1fr) max-content max-content auto;grid-auto-rows:max-content;align-content:start;align-items:center;column-gap:10px;row-gap:2px;overflow:hidden;padding-top:calc(8px + var(--st));padding-right:calc(12px + var(--sr));padding-bottom:calc(6px + var(--sb))}
+#start h1{grid-column:1/-1;padding-left:112px;font-size:clamp(20px,5vh,32px);line-height:1.08}
+#start #startmode{grid-column:1/-1;padding-left:112px;margin:0}
+#start #startsr,#start #vprelineup,#start #hint1,#start #hint2,#start #chars,#start #loading{grid-column:1/-1;margin-top:0;margin-bottom:0}
+#start #startsr{margin-top:1px}
+#start #trailpick{grid-column:2;width:auto;margin:3px 0 0;gap:5px}
+#start #petpick{grid-column:3;width:auto;margin:3px 0 0;gap:5px}
+#start #trailpick small,#start #petpick small{min-width:0}
+#start #trailrow,#start #petrow{flex:0 1 auto}
+#start #startbtn{grid-column:4;align-self:center;position:relative;z-index:5;margin:0;min-height:44px;min-width:118px;padding:9px 24px;font-size:17px;white-space:nowrap}
+#start #loading{font-size:11px;margin-top:2px}
+@media (max-height:420px){#start #hint1,#start #hint2{display:none}#start #chars button{min-height:26px;padding:2px 3px}#start #startmode{font-size:13px}}
+@media (max-height:345px){#start h1{font-size:21px}#start #chars{gap:3px;margin-top:2px}#start #chars button{min-height:23px}#start #chars button small{font-size:7px}#start .tsw{width:21px;height:21px}#start #startbtn{min-height:40px;padding:7px 18px;font-size:16px}}
 </style>
 </head>
 <body>
