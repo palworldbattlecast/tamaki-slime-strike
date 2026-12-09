@@ -5023,3 +5023,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 init().catch((err) => { console.error(err); $('loading').textContent = 'Failed to load: ' + err.message; });
+
+// p13: real visible height (Safari bottom bar) for the character select layout
+(() => { const vv = window.visualViewport; const f = () => { const h = vv ? vv.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px'); }; f();
+  window.addEventListener('resize', f); window.addEventListener('orientationchange', f); if (vv) { vv.addEventListener('resize', f); vv.addEventListener('scroll', f); } })();
