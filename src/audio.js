@@ -199,6 +199,8 @@ const SHOTS = {
 export function shot(kind, silenced) {
   if (kind === 'plasma') return plasma();
   if (kind === 'glitter') return glitterShot();
+  if (kind === 'laser') return laserShot(false);
+  if (kind === 'laserR') return laserShot(true);
   if (kind === 'launcher') return whoosh();
   const p = SHOTS[kind] || SHOTS.pistol;
   if (!ok('shot', p.gap)) return;
@@ -216,6 +218,18 @@ function glitterShot() {
   const t0 = ctx.currentTime, f = PENTA[(Math.random() * PENTA.length) | 0];
   tone(t0, 'sine', f * 1.5, f, 0.13, 0.17); tone(t0 + 0.02, 'triangle', f * 2, f * 1.6, 0.1, 0.09);
   noise(t0, 0.04, 0.1, 'highpass', 5000, 0.7, 0.03); track(0.16);
+}
+// sci-fi laser shots: pistol = quick high zap, rifle = heavy low-to-high charged beam with a bass thump
+function laserShot(heavy) {
+  if (!ok('shot', heavy ? 0.08 : 0.04)) return;
+  const t0 = ctx.currentTime;
+  if (heavy) {
+    tone(t0, 'sawtooth', 1900, 140, 0.34, 0.2); tone(t0, 'square', 950, 70, 0.28, 0.1); tone(t0, 'sine', 90, 38, 0.3, 0.55);
+    tone(t0 + 0.03, 'triangle', 3200, 600, 0.2, 0.07); noise(t0, 0.06, 0.2, 'highpass', 2800, 0.7, 0.05); track(0.4);
+  } else {
+    tone(t0, 'square', 1700, 380, 0.11, 0.13); tone(t0, 'sawtooth', 2600, 700, 0.07, 0.07); tone(t0, 'sine', 120, 60, 0.07, 0.18);
+    noise(t0, 0.025, 0.08, 'highpass', 5200, 0.7, 0.02); track(0.14);
+  }
 }
 export function glitterPop() {
   if (!ok('gpop', 0.04)) return;
