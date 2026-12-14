@@ -5,7 +5,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
 import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTrailPreview } from './trails.js';
 import { PETS, PET_BY_ID, loadPets, savePets, createPetMesh, flapPet, drawPetPreview } from './pets.js';
-import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit } from './volley.js';
+import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit, getBotSr } from './volley.js';
 import { createStage } from './stage.js';
 import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
 
@@ -2304,7 +2304,14 @@ const keys = {};
 window.addEventListener('keydown', (e) => {
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   keys[e.code] = true;
-  if (VB && VB.active) { if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); return; }
+  if (VB && VB.active) {
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+    if (VB.spec && state.phase === 'play' && !e.repeat) {
+      if (e.code === 'KeyE' || e.code === 'ArrowRight') VB.specCycle(1);
+      if (e.code === 'KeyQ' || e.code === 'ArrowLeft') VB.specCycle(-1);
+    }
+    return;
+  }
   if (e.code === 'Space') input.fire = true;
   if (e.code === 'KeyP') togglePause();
   if (e.code === 'KeyE' || e.code === 'KeyQ') {
@@ -4962,6 +4969,14 @@ function renderProfile() {
 }
 function renderSpecLobby() {
   const el = $('speclobby'); if (!el) return;
+  const vbBtn = $('specstartvb'), aBtn = $('specstart');
+  if (vbBtn) vbBtn.classList.toggle('hidden', specKind !== 'volley');
+  if (aBtn) aBtn.classList.toggle('hidden', specKind === 'volley');
+  if (specKind === 'volley') {
+    const ids = Object.keys(CHAR_DEFS).filter((id) => charCache[id]);
+    el.innerHTML = ids.map((id) => { const sr = getBotSr(id, loadVolleyRec().sr), r = volleyRankAt(sr); return `<div class="specard">${emblemHtml(sr, 'lg')}<div><b>${CHAR_DEFS[id].name}</b><span>${r.name}</span><span>SR ${sr}</span></div></div>`; }).join('');
+    return;
+  }
   el.innerHTML = ARENA_CAST.map((id) => {
     const sr = getSR(id), tier = srTier(sr);
     const gold = tier.id === 'slayer' ? ' tier-slayer' : '';
@@ -5338,8 +5353,19 @@ $('title').addEventListener('click', () => { AU.unlock(); AU.uiTap(); showScreen
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { AU.unlock(); AU.uiTap(); showScreen(b.dataset.go); }));
 document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; state.spectate = false; refreshStartScreen(); }));
 $('specstart').addEventListener('click', () => { AU.unlock(); AU.uiTap(); state.mode = 'arena'; state.spectate = true; startGame(); });
-$('specprev').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleSpec(-1); });
-$('specnext').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleSpec(1); });
+// p24: spectate lobby toggle ARENA / SLIME BALL + watch an all-AI Slime Ball match
+let specKind = 'arena';
+function setSpecKind(k) {
+  specKind = k;
+  document.querySelectorAll('#speckind button').forEach((b) => b.classList.toggle('on', b.dataset.sk === k));
+  const t = document.querySelector('#spectate-screen h1'); if (t) t.textContent = k === 'volley' ? 'SPECTATE SLIME BALL' : 'SPECTATE ARENA';
+  const p = document.querySelector('#spectate-screen .widepanel p'); if (p) p.textContent = k === 'volley' ? 'Watch an all-AI 2v2 Slime Ball match. Switch cameras with ◀ ▶ or Q / E / arrows. Results do not change your SR.' : 'Watch an all-AI free-for-all. Cycle cameras with ◀ ▶ or Q / E / arrows.';
+  renderSpecLobby();
+}
+document.querySelectorAll('#speckind button').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); setSpecKind(b.dataset.sk); }));
+if ($('specstartvb')) $('specstartvb').addEventListener('click', () => { AU.unlock(); AU.uiTap(); state.mode = 'volley'; state.spectate = true; startGame(); });
+$('specprev').addEventListener('pointerdown', (e) => { e.preventDefault(); if (VB && VB.active && VB.spec) VB.specCycle(-1); else cycleSpec(-1); });
+$('specnext').addEventListener('pointerdown', (e) => { e.preventDefault(); if (VB && VB.active && VB.spec) VB.specCycle(1); else cycleSpec(1); });
 window.addEventListener('pointerdown', (e) => {
   if (!(state.spectate && state.phase === 'play')) return;
   if (e.target && e.target.closest && e.target.closest('#pause, #specbar, #specprev, #specnext, .screen, .menuscreen')) return;
