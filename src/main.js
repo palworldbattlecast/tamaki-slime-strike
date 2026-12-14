@@ -4017,13 +4017,21 @@ function update(dt) {
 
 // ---------- reusable fighter / bot AI (arena + later friend mode) + SR / profile ----------
 const ARENA_CAST = Object.keys(CHAR_DEFS);
-const ARENA_GUNS = ['glock', 'deagle', 'mp5', 'ak47', 'aug', 'spas', 'tac_sniper', 'rpg7', 'uzi', 'draco', 'rpd', 'mg42', 'glitter', 'laser_pistol', 'laser_rifle'];
+// p32: Arena pickup pool trimmed to 11 guns — 2 pistols, 2 SMG, 2 AR, 1 LMG, 1 sniper, 1 launcher, 2 experimental.
+// Everyone (player + bots) spawns with the M9, so the M9 is one of the two pistols.
+const ARENA_GUNS = ['m9', 'deagle', 'mp5', 'uzi', 'ak47', 'aug', 'mg42', 'tac_sniper', 'rpg7', 'glitter', 'laser_rifle'];
+// Kept in the game (Wave + Shop) but not in the Arena pool, reserved for a future Protect & Destroy mode:
+//   pistols: glock, python, benelli, mark_v1, duley_boy · SMGs: type100, draco, mp40, scorpion, p100
+//   ARs: sig552, rifle, high_power_ar, m16, phantom, scar_s, g6, scar_h · shotguns: mossberg, spas, aa12, m80, m10, bulldog, pulverizer
+//   snipers: barrett, s99, l87, spec_ops · LMGs: rpd, m249, pkm · launchers: javelin, m202, a4 · experimental: laser_pistol, sound_blaster
 const ARENA_VIEW = 18;
 const ARENA_RESPAWN = 3;
 const ARENA_FRAG = 30;
 const ARENA_GUN_T = 16;
 const ARENA_AMMO_T = 22;
 const ARENA_UTIL_T = 36;
+const ARENA_HEALTH_T = 63; // p32: health packs respawn in 63 s (was 36 s, ×1.75)
+const ARENA_HEALTH_N = 2;  // p32: health packs per map (was 1)
 // Arena-only body damage vs 100 HP fighters. Wave WEAPON_DEFS.dmg is unchanged.
 // TTK: sniper 2, deagle 3, AK/AUG 6, glock/m9 7, MP5 8, RPG direct kill.
 // No headshot/crit system exists; these are body shots.
@@ -4440,15 +4448,29 @@ function killFeed(killer, victim, wid) {
 
 function placeLoot(item) {
   const i = pickPadIndex(item);
-  const p = snapToNav(item.points[i].x, item.points[i].z);
+  const p = item.points[i].fixed ? item.points[i] : snapToNav(item.points[i].x, item.points[i].z);
   item.ready = true;
-  if (item.mesh) { item.mesh.position.set(p.x, item.kind === 'gun' ? 0.55 : 0.45, p.z); item.mesh.visible = true; }
-  if (item.glow) { item.glow.position.set(p.x, 0.04, p.z); item.glow.visible = true; }
+  const gy = hasSurfaces() ? groundAt(p.x, p.z, 50) : 0;
+  if (item.mesh) { item.mesh.position.set(p.x, gy + (item.kind === 'gun' ? 0.55 : 0.45), p.z); item.mesh.visible = true; }
+  if (item.glow) { item.glow.position.set(p.x, gy + 0.04, p.z); item.glow.visible = true; }
 }
 function hideLoot(item) {
   item.ready = false;
   if (item.mesh) item.mesh.visible = false;
   if (item.glow) item.glow.visible = false;
+}
+// p32: flat raised decks (tops) big enough to stand on, used for high-ground health packs
+function highDecks() {
+  const out = [], seen = [];
+  const nodes = getNavNodes() || [];
+  for (let x = -40; x <= 40; x += 1) for (let z = -40; z <= 40; z += 1) {
+    const h = groundAt(x, z, 50); if (h < 1.2) continue;
+    if (groundAt(x + 0.6, z, 50) < h - 0.05 || groundAt(x - 0.6, z, 50) < h - 0.05 || groundAt(x, z + 0.6, 50) < h - 0.05 || groundAt(x, z - 0.6, 50) < h - 0.05) continue;
+    if (seen.some((q) => Math.hypot(q.x - x, q.z - z) < 4)) continue;
+    if (nodes.length && !nodes.some((n) => Math.hypot(n.x - x, n.z - z) < 14)) continue;
+    seen.push({ x, z }); out.push({ x, z, h, fixed: true });
+  }
+  return out;
 }
 function setupArenaLoot() {
   clearArenaLoot();
@@ -4459,6 +4481,27 @@ function setupArenaLoot() {
     if (seen.has(k)) return false; seen.add(k); return true;
   }));
   const take = (n) => { const r = pads.splice(0, n); while (r.length < n && raw.length) r.push(raw[Math.floor(Math.random() * raw.length)]); return r; };
+  // p32: health pads spread across the map — farthest-point picks; a 'high' pack starts from the highest pad when the map has raised ground
+  const hAt = (p) => (hasSurfaces() ? groundAt(p.x, p.z, 50) : 0);
+  const healthPts = [];
+  const spreadPads = (high) => {
+    const all = raw.slice(); if (!all.length) return [];
+    if (high && hasSurfaces()) { // raised decks count as pads (kept in place, not snapped to the ground nav)
+      for (const d of highDecks()) if (!all.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < 1)) all.push(d);
+    }
+    const d2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+    let first;
+    if (high) { const top = Math.max(...all.map(hAt)); const hi = top > 0.6 ? all.filter((p) => hAt(p) >= top - 0.3) : all; first = hi[(Math.random() * hi.length) | 0]; }
+    else first = all[(Math.random() * all.length) | 0];
+    const pts = [first];
+    while (pts.length < 3) {
+      let best = null, bd = -1;
+      for (const p of all) { if (pts.includes(p)) continue; const d = Math.min(...[...pts, ...healthPts].map((q) => d2(p, q))); if (d > bd) { bd = d; best = p; } }
+      if (!best) break; pts.push(best);
+    }
+    healthPts.push(...pts);
+    return pts;
+  };
   const glowCol = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false });
   for (const id of ARENA_GUNS) {
     const item = { kind: 'gun', id, points: take(3), lastI: -1, t: 0, ready: false, mesh: cloneGun(id), glow: new THREE.Mesh(dropGlowGeo, glowCol(0xffe066)) };
@@ -4468,7 +4511,8 @@ function setupArenaLoot() {
     placeLoot(item);
   }
   const utils = [
-    { kind: 'health', delay: ARENA_UTIL_T, color: 0xff3355 },
+    { kind: 'health', delay: ARENA_HEALTH_T, color: 0xff3355 },
+    { kind: 'health', delay: ARENA_HEALTH_T, color: 0xff3355, high: true }, // p32: second health pack, prefers high ground
     { kind: 'ammo', delay: ARENA_AMMO_T, color: 0xffd24a },
     { kind: 'shield', delay: ARENA_UTIL_T, color: 0x66ccff },
   ];
@@ -4477,7 +4521,7 @@ function setupArenaLoot() {
     const mesh = new THREE.Mesh(dropGeo, dropMat(kind === 'pistol' ? 'pistol' : kind));
     const glow = new THREE.Mesh(dropGlowGeo, glowCol(u.color));
     scene.add(mesh); scene.add(glow);
-    const item = { kind: u.kind, delay: u.delay, points: take(3), lastI: -1, t: 0, ready: false, mesh, glow };
+    const item = { kind: u.kind, delay: u.delay, points: u.kind === 'health' ? spreadPads(u.high) : take(3), lastI: -1, t: 0, ready: false, mesh, glow };
     arenaLoot.push(item);
     placeLoot(item);
   }
@@ -4549,7 +4593,7 @@ function tickArenaLoot(dt) {
     const px = it.mesh.position.x, pz = it.mesh.position.z;
     for (const f of people) {
       const pos = f.obj.position;
-      if (Math.hypot(pos.x - px, pos.z - pz) < 1.15) { applyLoot(it, f); break; }
+      if (Math.hypot(pos.x - px, pos.z - pz) < 1.15 && Math.abs(pos.y - ((it.mesh.position.y || 0) - (it.kind === 'gun' ? 0.55 : 0.45))) < 1.6) { applyLoot(it, f); break; }
     }
   }
 }
