@@ -3205,7 +3205,8 @@ function update(dt) {
   tickInk(dt);
 
   if (state.phase === 'ready') {
-    camera.position.set(-1.0, 1.45, 4.2); camera.lookAt(-1.35, 0.95, 0);
+    if (curScreen === 'menu') { const ct = performance.now() / 1000; camera.position.set(-1.25 + Math.sin(ct * 0.17) * 0.28, 1.5 + Math.sin(ct * 0.23) * 0.07, 4.6 + Math.sin(ct * 0.12) * 0.3); camera.lookAt(-1.55, 1.0, 0); }
+    else { camera.position.set(-1.0, 1.45, 4.2); camera.lookAt(-1.35, 0.95, 0); }
     if (weaponHold) weaponHold.visible = false;
   } else if (Q.has('cam')) {
     const [cx, cy, cz, ly] = Q.get('cam').split(',').map(Number);
@@ -4599,9 +4600,28 @@ function hitArenaTargets(b, ox, oz, wall) {
 }
 
 // ---------- menus ----------
-const SCREENS = { title: 'title', menu: 'menu', start: 'start', stats: 'stats-screen', armory: 'armory-screen', achievements: 'achievements-screen', settings: 'settings-screen', profile: 'profile-screen', spectate: 'spectate-screen', stage: 'stage-screen', dshop: 'dshop-screen' };
+const SCREENS = { title: 'title', menu: 'menu', modes: 'mode-screen', start: 'start', stats: 'stats-screen', armory: 'armory-screen', achievements: 'achievements-screen', settings: 'settings-screen', profile: 'profile-screen', spectate: 'spectate-screen', stage: 'stage-screen', dshop: 'dshop-screen' };
 let curScreen = 'title';
+// p15: premium home (top bar, dancing featured Guardian, particles) + mode cards
+let prevScreen = null;
+function paintHome() {
+  const sr = getSR('player'), t = srTier(sr), vr = volleyRankAt(loadVolleyRec().sr), nm = displayName();
+  $('homename').textContent = nm; $('homeav').textContent = (CHAR_DEFS[state.char] ? CHAR_DEFS[state.char].name : nm)[0];
+  $('homelv').textContent = 'BEST WAVE ' + (career.wave.bestWave || '—') + ' · LV ' + (career.wave.bestLevel || 1);
+  $('homesr').innerHTML = `${emblemHtml(sr)}<span><small>ARENA</small>${t.name}</span>`;
+  $('homevb').innerHTML = `${emblemHtml(vr.sr)}<span><small>SLIME BALL</small>${vr.name}</span>`;
+  $('homechar').textContent = CHAR_DEFS[state.char] ? CHAR_DEFS[state.char].name : '';
+  const fx = $('homefx');
+  if (fx && !fx.childElementCount) for (let i = 0; i < 16; i++) { const e = document.createElement('span'); e.className = i % 3 ? 'spk' : 'bub'; e.style.left = (4 + Math.random() * 92) + '%'; e.style.animationDuration = (7 + Math.random() * 8) + 's'; e.style.animationDelay = (-Math.random() * 12) + 's'; e.style.setProperty('--s', (0.5 + Math.random() * 0.9).toFixed(2)); if (i % 3) e.textContent = '✦'; fx.appendChild(e); }
+}
+function paintModes() {
+  $('mc-wave').textContent = 'BEST WAVE ' + (career.wave.bestWave || '—');
+  const sr = getSR('player'), s = arenaSeason();
+  $('mc-arena').innerHTML = `${emblemHtml(sr)} ${srTier(sr).name} · ${s.wins || 0}W`;
+}
 function showScreen(name) {
+  if (name && name !== curScreen && name !== 'title' && curScreen !== null) { try { AU.uiSwish(); } catch (e) {} }
+  prevScreen = curScreen;
   for (const k in SCREENS) $(SCREENS[k]).classList.toggle('hidden', k !== name);
   curScreen = name;
   document.body.classList.toggle('inmenu', !!name);
@@ -4613,7 +4633,9 @@ function showScreen(name) {
   if (name === 'armory') renderArmory();
   if (name === 'achievements') renderAch();
   if (name === 'settings') syncAudioButtons();
-  if (name === 'menu') { renderArenaRecord(); paintVolleyRank(); paintDiamonds(); }
+  if (name === 'menu') { renderArenaRecord(); paintVolleyRank(); paintDiamonds(); paintHome(); if (curChar && state.phase === 'ready') playAction(curChar, danceName(state.char), 0.3); }
+  if (name === 'modes') { renderArenaRecord(); paintVolleyRank(); paintModes(); }
+  if (name === 'start') { const bb = document.querySelector('#start .backbtn'); if (bb) bb.dataset.back = prevScreen === 'modes' ? 'modes' : 'menu'; }
   if (name === 'dshop') openTrailShop();
   if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); renderPetPick(); }
   if (name === 'profile') renderProfile();

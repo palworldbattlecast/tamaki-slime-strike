@@ -284,6 +284,10 @@ export function chime(kind = 'buy') {
   tone(t0, 'triangle', 988, 988, 0.12, 0.22); tone(t0 + 0.08, 'triangle', 1319, 1319, 0.22, 0.22); tone(t0 + 0.08, 'sine', 2637, 2637, 0.18, 0.05);
   track(0.3);
 }
+export function uiSwish() {
+  if (!ok('swish', 0.12)) return;
+  const t0 = ctx.currentTime; noise(t0, 0.16, 0.06, 'bandpass', 1400, 1.4, 0.14, 3800); tone(t0, 'sine', 520, 880, 0.12, 0.035); track(0.18);
+}
 export function uiTap() {
   if (!ok('ui', 0.05)) return;
   const t0 = ctx.currentTime; tone(t0, 'sine', 900, 1300, 0.06, 0.12); track(0.06);
