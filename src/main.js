@@ -5,7 +5,7 @@ import { createMounts, MOUNTS, MOUNT_BY_ID } from './mounts.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
 import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTrailPreview } from './trails.js';
-import { BALLS, BALL_BY_ID, loadBalls, saveBalls, ballSvg } from './balls.js';
+import { BALLS, BALL_BY_ID, loadBalls, saveBalls, ballImg } from './balls.js';
 import { PETS, PET_BY_ID, loadPets, savePets, createPetMesh, flapPet, drawPetPreview } from './pets.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit, getBotSr } from './volley.js';
 import { createStage } from './stage.js';
@@ -2205,7 +2205,7 @@ function itemInfo(kind, id) {
 }
 function previewInto(el, it) {
   el.innerHTML = '';
-  if (it.kind === 'ball') { el.innerHTML = `<div class="bprev">${ballSvg(it.d)}</div>`; return null; }
+  if (it.kind === 'ball') { el.innerHTML = `<div class="bprev">${ballImg(it.d)}</div>`; return null; }
   if (it.kind === 'cost') { const src = portraits['cos:' + it.id]; if (src) el.innerHTML = `<img alt="" src="${src}">`; else getCostume(it.id).then((ch) => { renderPortraits([['cos:' + it.id, ch]]); if (portraits['cos:' + it.id]) el.innerHTML = `<img alt="" src="${portraits['cos:' + it.id]}">`; }).catch(() => {}); return null; }
   const cv = document.createElement('canvas'); cv.width = 260; cv.height = 130; el.appendChild(cv);
   return { c: cv, g: cv.getContext('2d'), d: it.d, pet: it.kind === 'pet' };
@@ -2322,7 +2322,7 @@ function renderCostPick() {
 function renderCostShop() {
   const g = $('dshgrid'); if (!g) return; paintDiamonds();
   shopCvs = [];
-  g.innerHTML = COSTUMES.map((c) => {
+  g.innerHTML = COSTUMES.filter((c) => c.price > 0).map((c) => { // p35: base/default costumes are not sold; they stay free in Character Select
     const owned = costOwned(c.id), eq = costEquipped(c.char) === c.id, short = !owned && diaBank < c.price;
     const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
       : owned ? `<button class="dbtn own" data-ceq="${c.id}">EQUIP</button>`
@@ -2379,7 +2379,7 @@ function renderBallShop() {
       : owned ? `<button class="dbtn own" data-beq="${b.id}">EQUIP</button>`
       : ballPend === b.id ? `<button class="dbtn conf" data-bbuy="${b.id}">CONFIRM? ${b.price}</button>`
       : `<button class="dbtn buy${short ? ' short' : ''}" data-bbuy="${b.id}" ${short ? 'disabled' : ''}>${DIA_SVG} ${b.price}</button>`;
-    return `<div class="dcard${eq ? ' on' : ''} ${rarCls(b.price)}" data-rar="${rarName(b.price)}">${rarTag(b.price)}${ownBadge(owned, eq)}<div class="bprev">${ballSvg(b)}</div><b>${b.name} BALL</b>${btn}</div>`;
+    return `<div class="dcard${eq ? ' on' : ''} ${rarCls(b.price)}" data-rar="${rarName(b.price)}">${rarTag(b.price)}${ownBadge(owned, eq)}<div class="bprev">${ballImg(b)}</div><b>${b.name} BALL</b>${btn}</div>`;
   }).join('');
   g.querySelectorAll('[data-beq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipBall(b.dataset.beq); }));
   g.querySelectorAll('[data-bbuy]').forEach((b) => b.addEventListener('click', () => {
