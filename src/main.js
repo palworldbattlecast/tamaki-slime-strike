@@ -2843,32 +2843,25 @@ const humanGuns = new Set();
 const HUM_RED = new THREE.Color(0x601414), HUM_REAPER = new THREE.Color(0x2a0008);
 function purgeHumans() {
   for (const g of humanGuns) scene.remove(g); humanGuns.clear();
-  if (reaperUi) { reaperUi.bar.classList.remove('on'); reaperUi.tint.classList.remove('on', 'low'); reaperUi.banner.classList.remove('on'); }
+  if (reaperUi) { reaperUi.tint.classList.remove('on', 'low'); reaperUi.banner.classList.remove('on'); }
 }
 const SKULL_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2C6.9 2 3.5 5.6 3.5 10.2c0 2.6 1.1 4.5 2.9 5.7V19c0 .6.4 1 1 1H9v1.4c0 .3.3.6.6.6h.8c.3 0 .6-.3.6-.6V20h2v1.4c0 .3.3.6.6.6h.8c.3 0 .6-.3.6-.6V20h1.6c.6 0 1-.4 1-1v-3.1c1.8-1.2 2.9-3.1 2.9-5.7C20.5 5.6 17.1 2 12 2zM8.2 13.3c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm7.6 0c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM12 14l1.3 2.4h-2.6z" fill="#ff5a5a"/></svg>';
 let reaperUi = null;
 function reaperUiInit() {
   if (reaperUi) return reaperUi;
   const st = document.createElement('style');
-  st.textContent = '#reaperbar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(52vw,460px);z-index:30;pointer-events:none;opacity:0;transition:opacity .35s;text-align:center}#reaperbar.on{opacity:1}'
-    + '#reaperbar .rb-name{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:900;letter-spacing:.22em;font-size:15px;color:#ffd0d0;text-shadow:0 2px 8px #000,0 0 14px #c01030}'
-    + '#reaperbar .rb-track{position:relative;height:15px;margin-top:3px;border-radius:8px;background:rgba(8,0,10,.78);border:2px solid #7a1020;box-shadow:0 0 14px rgba(255,40,70,.45);overflow:hidden}'
-    + '#reaperbar .rb-ghost{position:absolute;left:0;top:0;bottom:0;background:#ffb0b0;opacity:.55;transition:width .6s}#reaperbar .rb-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#8d0f26,#ff3b52);transition:width .12s}'
-    + '#reaperbar .rb-hp{font-size:11px;font-weight:800;color:#ffb8b8;text-shadow:0 1px 4px #000;margin-top:1px}'
-    + '#reapertint{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at center,rgba(20,0,30,.35) 0%,rgba(8,0,14,.9) 100%)}#reapertint.on{opacity:1}#reapertint.low{opacity:.2}'
+  st.textContent = '#reapertint{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at center,rgba(20,0,30,.35) 0%,rgba(8,0,14,.9) 100%)}#reapertint.on{opacity:1}#reapertint.low{opacity:.2}'
     + '#reaperbanner{position:fixed;left:0;right:0;top:30%;z-index:31;pointer-events:none;text-align:center;font-weight:900;font-size:38px;letter-spacing:.14em;color:#ff3b4c;text-shadow:0 0 18px #b0001c,0 4px 12px #000;opacity:0;transform:scale(1.25);transition:opacity .45s,transform .9s}#reaperbanner.on{opacity:1;transform:scale(1)}';
   document.head.appendChild(st);
-  const bar = document.createElement('div'); bar.id = 'reaperbar';
-  bar.innerHTML = '<div class="rb-name">' + SKULL_SVG + '<span>LORD C</span>' + SKULL_SVG + '</div><div class="rb-track"><div class="rb-ghost"></div><div class="rb-fill"></div></div><div class="rb-hp"></div>';
   const tint = document.createElement('div'); tint.id = 'reapertint';
   const banner = document.createElement('div'); banner.id = 'reaperbanner'; banner.textContent = 'THE REAPER HAS COME';
-  document.body.append(tint, bar, banner);
-  reaperUi = { bar, tint, banner, fill: bar.querySelector('.rb-fill'), ghost: bar.querySelector('.rb-ghost'), hp: bar.querySelector('.rb-hp') };
+  document.body.append(tint, banner);
+  reaperUi = { tint, banner };
   return reaperUi;
 }
 function reaperIntro() {
   const u = reaperUiInit();
-  u.tint.classList.remove('low'); u.tint.classList.add('on'); u.banner.classList.add('on'); u.bar.classList.add('on');
+  u.tint.classList.remove('low'); u.tint.classList.add('on'); u.banner.classList.add('on');
   try { AU.reaper(); } catch (er) {}
   setTimeout(() => { u.banner.classList.remove('on'); }, 2700);
   setTimeout(() => { u.tint.classList.remove('on'); if (enemies.some((x) => x.kind === 'reaper' && !x.dying)) u.tint.classList.add('low'); }, 2300);
@@ -2910,6 +2903,7 @@ function spawnHuman(kind, at) {
     phase: Math.random() * 6, hitT: 0, r: boss ? 0.85 : 0.5, h: 1.7, shadow: blob(boss ? 2.1 : 1.25), dying: 0, atkCd: 0, falling: false, yaw: null, rush: 0,
     char: { actions, mixer, hand }, gun, gid, g: gg, mats, base, kick: 0, shootT: 0, sd: Math.random() < 0.5 ? 1 : -1, sdT: 1 + Math.random() * 2, fireCd: boss ? 2.2 : 0.7 + Math.random() * 0.9, burstLeft: gg.burst, intro: boss ? 1.6 : 0.6,
   };
+  e.char.mixer.timeScale = 1;
   playAction(e.char, 'Idle_9', 0.01, false, e);
   enemies.push(e);
   if (boss) reaperIntro();
@@ -2952,7 +2946,7 @@ function humanTick(e, dt, playing) {
   ch.mixer.update(dt);
   if (e.dying) {
     if (!e.dead) { e.dead = true; e.dying = 1.3; playAction(ch, 'Dead', 0.08, true, e); e.gun.visible = false; humanGuns.delete(e.gun); scene.remove(e.gun); e.shadow.visible = false;
-      if (e.kind === 'reaper' && reaperUi) { reaperUi.bar.classList.remove('on'); reaperUi.tint.classList.remove('on', 'low'); } }
+      if (e.kind === 'reaper' && reaperUi) { reaperUi.tint.classList.remove('on', 'low'); } }
     e.dying -= dt;
     if (e.dying < 0.3) o.scale.setScalar(Math.max(0.01, e.base * e.dying / 0.3));
     if (e.dying <= 0) { for (const m of e.mats) m.dispose(); return true; }
@@ -2969,13 +2963,14 @@ function humanTick(e, dt, playing) {
   if (playing) {
     const cg = hasSurfaces() ? climbGoal(o.position.x, o.position.z, o.position.y, player.position.x, player.position.z, player.position.y) : null;
     if (cg) { const s = steerSeek(o.position.x, o.position.z, cg.x, cg.z, 2.6, o.position.y); mx = s.x; mz = s.z; moving = true; }
-    else if (!los || dist > g.ideal[1]) { const s = steerSeek(o.position.x, o.position.z, player.position.x, player.position.z, 2.6, o.position.y); mx = s.x; mz = s.z; moving = true; }
+    else if (!los || dist > g.ideal[1] || boss) { const s = steerSeek(o.position.x, o.position.z, player.position.x, player.position.z, 2.6, o.position.y); mx = s.x; mz = s.z; moving = true; }
     else if (dist < g.ideal[0] && !boss) { mx = -dx / dist; mz = -dz / dist; spd *= 0.85; moving = true; }
     else {
       if (e.sdT <= 0) { e.sd = -e.sd; e.sdT = 1.2 + Math.random() * 2.2; }
       mx = -dz / dist * e.sd; mz = dx / dist * e.sd; spd *= boss ? 0.3 : 0.5; moving = true;
     }
     if (e.intro > 0) spd *= 0.6;
+    const hurt25 = boss && e.hp < e.maxHp * 0.25; if (hurt25) spd *= 0.72;
     if (moving) {
       const nx = o.position.x + mx * spd * dt, nz = o.position.z + mz * spd * dt;
       if (!segmentHit(o.position.x, o.position.z, o.position.x + mx * 0.7, o.position.z + mz * 0.7, o.position.y + 0.9)) { o.position.x = nx; o.position.z = nz; }
@@ -3003,6 +2998,7 @@ function humanTick(e, dt, playing) {
   } else if (e.fireCd < 0.25) e.fireCd = 0.25;
   const shooting = e.shootT > 0;
   playAction(ch, shooting ? 'Run_and_Shoot' : (moving && spd > 0.6 ? (boss ? 'Walking' : 'Running') : 'Idle_9'), 0.14, false, e);
+  if (boss) ch.mixer.timeScale = hurt25 ? 0.78 : 1;
   e.kick *= Math.exp(-18 * dt);
   if (ch.hand) {
     o.updateMatrixWorld(true);
@@ -3016,10 +3012,6 @@ function humanTick(e, dt, playing) {
   e.shadow.position.set(o.position.x, o.position.y + 0.02, o.position.z);
   e.hitT -= dt; const fl = e.hitT > 0;
   if (fl !== e.fl) { e.fl = fl; for (const m of e.mats) { if (fl) m.emissive.setRGB(1, 1, 1); else m.emissive.copy(m.userData.eb); } }
-  if (boss && reaperUi) {
-    const f = Math.max(0, e.hp / e.maxHp);
-    reaperUi.fill.style.width = (f * 100) + '%'; reaperUi.ghost.style.width = (f * 100) + '%'; reaperUi.hp.textContent = Math.max(0, Math.ceil(e.hp)) + ' / ' + e.maxHp;
-  }
   return false;
 }
 function onHumanDeath(e) {
@@ -5308,6 +5300,124 @@ function hurtFighter(f, amt, src, wid) {
     if (f.hp <= 0) arenaDown(f, src, wid);
   }
 }
+// ---------- p38: Arena kill cam (replay of the final kill) + podium results ----------
+const KC_HZ = 18, KC_LEN = 4.2, KC_SLOW = 0.4, KC_END = 1.7, KC_FREEZE = 1.1;
+const kc = { buf: [], t: 0, acc: 0, last: null, keys: new Map(), on: false, results: null };
+const kcAct = (f) => (f.isPlayer ? (curChar === null ? null : curLoco) : f.loco);
+function kcKey(f) {
+  let k = kc.keys.get(f); if (k == null) { k = kc.keys.size; kc.keys.set(f, k); }
+  return k;
+}
+function kcSample(dt) {
+  kc.t += dt; kc.acc += dt;
+  if (kc.acc < 1 / KC_HZ) return;
+  kc.acc = 0;
+  const fr = { t: kc.t, f: [], b: [] };
+  for (const f of combatants()) {
+    const a = kcAct(f), gun = f.isPlayer ? weaponHold : f.weaponHold, p = f.obj.position;
+    fr.f.push([kcKey(f), p.x, p.y, p.z, f.obj.rotation.y, a ? a.getClip().name : '', a ? a.time : 0, gun && gun.visible ? 1 : 0, f.downT > 0 ? 1 : 0]);
+  }
+  for (const b of bullets) { const p = b.mesh.position; fr.b.push([p.x, p.y, p.z, b.mesh.rotation.y, b.wid || '', b.mesh.quaternion]); }
+  kc.buf.push(fr);
+  while (kc.buf.length > 2 && kc.buf[0].t < kc.t - KC_LEN) kc.buf.shift();
+}
+function kcUi() {
+  if (kc.ui) return kc.ui;
+  const st = document.createElement('style');
+  st.textContent = '#killcam{position:fixed;inset:0;z-index:40;pointer-events:none;display:none;font-family:inherit}#killcam.on{display:block}'
+    + '#killcam .kc-top{position:absolute;left:0;right:0;top:0;height:11%;background:#000}#killcam .kc-bot{position:absolute;left:0;right:0;bottom:0;height:13%;background:#000}'
+    + '#killcam .kc-lbl{position:absolute;left:0;right:0;top:calc(11% + 8px);text-align:center;font-weight:900;letter-spacing:.2em;font-size:26px;color:#fff27a;text-shadow:0 0 16px #ff9a2a,0 3px 10px #000}'
+    + '#killcam .kc-sub{position:absolute;left:0;right:0;bottom:calc(13% + 8px);text-align:center;font-weight:800;font-size:15px;color:#fff;text-shadow:0 2px 8px #000;letter-spacing:.04em}'
+    + '#killcam .kc-skip{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));top:calc(11% + 10px);pointer-events:auto;padding:7px 16px;border-radius:12px;border:2px solid rgba(255,255,255,.6);background:rgba(14,10,34,.7);color:#fff;font-weight:900;font-size:13px;letter-spacing:.1em}'
+    + '#podium3{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:2px 0 6px}#podium3 .pd{display:flex;flex-direction:column;align-items:center;width:31%}'
+    + '#podium3 .pd img{height:62px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}#podium3 .pd.p1 img{height:80px}'
+    + '#podium3 .pd .blk{width:100%;border-radius:8px 8px 3px 3px;font-weight:900;font-size:18px;color:#1b1230;display:flex;align-items:center;justify-content:center}'
+    + '#podium3 .p1 .blk{height:44px;background:linear-gradient(#ffe27a,#f0a51c)}#podium3 .p2 .blk{height:32px;background:linear-gradient(#eef2fa,#aab4c8)}#podium3 .p3 .blk{height:24px;background:linear-gradient(#e8a36a,#b06a34)}'
+    + '#podium3 .pd .pn{font-weight:800;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:2px}'
+    + '#podium3 .pd.me .pn{color:#fff27a}#over.ao #overboard #podium3 + .ar.hd{margin-top:2px}'
+    + '#over.ao{background:rgba(8,12,20,.72)}';
+  document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'killcam';
+  el.innerHTML = '<div class="kc-top"></div><div class="kc-bot"></div><div class="kc-lbl">FINAL KILL</div><div class="kc-sub"></div><button class="kc-skip">SKIP</button>';
+  document.body.appendChild(el);
+  el.querySelector('.kc-skip').addEventListener('click', () => kcFinish());
+  kc.ui = el; return el;
+}
+function kcStart() {
+  const L = kc.last;
+  if (!L || kc.buf.length < 4 || !kc.keys.has(L.killer) || !kc.keys.has(L.victim)) return false;
+  kcUi();
+  // hide live bullets; the replay draws its own recorded ones
+  for (const b of bullets) b.mesh.visible = false;
+  const tr = kc.tr = kc.tr || [];
+  for (const m of tr) m.visible = false;
+  const saved = [];
+  for (const f of combatants()) { const a = kcAct(f); saved.push({ f, t: a ? a.time : 0, ts: a ? a.timeScale : 1, vis: f.obj.visible, gun: f.isPlayer ? weaponHold : f.weaponHold, gv: (f.isPlayer ? weaponHold : f.weaponHold) ? (f.isPlayer ? weaponHold : f.weaponHold).visible : false }); if (a) a.timeScale = 0; }
+  const start = Math.max(kc.buf[0].t, L.t - 1.6);
+  kc.play = { L, start, end: L.t + KC_END, rt: start, freeze: 0, saved, killer: L.killer };
+  kc.on = true;
+  const ui = kc.ui; ui.classList.add('on');
+  const kn = L.killer ? (L.killer.isPlayer ? displayName() : L.killer.name) : '—', vn = L.victim.isPlayer ? displayName() : L.victim.name;
+  ui.querySelector('.kc-sub').textContent = kn + '  ›  ' + vn + (L.wid && WEAPON_DEFS[L.wid] ? '   ·   ' + WEAPON_DEFS[L.wid].name : '');
+  ui.querySelector('.kc-lbl').textContent = L.byTimer ? 'FINAL MOMENTS' : 'FINAL KILL';
+  return true;
+}
+function kcFinish() {
+  if (!kc.on) return;
+  kc.on = false; kc.ui.classList.remove('on');
+  const P = kc.play;
+  for (const s of P.saved) { const a = kcAct(s.f); if (a) { a.timeScale = s.ts; } s.f.obj.visible = s.vis; if (s.gun) s.gun.visible = s.gv; }
+  for (const b of bullets) b.mesh.visible = true;
+  if (kc.tr) for (const m of kc.tr) m.visible = false;
+  $('over').classList.remove('hidden');
+}
+const _kcq = new THREE.Quaternion(), _kcv = new THREE.Vector3();
+function kcFrame(dt) {
+  const P = kc.play, buf = kc.buf;
+  if (P.freeze > 0) { P.freeze -= dt; if (P.freeze <= 0) { kcFinish(); return; } }
+  else {
+    P.rt += dt * KC_SLOW;
+    if (P.rt >= P.end) { P.rt = P.end; P.freeze = KC_FREEZE; }
+  }
+  // find bracketing samples
+  let i = 0; while (i < buf.length - 2 && buf[i + 1].t <= P.rt) i++;
+  const A = buf[i], B = buf[Math.min(buf.length - 1, i + 1)], u = B.t > A.t ? Math.max(0, Math.min(1, (P.rt - A.t) / (B.t - A.t))) : 0;
+  const bm = new Map(B.f.map((r) => [r[0], r]));
+  let kp = null, kyaw = 0;
+  for (const s of P.saved) {
+    const k = kc.keys.get(s.f), ra = A.f.find((r) => r[0] === k), rb = bm.get(k);
+    if (!ra) continue;
+    const r2 = rb || ra, f = s.f, o = f.obj;
+    o.position.set(ra[1] + (r2[1] - ra[1]) * u, ra[2] + (r2[2] - ra[2]) * u, ra[3] + (r2[3] - ra[3]) * u);
+    let dy = r2[4] - ra[4]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); o.rotation.y = ra[4] + dy * u;
+    const a = kcAct(f);
+    if (a) {
+      const ch = f.isPlayer ? curChar : f.char;
+      if (ra[5] && a.getClip().name !== ra[5] && ch && ch.actions[ra[5]]) { playAction(ch, ra[5], 0.01, ra[5] === 'Dead', f.isPlayer ? undefined : f); }
+      const a2 = kcAct(f); if (a2) { a2.time = ra[6]; if (f.isPlayer) curChar.mixer.update(0); else if (f.char) f.char.mixer.update(0); }
+    }
+    if (s.gun) s.gun.visible = !!ra[7];
+    if (f === P.killer) { kp = o.position.clone(); kyaw = o.rotation.y; }
+  }
+  // recorded bullets
+  const tr = kc.tr = kc.tr || [];
+  A.b.forEach((b, n) => {
+    let m = tr[n];
+    if (!m) { m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffe08a, toneMapped: false })); m.frustumCulled = false; scene.add(m); tr[n] = m; }
+    m.position.set(b[0], b[1], b[2]); m.visible = true;
+    const c = LASER_COL[b[4]]; if (c) m.material.color.setHex(c); else m.material.color.setHex(0xffe08a);
+  });
+  for (let n = A.b.length; n < tr.length; n++) tr[n].visible = false;
+  // camera: behind the killer's shoulder
+  if (kp) {
+    const fx = Math.sin(kyaw), fz = Math.cos(kyaw), rx = Math.cos(kyaw), rz = -Math.sin(kyaw);
+    const cx = kp.x - fx * 2.7 + rx * 0.75, cz = kp.z - fz * 2.7 + rz * 0.75;
+    const hit = segmentHit(kp.x, kp.z, cx, cz, kp.y + 1.6);
+    const k = hit ? Math.max(0.25, hit.t * 0.85) : 1;
+    camera.position.set(kp.x + (cx - kp.x) * k, kp.y + 1.85, kp.z + (cz - kp.z) * k);
+    camera.lookAt(kp.x + fx * 4.5, kp.y + 1.05, kp.z + fz * 4.5);
+  }
+}
 function arenaDown(victim, src, wid) {
   if (victim.downT > 0) return;
   victim.downT = ARENA_RESPAWN;
@@ -5348,6 +5458,7 @@ function arenaDown(victim, src, wid) {
   }
   killFeed(killer && killer !== victim ? killer : null, victim, wid);
   renderArenaBoard();
+  if (killer && killer !== victim) kc.last = { t: kc.t, killer, victim, wid, byTimer: false };
   if (killer && killer !== victim && killer.kills >= ARENA_FRAG) endArena();
 }
 
@@ -5380,7 +5491,7 @@ function updateSpecLabel() {
 
 function startArena() {
   clearArena(true);
-  arenaEnded = false;
+  arenaEnded = false; kc.buf.length = 0; kc.last = null; kc.keys = new Map(); kc.t = 0;
   state.mode = 'arena';
   state.arenaT = Q.has('fast') ? 45 : 420;
   state.downT = 0;
@@ -5442,6 +5553,15 @@ function standings() {
   return combatants().slice().sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || (a.name || '').localeCompare(b.name || ''));
 }
 let arenaSimulating = false;
+
+function podiumResults(rows, deltas) {
+  const board = $('overboard'); if (!board) return;
+  kcUi();
+  const top = rows.slice(0, 3), order = [1, 0, 2].filter((i) => top[i]);
+  const pod = '<div id="podium3">' + order.map((i) => { const f = top[i]; const nm = f.isPlayer ? displayName() : f.name; return `<div class="pd p${i + 1}${f.isPlayer ? ' me' : ''}"><span class="pn">${nm}</span>${portraitImg(f.charId)}<div class="blk">${i + 1}</div></div>`; }).join('') + '</div>';
+  board.innerHTML = pod + board.innerHTML;
+  $('restart').textContent = 'REMATCH'; $('overmenu').textContent = 'MENU';
+}
 function endArena() {
   if (arenaEnded || arenaSimulating) return;
   arenaEnded = true; arenaEndWait = performance.now() + 900;
@@ -5499,14 +5619,16 @@ function endArena() {
     const ds = (delta >= 0 ? '+' : '') + delta;
     return `<div class="ar${f.isPlayer ? ' me' : ''}"><span class="pl">${i + 1}</span>${emblemHtml(sr)}<span class="nm${gold}">${nm}</span><span class="fr">${f.kills}</span><span class="dth">${f.deaths || 0}</span><span class="srd${delta < 0 ? ' neg' : ''}">${ds}</span><span class="srv">${sr}</span></div>`;
   }).join('');
-  setTimeout(() => $('over').classList.remove('hidden'), 600);
+  podiumResults(rows, deltas);
+  if (!(state.mode === 'arena' && kcStart())) setTimeout(() => { if (!kc.on) $('over').classList.remove('hidden'); }, 600);
 }
 
 function tickArena(dt) {
   if (state.mode !== 'arena' || arenaEnded || state.phase === 'dead') return;
   if (state.phase === 'play') {
     state.arenaT -= dt;
-    if (state.arenaT <= 0) { state.arenaT = 0; endArena(); return; }
+    if (state.arenaT <= 0) { state.arenaT = 0; if (kc.last && kc.t - kc.last.t > 3) kc.last = null; endArena(); return; }
+    kcSample(dt);
     for (const f of fighters) tickBot(f, dt);
     // keep bots from stacking
     const folk = livingCombatants();
@@ -6181,6 +6303,7 @@ function frame(now) {
   if (player) update(dt);
   tickMap(state.phase === 'pause' ? 0 : dt, now / 1000, camera);
   if (curScreen === 'armory') renderViewer(dt);
+  if (kc.on) kcFrame(Math.min(0.05, (performance.now() - (kc.rt0 || performance.now())) / 1000)); kc.rt0 = performance.now();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
