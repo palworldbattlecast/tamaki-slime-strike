@@ -864,10 +864,12 @@ export function createVolley(D) {
       }
     }
     team[0].length = 0; team[1].length = 0;
+    // spectate: swap the player rig to the first spectated character BEFORE building its entity, so the entity
+    // drives the model that is actually on screen (it used to animate the hidden previous character -> T-pose)
+    if (V.spec) { const sid = V.specIds[0]; if (sid !== state.char && charCache[sid]) { D.setCharacter(sid, false); D.hideWeapon(); } }
     P = makeEnt(D.getCurChar(), pl, true, 0, 'YOU'); P.cid = state.char; P.sr = loadVolleyRec().sr;
     if (V.spec) {
       const sid = V.specIds[0];
-      if (sid !== state.char && charCache[sid]) { D.setCharacter(sid, false); D.hideWeapon(); }
       P.cid = sid; P.name = CHAR_DEFS[sid].name; P.sr = getBotSr(sid, loadVolleyRec().sr); P.skill = aiSkillFromSr(P.sr);
       P.speed = 4.55 + 0.35 * P.skill;
     }
