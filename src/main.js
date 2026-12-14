@@ -5358,8 +5358,21 @@ function renderProfile() {
     row.appendChild(b);
   }
 }
+// p33: Slime Ball court picker (BEACH is the default, SNOW is the winter court)
+const SUN_SVG = '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const FLAKE_SVG = '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8M9.5 4.2L12 6.4l2.5-2.2M9.5 19.8L12 17.6l2.5 2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function courtPickHtml() {
+  const c = VB && VB.getCourt ? VB.getCourt() : 'beach';
+  return `<small>COURT</small><button type="button" class="vcb${c === 'beach' ? ' on' : ''}" data-court="beach">${SUN_SVG}BEACH</button><button type="button" class="vcb${c === 'snow' ? ' on' : ''}" data-court="snow">${FLAKE_SVG}SNOW</button>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-court]'); if (!b || !VB || !VB.setCourt) return;
+  AU.uiTap(); VB.setCourt(b.dataset.court);
+  document.querySelectorAll('[data-court]').forEach((x) => x.classList.toggle('on', x.dataset.court === b.dataset.court));
+});
 function renderSpecLobby() {
   const el = $('speclobby'); if (!el) return;
+  const sc = $("speccourt"); if (sc) { sc.classList.toggle('hidden', specKind !== 'volley'); if (specKind === 'volley') sc.innerHTML = courtPickHtml(); }
   const vbBtn = $('specstartvb'), aBtn = $('specstart');
   if (vbBtn) vbBtn.classList.toggle('hidden', specKind !== 'volley');
   if (aBtn) aBtn.classList.toggle('hidden', specKind === 'volley');
@@ -5401,8 +5414,11 @@ function refreshStartScreen() {
       lu.innerHTML = `<div class="vlpcol"><small>YOUR TEAM</small>${cell('YOU', L.psr, 'ally me')}${cell(CHAR_DEFS[L.ai[0].id].name, L.ai[0].sr, 'ally')}</div>` +
         `<div class="vlpcol"><small>OPPONENTS</small>${cell(CHAR_DEFS[L.ai[1].id].name, L.ai[1].sr, 'foe')}${cell(CHAR_DEFS[L.ai[2].id].name, L.ai[2].sr, 'foe')}</div>`;
       lu.classList.remove('hidden');
+      let cr = $('vbcourt');
+      if (!cr) { cr = document.createElement('div'); cr.id = 'vbcourt'; cr.className = 'courtrow'; lu.after(cr); }
+      cr.innerHTML = courtPickHtml(); cr.classList.remove('hidden');
     }
-  } else if (lu) lu.classList.add('hidden');
+  } else { if (lu) lu.classList.add('hidden'); const cr = $('vbcourt'); if (cr) cr.classList.add('hidden'); }
   document.querySelectorAll('#chars button').forEach((b) => {
     const id = b.dataset.char;
     const val = getSR(id);

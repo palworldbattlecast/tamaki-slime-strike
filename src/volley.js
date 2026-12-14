@@ -1,6 +1,7 @@
 // SLIME BALL: 2v2 beach volleyball. The blue slime is the ball.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createSnowCourt } from './snowcourt.js';
 
 // Slime Ball uses the same rank tiers/badges as Arena (LITTLE SLIME / SLIME / SUPER SLIME / SLIME SLAYER),
 // but keeps its own SR (start 1000) so Arena and Slime Ball progress separately.
@@ -126,7 +127,7 @@ export function createVolley(D) {
   function setFace() {}
 
   // ---------- build the beach ----------
-  let skyMat, waterMat, ballG, body, ballShadow, marker, puff, torches = [];
+  let skyMat, waterMat, ballG, body, ballShadow, marker, puff, torches = [], lineMat; const beachObjs = [];
   function build() {
     built = true;
     // sky dome (gradient + low sun)
@@ -175,7 +176,8 @@ export function createVolley(D) {
     beach.position.set(-34, -0.03, 0); root.add(beach);
     const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * CX + 1.2, 2 * CZ + 1.2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: sandTex('#f0cc9c', [7, 4], false) }));
     court.position.y = -0.01; root.add(court);
-    const lineMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x777777 });
+    beachObjs.push(...root.children); // p33: everything so far is the beach scenery (sky, water, sand)
+    lineMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x777777 });
     const lines = [];
     const strip = (w, d, x, z) => { const g = new THREE.BoxGeometry(w, 0.02, d); g.translate(x, 0.005, z); lines.push(g); };
     strip(2 * CX + 0.1, 0.1, 0, CZ); strip(2 * CX + 0.1, 0.1, 0, -CZ); strip(0.1, 2 * CZ, CX, 0); strip(0.1, 2 * CZ, -CX, 0);
@@ -201,6 +203,7 @@ export function createVolley(D) {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.8, 6), new THREE.MeshBasicMaterial({ map: antTex })); ant.position.set(0, NET_TOP + 0.3, s * CZ); root.add(ant);
     }
 
+    const mB = root.children.length;
     // palms (silhouettes) + island
     const palmGeos = [];
     function palm(x, z, h, lean, rot) {
@@ -243,6 +246,7 @@ export function createVolley(D) {
       torches.push({ fl, gl, ph: Math.random() * 6 });
     }
 
+    beachObjs.push(...root.children.slice(mB)); // palms, island, umbrella, towel, cooler, tiki torches
     // ball: official in-game blue slime model, scaled to volleyball size and centered on the hitbox
     ballG = new THREE.Group(); root.add(ballG);
     body = new THREE.Group(); ballG.add(body);
@@ -267,6 +271,25 @@ export function createVolley(D) {
     marker = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5dff9a, transparent: true, opacity: 0.85, depthWrite: false })); root.add(marker);
     puff = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.7, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff0d8, transparent: true, opacity: 0, depthWrite: false })); root.add(puff);
     V.shadowTex = shTex;
+  }
+
+  // ---------- p33: courts (BEACH is the default; SNOW is a winter variant) ----------
+  const COURT_LS = 'tamakiVbCourt';
+  V.getCourt = () => { try { return localStorage.getItem(COURT_LS) === 'snow' ? 'snow' : 'beach'; } catch (e) { return 'beach'; } };
+  V.setCourt = (id) => { try { localStorage.setItem(COURT_LS, id === 'snow' ? 'snow' : 'beach'); } catch (e) {} };
+  let snow = null, snowOn = false;
+  function applyCourt() {
+    const c = V.getCourt(); snowOn = c === 'snow';
+    beachObjs.forEach((o) => { o.visible = !snowOn; });
+    if (snowOn && !snow) snow = createSnowCourt(root, { canvasTex, CX, CZ });
+    if (snow) { snow.group.visible = snowOn; snow.clearPrints(); }
+    if (snowOn) {
+      lineMat.color.set(0x35507a); lineMat.emissive.set(0x1b2a48);
+      scene.background.set(0xc4d3ea); scene.fog.color.set(0xcad8ec); scene.fog.near = 38; scene.fog.far = 130;
+      hemi.color.set(0xe6efff); hemi.groundColor.set(0xa8b6d8); hemi.intensity = 2.3;
+      sun.color.set(0xfff0dc); sun.intensity = 1.5; sun.position.set(-22, 22, 8);
+      renderer.toneMappingExposure = 1.05;
+    } else { lineMat.color.set(0xffffff); lineMat.emissive.set(0x777777); }
   }
 
   // ---------- characters ----------
@@ -603,6 +626,7 @@ export function createVolley(D) {
     const sdt = playing ? dt : 0;
     tSim += sdt;
     waterMat.uniforms.uT.value = tSim;
+    if (snowOn && snow) snow.tick(sdt, tSim);
     for (const t of torches) { const f = 0.85 + Math.sin(tSim * 13 + t.ph) * 0.1 + Math.sin(tSim * 7.3 + t.ph) * 0.08; t.fl.scale.set(1, f, 1); t.gl.material.opacity = 0.65 + f * 0.25; }
 
     // player input
@@ -643,6 +667,7 @@ export function createVolley(D) {
       let moving = !c.bot ? pMoving : (playing ? moveEnt(c, sdt) : false);
       if (c.vy !== 0 || c.y > 0) { c.vy -= 20 * sdt; c.y = Math.max(0, c.y + c.vy * sdt); if (c.y === 0) c.vy = 0; }
       c.obj.position.y = c.y;
+      if (snowOn && snow) snow.step(c, sdt);
       c.cd = Math.max(0, c.cd - sdt);
       if (!(!c.bot && pMoving) && M.phase !== 'serve') faceTo(c, B.p.x, B.p.z, sdt);
       if (!c.dancing) {
@@ -844,6 +869,7 @@ export function createVolley(D) {
     hemi.color.set(0xffd2b0); hemi.groundColor.set(0x8a5a7a); hemi.intensity = 2.0;
     sun.color.set(0xffb478); sun.intensity = 2.3; sun.position.set(30, 6, 4);
     renderer.toneMappingExposure = 1.12;
+    applyCourt();
     D.setCharacter(state.char, false); D.hideWeapon();
     const pl = D.getPlayer();
     const ids = Object.keys(CHAR_DEFS).filter((id) => id !== state.char && charCache[id]);
