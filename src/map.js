@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildXmas, XC, XR } from './xmas.js';
 import { buildCircus } from './circus.js';
+import { buildShip } from './ship.js';
 
 export const TILE = 9;
 export const FILES = [
@@ -957,11 +958,28 @@ async function loadCircusMap(loadFn, scene) {
   return true;
 }
 
+async function loadShipMap(loadFn, scene) {
+  obstacles.length = 0; spawns.length = 0; cars.length = 0;
+  circle.on = false;
+  Object.assign(BOUNDS, { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.15, maxZ: HALF - 0.15 });
+  addObstacle(0, -HALF, HALF + 0.2, 0.22, 0, 1.35); addObstacle(0, HALF, HALF + 0.2, 0.22, 0, 1.35);
+  addObstacle(HALF, 0, 0.22, HALF + 0.2, 0, 1.35); addObstacle(-HALF, 0, 0.22, HALF + 0.2, 0, 1.35);
+  const built = buildShip(scene, { addObstacle, addRound, addSurface, addClimb, HALF });
+  mapTicker = built.tick;
+  mapEnvDef = built.env;
+  playerSpawnPt = { x: built.spawn.x, z: built.spawn.z };
+  buildGridNav(0, 0, HALF * 1.45, 3.4);
+  navNodes.forEach((nd) => { if (Math.hypot(nd.x - playerSpawnPt.x, nd.z - playerSpawnPt.z) > 14 && (nd.ix + nd.iz) % 2 === 0) spawns.push({ x: nd.x, z: nd.z }); });
+  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, surfaces, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, navNodes, getNavNodes, nearestNav, navPath, snapToNav, currentMapId, MAPS, stats: built.stats };
+  return true;
+}
+
 // Map registry so later themes can register without rewriting callers.
 export const MAPS = {
   city: { id: 'city', name: 'City', files: FILES, load: loadCityMap },
   xmas: { id: 'xmas', name: 'Christmas Dome', files: [], load: loadXmasMap },
   circus: { id: 'circus', name: 'Circus', files: [], load: loadCircusMap },
+  ship: { id: 'ship', name: 'Spaceship', files: [], load: loadShipMap },
 };
 export let currentMapId = 'city';
 export function mapEnv() { return mapEnvDef; }
