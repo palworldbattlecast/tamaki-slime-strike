@@ -907,6 +907,20 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 #mode-screen #mappick button{border-radius:10px;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);box-shadow:none}
 #mode-screen #mappick button.on{background:linear-gradient(135deg,#ff4fa3,#ff7a4f);border-color:#fff}
 @media (max-width:900px){#mode-screen #arenarecord{display:none}}
+/* p18: 14 Guardians — 7x2 compact chips; costume picker */
+#start #chars{grid-template-columns:repeat(7,minmax(0,1fr));width:min(640px,76vw);max-width:640px}
+#start #chars button{font-size:10px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#start #chars button small{font-size:7.5px;letter-spacing:0}
+#costpick{display:flex;align-items:center;gap:5px;margin:3px 0 0}
+#costpick small{font-size:9px;font-weight:900;letter-spacing:.12em;opacity:.9;white-space:nowrap;line-height:1.1}
+#costpick small b{display:block;font-size:9px;color:#d7b3ff;letter-spacing:.04em}
+#costrow{display:flex;gap:5px;padding:3px 2px}
+#start #costpick{grid-column:1;justify-self:end}
+#costrow .tsw.lock{opacity:.55;font-size:10px}
+.dcard.cost .cprev{height:76px;border-radius:8px;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--c) 45%,#14101c),#14101c 75%);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.dcard.cost .cprev img{height:100%;width:auto;display:block}
+.dcard.cost .cprev span{font-size:30px}
+@media (max-height:345px){#start #chars button small{font-size:6.5px}}
 </style>
 </head>
 <body>
@@ -969,7 +983,12 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
     <button data-char="mamushi">MAMUSHI</button>
     <button data-char="anko">ANKO</button>
     <button data-char="rin">RIN</button>
+    <button data-char="zorg">ZORG</button>
+    <button data-char="yumi">YUMI</button>
+    <button data-char="lordc">LORD C</button>
+    <button data-char="sylvur">SYLVUR</button>
   </div>
+  <div id="costpick" class="hidden"><small>COSTUME <b id="costname">CLASSIC</b></small><div id="costrow"></div></div>
   <div id="trailpick"><small>TRAIL <b id="trailname">WHITE</b></small><div id="trailrow"></div></div>
   <div id="petpick"><small>PET <b id="petname">NO PET</b></small><div id="petrow"></div></div>
   <button id="startbtn" class="btn" disabled>LOADING…</button>
@@ -1050,7 +1069,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 </div>
 <div id="dshop-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel widepanel" id="dshpanel"><h1>SHOP <span class="dsub"><button id="dtabT" class="dtab on">TRAILS</button><button id="dtabP" class="dtab">PETS</button></span></h1><div id="dshbal">💎 0</div><div id="dshgrid" class="scrolly"></div></div>
+  <div class="panel widepanel" id="dshpanel"><h1>SHOP <span class="dsub"><button id="dtabT" class="dtab on">TRAILS</button><button id="dtabP" class="dtab">PETS</button><button id="dtabC" class="dtab">COSTUMES</button></span></h1><div id="dshbal">💎 0</div><div id="dshgrid" class="scrolly"></div></div>
 </div>
 <div id="profile-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
