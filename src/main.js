@@ -31,7 +31,7 @@ const CHAR_DEFS = {
 };
 const CHAR_COLOR = { tamaki: '#3ddc84', ruby: '#ff3b5c', gold: '#ffc83d', commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', wuki: '#ffe03d', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4', zorg: '#a8744f', yumi: '#ff8fd0', lordc: '#e8503a', sylvur: '#dfe3f0' };
 const MAX_SLOTS = 4;
-const SND = { m9: 'pistol', glock: 'pistol', deagle: 'magnum', python: 'magnum', mp5: 'smg', type100: 'smg', ak47: 'ar', sig552: 'ar', aug: 'ar', high_power_ar: 'ar', rifle: 'plasma', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'launcher', javelin: 'launcher', m202: 'launcher', uzi: 'smg', draco: 'ar', rpd: 'lmg', mg42: 'lmg', glitter: 'glitter', laser_pistol: 'laser', laser_rifle: 'laserR' };
+const SND = { m9: 'pistol', glock: 'pistol', deagle: 'magnum', python: 'magnum', mp5: 'smg', type100: 'smg', ak47: 'ar', sig552: 'ar', aug: 'ar', high_power_ar: 'ar', rifle: 'plasma', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'launcher', javelin: 'launcher', m202: 'launcher', uzi: 'smg', draco: 'ar', rpd: 'lmg', mg42: 'lmg', glitter: 'glitter', laser_pistol: 'laser', laser_rifle: 'laserR', benelli: 'pistol', mark_v1: 'pistol', duley_boy: 'magnum', mp40: 'smg', scorpion: 'smg', p100: 'smg', m16: 'ar', phantom: 'ar', scar_s: 'ar', g6: 'ar', m80: 'shotgun', m10: 'shotgun', bulldog: 'shotgun', pulverizer: 'shotgun', s99: 'sniper', l87: 'sniper', spec_ops: 'sniper', a4: 'launcher', sound_blaster: 'sonic' };
 const CHAR_ALIAS = { beats: 'wuki', pop: 'dizze', break: 'commander', hiphop: 'loftie' };
 function resolveChar(id) { id = CHAR_ALIAS[id] || id; return CHAR_DEFS[id] ? id : 'tamaki'; }
 const WEAPON_DEFS = {
@@ -60,9 +60,28 @@ const WEAPON_DEFS = {
   mg42: { name: 'MG42', file: 'models/mg42.glb', dmg: 2, rate: 0.072, pellets: 1, spread: 0.06, mag: 100, reload: 3.5, recoil: 0.36, range: 11, splash: 0, infinite: false, price: 480, ammoPrice: 55, ammoPack: 100, length: 1.0, startReserve: 200, moveMult: 0.8 },
   glitter: { name: 'GLITTER GUN', file: 'models/glitter.glb', dmg: 2, rate: 0.13, pellets: 1, spread: 0.03, mag: 45, reload: 1.6, recoil: 0.07, range: 10.5, splash: 0, infinite: false, price: 360, ammoPrice: 40, ammoPack: 90, length: 0.66, startReserve: 90 },
   laser_pistol: { name: 'LASER PISTOL', file: 'models/laser_pistol.glb', dmg: 3, rate: 0.17, pellets: 1, spread: 0.022, mag: 12, reload: 1.1, recoil: 0.1, range: 10, splash: 0, infinite: false, price: 330, ammoPrice: 30, ammoPack: 36, length: 0.46, startReserve: 36 },
+  benelli: { name: 'BENELLI', file: 'models/benelli.glb', dmg: 2, rate: 0.22, pellets: 1, spread: 0.02, mag: 13, reload: 0.8, recoil: 0.2, range: 9, splash: 0, infinite: false, price: 85, ammoPrice: 12, ammoPack: 39, length: 0.34, startReserve: 39 },
+  mark_v1: { name: 'MARK V1', file: 'models/mark_v1.glb', dmg: 2, rate: 0.28, pellets: 1, spread: 0.018, mag: 10, reload: 0.9, recoil: 0.3, range: 9.5, splash: 0, infinite: false, price: 125, ammoPrice: 15, ammoPack: 30, length: 0.36, startReserve: 30 },
+  duley_boy: { name: 'DULEY BOY', file: 'models/duley_boy.glb', dmg: 5, rate: 0.55, pellets: 1, spread: 0.014, mag: 8, reload: 1.2, recoil: 0.6, range: 10.5, splash: 0, infinite: false, price: 190, ammoPrice: 22, ammoPack: 24, length: 0.38, startReserve: 24 },
+  mp40: { name: 'MP40', file: 'models/mp40.glb', dmg: 1.3, rate: 0.09, pellets: 1, spread: 0.035, mag: 32, reload: 1.1, recoil: 0.12, range: 9, splash: 0, infinite: false, price: 120, ammoPrice: 22, ammoPack: 96, length: 0.66, startReserve: 96 },
+  scorpion: { name: 'SCORPION', file: 'models/scorpion.glb', dmg: 1, rate: 0.05, pellets: 1, spread: 0.06, mag: 20, reload: 0.9, recoil: 0.1, range: 7.5, splash: 0, infinite: false, price: 175, ammoPrice: 24, ammoPack: 100, length: 0.44, startReserve: 100 },
+  p100: { name: 'P100', file: 'models/p100.glb', dmg: 1, rate: 0.06, pellets: 1, spread: 0.045, mag: 50, reload: 1.3, recoil: 0.1, range: 9, splash: 0, infinite: false, price: 230, ammoPrice: 30, ammoPack: 100, length: 0.58, startReserve: 100 },
+  m16: { name: 'M16', file: 'models/m16.glb', dmg: 2, rate: 0.36, pellets: 1, spread: 0.025, mag: 30, reload: 1.25, recoil: 0.2, range: 11, splash: 0, infinite: false, price: 200, ammoPrice: 28, ammoPack: 60, length: 0.84, startReserve: 90, burst: 3, burstGap: 0.075 },
+  phantom: { name: 'PHANTOM', file: 'models/phantom.glb', dmg: 2, rate: 0.085, pellets: 1, spread: 0.028, mag: 30, reload: 1.1, recoil: 0.18, range: 10.5, splash: 0, infinite: false, price: 260, ammoPrice: 30, ammoPack: 60, length: 0.74, startReserve: 90 },
+  scar_s: { name: 'SCAR-S', file: 'models/scar_s.glb', dmg: 3, rate: 0.12, pellets: 1, spread: 0.03, mag: 25, reload: 1.3, recoil: 0.3, range: 11, splash: 0, infinite: false, price: 330, ammoPrice: 34, ammoPack: 50, length: 0.82, startReserve: 75 },
+  g6: { name: 'G6', file: 'models/g6.glb', dmg: 3, rate: 0.42, pellets: 1, spread: 0.022, mag: 30, reload: 1.4, recoil: 0.22, range: 11.5, splash: 0, infinite: false, price: 360, ammoPrice: 35, ammoPack: 60, length: 0.82, startReserve: 90, burst: 3, burstGap: 0.07 },
+  m80: { name: 'M80', file: 'models/m80.glb', dmg: 1, rate: 0.75, pellets: 6, spread: 0.15, mag: 7, reload: 1.5, recoil: 0.6, range: 7, splash: 0, infinite: false, price: 160, ammoPrice: 30, ammoPack: 14, length: 0.74, startReserve: 21, pump: 1 },
+  m10: { name: 'M10', file: 'models/m10.glb', dmg: 1, rate: 0.85, pellets: 8, spread: 0.17, mag: 6, reload: 1.6, recoil: 0.65, range: 7, splash: 0, infinite: false, price: 250, ammoPrice: 36, ammoPack: 12, length: 0.76, startReserve: 18, pump: 1 },
+  bulldog: { name: 'BULLDOG', file: 'models/bulldog.glb', dmg: 1.5, rate: 0.38, pellets: 6, spread: 0.15, mag: 8, reload: 1.6, recoil: 0.55, range: 7.5, splash: 0, infinite: false, price: 340, ammoPrice: 42, ammoPack: 16, length: 0.7, startReserve: 24 },
+  pulverizer: { name: 'PULVERIZER', file: 'models/pulverizer.glb', dmg: 2, rate: 1.0, pellets: 9, spread: 0.16, mag: 5, reload: 2.0, recoil: 1.0, range: 8, splash: 0, infinite: false, price: 520, ammoPrice: 55, ammoPack: 10, length: 0.86, startReserve: 15, pump: 1 },
+  s99: { name: 'S99', file: 'models/s99.glb', dmg: 6, rate: 1.05, pellets: 1, spread: 0.003, mag: 5, reload: 1.7, recoil: 0.75, range: 14, splash: 0, infinite: false, price: 390, ammoPrice: 45, ammoPack: 10, length: 1.1, startReserve: 15 },
+  l87: { name: 'L87', file: 'models/l87.glb', dmg: 7, rate: 1.15, pellets: 1, spread: 0.002, mag: 5, reload: 1.9, recoil: 0.85, range: 14.5, splash: 0, infinite: false, price: 450, ammoPrice: 50, ammoPack: 10, length: 1.08, startReserve: 15 },
+  spec_ops: { name: 'SPEC OPS', file: 'models/spec_ops.glb', dmg: 8, rate: 0.9, pellets: 1, spread: 0.002, mag: 7, reload: 2.0, recoil: 0.8, range: 15, splash: 0, infinite: false, price: 620, ammoPrice: 60, ammoPack: 14, length: 1.1, startReserve: 14 },
+  a4: { name: 'A4 LAUNCHER', file: 'models/a4.glb', dmg: 9, rate: 1.8, pellets: 1, spread: 0.02, mag: 1, reload: 2.0, recoil: 0.6, range: 12.5, splash: 2.4, infinite: false, price: 500, ammoPrice: 75, ammoPack: 3, length: 0.95, startReserve: 4 },
+  sound_blaster: { name: 'SOUND BLASTER', file: 'models/sound_blaster.glb', dmg: 2, rate: 0.45, pellets: 1, spread: 0.02, mag: 16, reload: 1.6, recoil: 0.25, range: 6.5, splash: 0, infinite: false, price: 450, ammoPrice: 40, ammoPack: 32, length: 0.78, startReserve: 32, sonic: 1 },
   laser_rifle: { name: 'LASER RIFLE', file: 'models/laser_rifle.glb', dmg: 8, rate: 0.5, pellets: 1, spread: 0.008, mag: 10, reload: 1.5, recoil: 0.45, range: 14, splash: 0, infinite: false, price: 600, ammoPrice: 55, ammoPack: 10, length: 0.98, startReserve: 20 },
 };
-const WPN_ORDER = ['m9', 'deagle', 'rifle', 'ak47', 'spas', 'aa12', 'glock', 'python', 'mp5', 'type100', 'sig552', 'aug', 'high_power_ar', 'mossberg', 'tac_sniper', 'barrett', 'rpg7', 'javelin', 'm202', 'uzi', 'draco', 'rpd', 'mg42', 'glitter', 'laser_pistol', 'laser_rifle'];
+const WPN_ORDER = ['m9', 'deagle', 'rifle', 'ak47', 'spas', 'aa12', 'glock', 'python', 'mp5', 'type100', 'sig552', 'aug', 'high_power_ar', 'mossberg', 'tac_sniper', 'barrett', 'rpg7', 'javelin', 'm202', 'uzi', 'draco', 'rpd', 'mg42', 'glitter', 'laser_pistol', 'laser_rifle', 'benelli', 'mark_v1', 'duley_boy', 'mp40', 'scorpion', 'p100', 'm16', 'phantom', 'scar_s', 'g6', 'm80', 'm10', 'bulldog', 'pulverizer', 's99', 'l87', 'spec_ops', 'a4', 'sound_blaster'];
 // per-gun upgrades: [name, effect]
 const UPGRADES = {
   m9: [['LASER SIGHT', { laser: 1 }], ['EXTENDED MAG', { mag: 35 }], ['HOLLOW POINT', { dmg: 2 }]],
@@ -89,6 +108,25 @@ const UPGRADES = {
   mg42: [['AMMO BELT', { mag: 150 }], ['BIPOD GRIP', { recoil: 0.5, spread: 0.7 }], ['DOUBLE DAMAGE', { dmg: 2 }]],
   glitter: [['PRISM CELL', { mag: 80 }], ['DISCO MODE', { rate: 0.7 }], ['SUPERNOVA', { dmg: 2 }]],
   laser_pistol: [['EXTENDED CELL', { mag: 20 }], ['QUICK CHARGE', { reload: 0.6 }], ['OVERCHARGE', { dmg: 1.6 }]],
+  benelli: [['EXTENDED MAG', { mag: 20 }], ['QUICK MAG', { reload: 0.6 }], ['HOLLOW POINT', { dmg: 1.6 }]],
+  mark_v1: [['LASER SIGHT', { laser: 1 }], ['MATCH TRIGGER', { rate: 0.7 }], ['EXTENDED MAG', { mag: 16 }]],
+  duley_boy: [['HOLLOW POINT', { dmg: 1.6 }], ['EXTENDO MAG', { mag: 14 }], ['EXPLOSIVE ROUNDS', { splashSet: 1.4 }]],
+  mp40: [['DOUBLE MAG', { mag: 64 }], ['FOREGRIP', { recoil: 0.5, spread: 0.7 }], ['DOUBLE DAMAGE', { dmg: 2 }]],
+  scorpion: [['EXTENDO', { mag: 40 }], ['HOT BARREL', { rate: 0.8 }], ['QUICK MAG', { reload: 0.55 }]],
+  p100: [['100 ROUND MAG', { mag: 100 }], ['FAST MAG', { reload: 0.6 }], ['LASER SIGHT', { laser: 1 }]],
+  m16: [['LASER SIGHT', { laser: 1 }], ['EXTENDO', { mag: 45 }], ['HAIR TRIGGER', { rate: 0.7 }]],
+  phantom: [['EXTENDO', { mag: 45 }], ['FOREGRIP', { spread: 0.6, recoil: 0.5 }], ['DOUBLE DAMAGE', { dmg: 2 }]],
+  scar_s: [['EXTENDED MAG', { mag: 40 }], ['QUICK MAG', { reload: 0.6 }], ['HQ SCOPE', { range: 1.3, spread: 0.7 }]],
+  g6: [['EXTENDO', { mag: 45 }], ['HAIR TRIGGER', { rate: 0.7 }], ['DOUBLE DAMAGE', { dmg: 2 }]],
+  m80: [['QUICK RELOAD', { reload: 0.55 }], ['EXTENDED TUBE', { mag: 10 }], ['SLUGS', { dmg: 2 }]],
+  m10: [['EXTENDED TUBE', { mag: 10 }], ['CHOKE', { spread: 0.7 }], ['INCENDIARY', { burn: 1 }]],
+  bulldog: [['DRUM MAG', { mag: 16 }], ['FOREGRIP', { recoil: 0.4, spread: 0.75 }], ['QUICK RELOAD', { reload: 0.55 }]],
+  pulverizer: [['EXTENDED TUBE', { mag: 8 }], ['FAST PUMP', { rate: 0.7 }], ['INCENDIARY', { burn: 1 }]],
+  s99: [['STRAIGHT PULL', { rate: 0.65 }], ['EXTENDED MAG', { mag: 8 }], ['HQ SCOPE', { range: 1.4 }]],
+  l87: [['EXTENDED MAG', { mag: 8 }], ['DOUBLE DAMAGE', { dmg: 2 }], ['HQ SCOPE', { range: 1.4 }]],
+  spec_ops: [['PENETRATING ROUNDS', { pierce: 1 }], ['EXTENDED MAG', { mag: 10 }], ['FIRE RATE UP', { rate: 0.7 }]],
+  a4: [['STRONGER MISSILE', { dmg: 1.8 }], ['BIGGER EXPLOSION', { splash: 1.5 }], ['FASTER RELOAD', { reload: 0.55 }]],
+  sound_blaster: [['AMPLIFIER', { dmg: 1.8 }], ['BASS CELL', { mag: 28 }], ['WIDE WAVE', { range: 1.35 }]],
   laser_rifle: [['PENETRATING ROUNDS', { pierce: 1 }], ['EXTENDED CELL', { mag: 16 }], ['QUICK COOLING', { reload: 0.6 }]],
   m202: [['8-ROCKET VOLLEY', { mag: 8 }], ['BIGGER EXPLOSION', { splash: 1.6 }], ['SWITCH MODULE', { rate: 0.6 }]],
 };
@@ -98,7 +136,7 @@ const upgPrice = (id, i) => {
   const base = Math.max([60, 140, 300][i], Math.round((oldP || 80) * [0.8, 1.8, 3.6][i] / 5) * 5);
   return Math.round(base * [1.5, 1.8, 2.2][i] / 5) * 5;
 };
-const AMMO_CLASS = { m9: 'pistol', glock: 'pistol', deagle: 'pistol', python: 'pistol', mp5: 'smg', type100: 'smg', ak47: 'rifle', sig552: 'rifle', aug: 'rifle', rifle: 'rifle', high_power_ar: 'rifle', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'explosive', javelin: 'explosive', m202: 'explosive', uzi: 'smg', draco: 'smg', rpd: 'lmg', mg42: 'lmg', glitter: 'exp', laser_pistol: 'exp', laser_rifle: 'exp' };
+const AMMO_CLASS = { m9: 'pistol', glock: 'pistol', deagle: 'pistol', python: 'pistol', mp5: 'smg', type100: 'smg', ak47: 'rifle', sig552: 'rifle', aug: 'rifle', rifle: 'rifle', high_power_ar: 'rifle', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'explosive', javelin: 'explosive', m202: 'explosive', uzi: 'smg', draco: 'smg', rpd: 'lmg', mg42: 'lmg', glitter: 'exp', laser_pistol: 'exp', laser_rifle: 'exp', benelli: 'pistol', mark_v1: 'pistol', duley_boy: 'pistol', mp40: 'smg', scorpion: 'smg', p100: 'smg', m16: 'rifle', phantom: 'rifle', scar_s: 'rifle', g6: 'rifle', m80: 'shotgun', m10: 'shotgun', bulldog: 'shotgun', pulverizer: 'shotgun', s99: 'sniper', l87: 'sniper', spec_ops: 'sniper', a4: 'explosive', sound_blaster: 'exp' };
 const CLASS_INFO = {
   pistol: { name: 'PISTOL', tag: 'PST', color: '#ffd24a' },
   smg: { name: 'SMG', tag: 'SMG', color: '#4fb8ff' },
@@ -121,7 +159,7 @@ const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) * [1.5
 const MAX_LEVEL = 12;
 const XP_AT = [0, 15, 40, 75, 120, 175, 240, 315, 400, 495, 600, 715]; // cumulative XP to reach level n+1
 const XP_VAL = { blue: 1, green: 1, red: 2, pink: 2, yellow: 2, purple: 4, white: 2, ink: 2 };
-const GUN_LV = { m9: 1, glock: 1, rifle: 1, deagle: 2, mp5: 2, python: 3, ak47: 3, mossberg: 3, type100: 4, sig552: 5, spas: 5, aug: 6, tac_sniper: 7, high_power_ar: 8, rpg7: 8, aa12: 9, javelin: 10, barrett: 11, m202: 12, uzi: 3, draco: 6, rpd: 7, mg42: 10, glitter: 8, laser_pistol: 9, laser_rifle: 11 };
+const GUN_LV = { m9: 1, glock: 1, rifle: 1, deagle: 2, mp5: 2, python: 3, ak47: 3, mossberg: 3, type100: 4, sig552: 5, spas: 5, aug: 6, tac_sniper: 7, high_power_ar: 8, rpg7: 8, aa12: 9, javelin: 10, barrett: 11, m202: 12, uzi: 3, draco: 6, rpd: 7, mg42: 10, glitter: 8, laser_pistol: 9, laser_rifle: 11, benelli: 2, mark_v1: 4, duley_boy: 6, mp40: 2, scorpion: 4, p100: 5, m16: 4, phantom: 6, scar_s: 8, g6: 9, m80: 2, m10: 4, bulldog: 7, pulverizer: 10, s99: 6, l87: 7, spec_ops: 11, a4: 7, sound_blaster: 8 };
 const gunLv = (id) => GUN_LV[id] || 1;
 const upgLv = (id, i) => Math.min(MAX_LEVEL, Math.max([2, 5, 8][i], gunLv(id) + [0, 1, 2][i]));
 const bt = (k) => (state.boost && state.boost[k]) || 0;
@@ -1453,15 +1491,127 @@ function flashFx(pos, size, color, life) {
   const f = flP[flI]; flI = (flI + 1) % FL_N;
   f.s.position.copy(pos); f.s.material.color.setHex(color); f.s.material.rotation = Math.random() * 6.28; f.size = size; f.life = f.max = life; f.s.visible = true; f.s.scale.setScalar(size);
 }
-const casGeo = new THREE.BoxGeometry(0.035, 0.035, 0.1);
-const brassMat = new THREE.MeshBasicMaterial({ color: 0xd9a441 }), shellMat = new THREE.MeshBasicMaterial({ color: 0xd8402a });
-const CAS_N = 14, casP = []; let casI = 0;
-for (let i = 0; i < CAS_N; i++) { const m = new THREE.Mesh(casGeo, brassMat); m.visible = false; scene.add(m); casP.push({ m, vx: 0, vy: 0, vz: 0, life: 0, sx: 0, sy: 0 }); }
-function ejectShell(pos, yaw, big) {
-  const c = casP[casI]; casI = (casI + 1) % CAS_N;
-  const rx = Math.cos(yaw), rz = -Math.sin(yaw), sp = 1.4 + Math.random() * 1.2;
-  c.m.position.copy(pos); c.m.position.y += 0.1; c.m.material = big ? shellMat : brassMat; c.m.scale.setScalar(big ? 1.9 : 1); c.m.visible = true;
-  c.vx = rx * sp; c.vz = rz * sp; c.vy = 2 + Math.random() * 1.4; c.life = 1.1; c.sx = (Math.random() - 0.5) * 22; c.sy = (Math.random() - 0.5) * 22;
+// ---- shell casings: one pooled InstancedMesh per casing kind, typed-array physics, no per-frame allocations ----
+const CAS_LOW = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const brassMat = new THREE.MeshLambertMaterial({ color: 0xd9a441, emissive: 0x3a2808 });
+const CAS_KINDS = { p: { r: 0.02, h: 0.055, n: CAS_LOW ? 48 : 96 }, r: { r: 0.02, h: 0.095, n: CAS_LOW ? 48 : 96 }, s: { r: 0.03, h: 0.15, n: CAS_LOW ? 24 : 48 }, sh: { r: 0.04, h: 0.12, n: CAS_LOW ? 24 : 48 } };
+const CAS_ST = 12; // px py pz vx vy vz rx ry rz wx wz life
+const _cd = new THREE.Object3D(), _cz = new THREE.Matrix4().makeScale(0, 0, 0);
+for (const key in CAS_KINDS) {
+  const k = CAS_KINDS[key];
+  const geo = key === 'sh' ? new THREE.CylinderGeometry(k.r, k.r, k.h, 8) : new THREE.CylinderGeometry(k.r, k.r * 1.05, k.h, 6);
+  const mat = key === 'sh' ? new THREE.MeshLambertMaterial({ color: 0xc8261c, emissive: 0x2a0402 }) : brassMat;
+  k.mesh = new THREE.InstancedMesh(geo, mat, k.n); k.mesh.frustumCulled = false; k.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (let i = 0; i < k.n; i++) k.mesh.setMatrixAt(i, _cz);
+  k.d = new Float32Array(k.n * CAS_ST); k.bn = new Uint8Array(k.n); k.rest = new Uint8Array(k.n); k.i = 0; k.live = 0;
+  scene.add(k.mesh);
+}
+// the red shotgun shell model (decimated) replaces the placeholder cylinder once it loads
+function setShellModel(gltf) {
+  let src = null; gltf.scene.traverse((o) => { if (!src && o.isMesh) src = o; });
+  if (!src) return;
+  const geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld);
+  geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+  geo.translate(-c.x, -c.y, -c.z); geo.rotateZ(Math.PI / 2); geo.scale(CAS_KINDS.sh.h / sz.x, CAS_KINDS.sh.h / sz.x, CAS_KINDS.sh.h / sz.x);
+  const m = Array.isArray(src.material) ? src.material[0] : src.material;
+  const mat = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : 0xc8261c, emissive: 0x220404 });
+  const k = CAS_KINDS.sh; k.mesh.geometry.dispose(); k.mesh.geometry = geo; k.mesh.material = mat;
+}
+loadP('models/shell.glb').then(setShellModel).catch(() => {});
+const CAS_NONE = { rifle: 1, glitter: 1, laser_pistol: 1, laser_rifle: 1, sound_blaster: 1, python: 1 };
+const CAS_BY_CLASS = { pistol: 'p', smg: 'p', rifle: 'r', lmg: 'r', sniper: 's', shotgun: 'sh' };
+function casKind(wid) { if (CAS_NONE[wid]) return null; if (wid === 'draco') return 'r'; return CAS_BY_CLASS[AMMO_CLASS[wid]] || null; }
+const PUMP_N = 8, pumpQ = new Float32Array(PUMP_N * 6), pumpK = new Array(PUMP_N).fill(null); let pumpI = 0;
+function spawnCasing(key, x, y, z, yaw) {
+  const k = CAS_KINDS[key], i = k.i; k.i = (k.i + 1) % k.n;
+  const o = i * CAS_ST, d = k.d;
+  if (d[o + 11] <= 0) k.live++;
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const sp = (key === 'sh' ? 1.1 : 1.4) + Math.random() * 0.9, back = -0.25 + Math.random() * 0.35;
+  d[o] = x; d[o + 1] = y; d[o + 2] = z;
+  d[o + 3] = rx * sp + fx * back; d[o + 4] = 2.0 + Math.random() * 1.1; d[o + 5] = rz * sp + fz * back;
+  d[o + 6] = Math.random() * 6.28; d[o + 7] = yaw; d[o + 8] = Math.random() * 6.28;
+  d[o + 9] = (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 10); d[o + 10] = (Math.random() - 0.5) * 14;
+  d[o + 11] = 3.2 + Math.random() * 0.8; k.bn[i] = 0; k.rest[i] = 0;
+}
+function ejectShell(muzzle, yaw, wid) {
+  const key = casKind(wid); if (!key) return;
+  const def = WEAPON_DEFS[wid], back = (def ? def.length : 0.6) * 0.42;
+  const x = muzzle.x - Math.sin(yaw) * back, y = muzzle.y + 0.03, z = muzzle.z - Math.cos(yaw) * back;
+  if (def && def.pump) { // pump-action: the shell flies out when the pump is racked, not on the shot
+    const q = pumpI; pumpI = (pumpI + 1) % PUMP_N; const o = q * 6;
+    pumpQ[o] = def.rate * 0.45; pumpQ[o + 1] = x; pumpQ[o + 2] = y; pumpQ[o + 3] = z; pumpQ[o + 4] = yaw; pumpK[q] = key;
+  } else spawnCasing(key, x, y, z, yaw);
+}
+function tickCasings(dt) {
+  for (let q = 0; q < PUMP_N; q++) {
+    if (!pumpK[q]) continue; const o = q * 6;
+    pumpQ[o] -= dt; if (pumpQ[o] <= 0) { spawnCasing(pumpK[q], pumpQ[o + 1], pumpQ[o + 2], pumpQ[o + 3], pumpQ[o + 4]); pumpK[q] = null; }
+  }
+  for (const key in CAS_KINDS) {
+    const k = CAS_KINDS[key]; if (k.live <= 0) continue;
+    const d = k.d; let dirty = false;
+    for (let i = 0; i < k.n; i++) {
+      const o = i * CAS_ST; if (d[o + 11] <= 0) continue;
+      d[o + 11] -= dt; dirty = true;
+      if (d[o + 11] <= 0) { k.live--; k.mesh.setMatrixAt(i, _cz); continue; }
+      if (!k.rest[i]) {
+        d[o + 4] -= 15 * dt; d[o] += d[o + 3] * dt; d[o + 1] += d[o + 4] * dt; d[o + 2] += d[o + 5] * dt;
+        d[o + 6] += d[o + 9] * dt; d[o + 8] += d[o + 10] * dt;
+        if (d[o + 1] <= k.r) {
+          d[o + 1] = k.r;
+          if (k.bn[i] < 2 && d[o + 4] < -0.9) { k.bn[i]++; d[o + 4] *= -0.32; d[o + 3] *= 0.5; d[o + 5] *= 0.5; d[o + 9] *= 0.45; d[o + 10] *= 0.45; }
+          else { k.rest[i] = 1; d[o + 3] = d[o + 4] = d[o + 5] = 0; d[o + 6] = Math.PI / 2; d[o + 7] += d[o + 8]; d[o + 8] = 0; }
+        }
+      } else if (d[o + 11] > 0.45) continue; // resting: matrix already written, nothing to do until it shrinks out
+      const sc = d[o + 11] < 0.45 ? d[o + 11] / 0.45 : 1;
+      _cd.position.set(d[o], k.rest[i] ? k.r * sc : d[o + 1], d[o + 2]); _cd.rotation.set(d[o + 6], d[o + 7], d[o + 8], 'YXZ'); _cd.scale.setScalar(sc);
+      _cd.updateMatrix(); k.mesh.setMatrixAt(i, _cd.matrix);
+    }
+    if (dirty) k.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+// ---- Sound Blaster: expanding sonic arcs that damage everything in a cone and shove slimes back ----
+const SONIC_ARC = 0.62, SONIC_RINGS = 18;
+const sonicGeo = new THREE.RingGeometry(0.76, 1, 28, 1, -SONIC_ARC, SONIC_ARC * 2); sonicGeo.rotateX(-Math.PI / 2);
+const sonicRings = [];
+for (let i = 0; i < SONIC_RINGS; i++) {
+  const m = new THREE.Mesh(sonicGeo, new THREE.MeshBasicMaterial({ color: i % 3 === 1 ? 0x8a5cff : 0x22d8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.visible = false; m.renderOrder = 5; scene.add(m); sonicRings.push(m);
+}
+const SONIC_W = 6, sonicW = []; let sonicI = 0;
+for (let i = 0; i < SONIC_W; i++) sonicW.push({ t: -1, x: 0, y: 0, z: 0, yaw: 0, max: 6, dmg: 0, wid: '', hit: new Set(), rings: [sonicRings[i * 3], sonicRings[i * 3 + 1], sonicRings[i * 3 + 2]] });
+const SONIC_SPD = 11, _sonV = new THREE.Vector3();
+function spawnSonic(muzzle, dir, dmg, range, wid) {
+  const w = sonicW[sonicI]; sonicI = (sonicI + 1) % SONIC_W;
+  w.t = 0; w.x = muzzle.x; w.y = Math.max(0.35, muzzle.y - 0.1); w.z = muzzle.z; w.yaw = Math.atan2(dir.x, dir.z); w.max = range; w.dmg = dmg; w.wid = wid; w.hit.clear();
+  for (const r of w.rings) { r.visible = true; r.rotation.y = w.yaw - Math.PI / 2; r.position.set(w.x, w.y, w.z); r.scale.setScalar(0.01); }
+}
+function tickSonic(dt) {
+  for (const w of sonicW) {
+    if (w.t < 0) continue;
+    w.t += dt; const front = 0.3 + w.t * SONIC_SPD;
+    if (front > w.max + 1.4) { w.t = -1; for (const r of w.rings) r.visible = false; continue; }
+    for (let j = 0; j < 3; j++) {
+      const r = w.rings[j], rad = front - j * 0.55;
+      if (rad <= 0.15 || rad > w.max) { r.material.opacity = 0; continue; }
+      const k = rad / w.max; r.scale.set(rad, 1, rad); r.position.y = w.y + Math.sin(w.t * 40 + j) * 0.04;
+      r.material.opacity = (1 - k) * (0.85 - j * 0.2);
+    }
+    if (front - 0.3 > w.max + 0.5 || state.phase !== 'play') continue;
+    for (const e of enemies) {
+      if (e.dying || w.hit.has(e)) continue;
+      const dx = e.obj.position.x - w.x, dz = e.obj.position.z - w.z, dd = Math.hypot(dx, dz);
+      if (dd - (e.r || 0.5) > front || dd > w.max + (e.r || 0.5)) continue;
+      let da = Math.atan2(dx, dz) - w.yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > SONIC_ARC + 0.12 && dd > 0.9) continue;
+      w.hit.add(e);
+      const c = bodyCenter(e, _sonV);
+      damageEnemy(e, w.dmg, w.wid);
+      if (!e.tank && dd > 0.01) { e.obj.position.x += dx / dd * 0.5; e.obj.position.z += dz / dd * 0.5; }
+      hitMarker(c, e.dying);
+    }
+  }
 }
 const hmEls = [0, 1, 2, 3].map((i) => document.getElementById('hm' + i)), hmT = [0, 0, 0, 0], hmMax = [1, 1, 1, 1]; let hmI = 0;
 const _hmV = new THREE.Vector3();
@@ -1492,14 +1642,7 @@ function tickFx(dt) {
     f.life -= dt; if (f.life <= 0) { f.s.visible = false; continue; }
     const k = f.life / f.max; f.s.material.opacity = k; f.s.scale.setScalar(f.size * (0.6 + 0.5 * k));
   }
-  for (let i = 0; i < CAS_N; i++) {
-    const c = casP[i]; if (c.life <= 0) continue;
-    c.life -= dt; if (c.life <= 0) { c.m.visible = false; continue; }
-    c.vy -= 15 * dt; c.m.position.x += c.vx * dt; c.m.position.y += c.vy * dt; c.m.position.z += c.vz * dt;
-    c.m.rotation.x += c.sx * dt; c.m.rotation.y += c.sy * dt;
-    if (c.m.position.y < 0.03) { c.m.position.y = 0.03; c.vy = Math.abs(c.vy) > 1 ? -c.vy * 0.35 : 0; c.vx *= 0.5; c.vz *= 0.5; c.sx *= 0.4; c.sy *= 0.4; }
-    if (c.life < 0.25) c.m.scale.multiplyScalar(0.9);
-  }
+  tickCasings(dt); tickSonic(dt);
   for (let i = 0; i < 4; i++) if (hmT[i] > 0) { hmT[i] -= dt; if (hmEls[i]) hmEls[i].style.opacity = Math.max(0, hmT[i] / hmMax[i]); }
 }
 // pooled bullets: a small glowing core plus an additive streak (tracer) that stretches out behind it
@@ -2347,14 +2490,14 @@ let shopTab = 'pistols';
 let shopSel = null; // gun shown in the side panel (gun tabs)
 let skinGun = null;  // gun being dressed in the SKINS tab
 const SHOP_TABS = {
-  pistols: ['m9', 'glock', 'deagle', 'python'],
-  smgs: ['mp5', 'type100', 'uzi', 'draco'],
-  rifles: ['ak47', 'sig552', 'aug', 'rifle', 'high_power_ar'],
-  shotguns: ['mossberg', 'spas', 'aa12'],
-  snipers: ['tac_sniper', 'barrett'],
+  pistols: ['m9', 'glock', 'deagle', 'python', 'benelli', 'mark_v1', 'duley_boy'],
+  smgs: ['mp5', 'type100', 'uzi', 'draco', 'mp40', 'scorpion', 'p100'],
+  rifles: ['ak47', 'sig552', 'aug', 'rifle', 'high_power_ar', 'm16', 'phantom', 'scar_s', 'g6'],
+  shotguns: ['mossberg', 'spas', 'aa12', 'm80', 'm10', 'bulldog', 'pulverizer'],
+  snipers: ['tac_sniper', 'barrett', 's99', 'l87', 'spec_ops'],
   lmgs: ['rpd', 'mg42'],
-  experimental: ['glitter', 'laser_pistol', 'laser_rifle'],
-  launchers: ['rpg7', 'javelin', 'm202'],
+  experimental: ['glitter', 'laser_pistol', 'laser_rifle', 'sound_blaster'],
+  launchers: ['rpg7', 'javelin', 'm202', 'a4'],
   player: [], shields: [],
 };
 const GUN_TABS = ['pistols', 'smgs', 'rifles', 'lmgs', 'shotguns', 'snipers', 'launchers', 'experimental'];
@@ -2600,7 +2743,8 @@ const aimEuler = new THREE.Euler();
 const handOffP = new THREE.Vector3(0, 0.02, -0.05);
 let bloom = 0, bloomHold = 0, kickCam = 0, gunKick = 0, glT = 0;
 let fireCd = 0, flashT = 0, target = null, faceAngle = 0, reloadT = 0, reloadMax = 1;
-function startReload(t) { reloadT = t; reloadMax = t; AU.reloadClick(false); }
+let burstLeft = 0, burstWid = '';
+function startReload(t) { reloadT = t; reloadMax = t; burstLeft = 0; AU.reloadClick(false); }
 function canManualReload() {
   if (state.phase !== 'play' || state.sleepT > 0 || state.freezeT > 0) return false;
   if (reloadT > 0) return false;
@@ -2830,8 +2974,12 @@ function update(dt) {
   }
 
   fireCd -= dt;
-  if (shooting && fireCd <= 0 && wammo.mag > 0) {
-    fireCd = wdef.rate;
+  if (burstLeft > 0 && (!playing || !canShoot || burstWid !== state.equipped)) burstLeft = 0;
+  if ((shooting || burstLeft > 0) && fireCd <= 0 && wammo.mag > 0) {
+    if (wdef.burst) { // 3-round burst: one trigger pull fires the full burst, then the burst cooldown
+      if (burstLeft <= 0) { burstLeft = wdef.burst; burstWid = state.equipped; }
+      burstLeft--; fireCd = burstLeft > 0 ? (wdef.burstGap || 0.07) : wdef.rate;
+    } else fireCd = wdef.rate;
     wammo.mag--;
     AU.shot(SND[state.equipped], state.equipped === 'mp5' && state.upg.mp5 && state.upg.mp5[1]);
     if (!wdef.infinite && wammo.mag <= 0 && wammo.reserve > 0) startReload(wdef.reload);
@@ -2850,6 +2998,7 @@ function update(dt) {
     for (let i = 0; i < firePellets(sid); i++) {
       scatterDir(_dir.copy(_bd), _rt, _upv, cone);
       const dmg = shotDamage(sid), splash = wdef.splash, wid = sid;
+      if (wdef.sonic) { spawnSonic(muzzle, _bd, dmg, wdef.range, sid); continue; }
       if (isJav) {
         const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.38, 3, 6), rocketMat); b.position.copy(muzzle); scene.add(b);
         const lock = target ? bodyCenter(target, new THREE.Vector3()).setY(0.15) : muzzle.clone().addScaledVector(new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)), Math.min(10, wdef.range));
@@ -2874,10 +3023,10 @@ function update(dt) {
     bloom = Math.min(bloomCap(wdef, cls), bloom + bloomAdd(wdef, cls));
     kickCam = Math.min(0.14, kickCam + wdef.recoil * 0.1);
     gunKick = Math.min(0.3, gunKick + wdef.recoil * 0.28);
-    flashFx(muzzle, FLASH_SIZE[cls] || 0.8, sid === 'glitter' ? GLIT_COLS[(Math.random() * 6) | 0] : (LASER_COL[sid] || 0xffd890), 0.06);
+    flashFx(muzzle, FLASH_SIZE[cls] || 0.8, sid === 'glitter' ? GLIT_COLS[(Math.random() * 6) | 0] : (wdef.sonic ? 0x7df9ff : LASER_COL[sid] || 0xffd890), 0.06);
     if (sid === 'glitter') for (let gi = 0; gi < 3; gi++) glitterTrail(muzzle);
     flashLight.position.copy(muzzle); flashLight.intensity = 6; flashT = 0.05;
-    if (cls !== 'explosive') ejectShell(muzzle, player.rotation.y, cls === 'shotgun');
+    ejectShell(muzzle, player.rotation.y, sid);
     state.shots++;
     if (state.mode === 'arena') markShot(player.position.x, player.position.z);
     ensureBeretta();
@@ -3895,7 +4044,7 @@ function fireFromBot(bot) {
   bot.gunKick = Math.min(0.3, bot.gunKick + wdef.recoil * 0.28);
   if (Math.hypot(muzzle.x - player.position.x, muzzle.z - player.position.z) < 26) {
     flashFx(muzzle, (FLASH_SIZE[cls] || 0.8) * 0.9, 0xffc080, 0.06);
-    if (cls !== 'explosive') ejectShell(muzzle, bot.obj.rotation.y, cls === 'shotgun');
+    if (Math.hypot(muzzle.x - camera.position.x, muzzle.z - camera.position.z) < 16) ejectShell(muzzle, bot.obj.rotation.y, id);
   }
   if (cls === 'smg' || cls === 'rifle' || cls === 'lmg') { // fire discipline: bursts, longer pauses for weaker bots
     bot.burstLeft--;

@@ -202,6 +202,7 @@ export function shot(kind, silenced) {
   if (kind === 'laser') return laserShot(false);
   if (kind === 'laserR') return laserShot(true);
   if (kind === 'launcher') return whoosh();
+  if (kind === 'sonic') return sonicShot();
   const p = SHOTS[kind] || SHOTS.pistol;
   if (!ok('shot', p.gap)) return;
   const t0 = ctx.currentTime, v = p.v * (silenced ? 0.35 : 1);
@@ -211,6 +212,15 @@ export function shot(kind, silenced) {
   const [f0, f1, td, tv] = p.th; tone(t0, 'sine', f0, f1, td, v * tv);
   if (p.tail) noise(t0 + 0.05, 0.9, v * 0.25, 'lowpass', 900, 0.4, 0.85, 200);
   track(p.d + (p.tail ? 1 : 0));
+}
+function sonicShot() { // Sound Blaster: deep sub thump + falling wobble chirps + airy whoosh
+  if (!ok('shot', 0.06)) return;
+  const t0 = ctx.currentTime;
+  tone(t0, 'sine', 170, 55, 0.42, 0.55, 0.004);
+  tone(t0, 'sine', 340, 120, 0.2, 0.18);
+  for (let i = 0; i < 3; i++) tone(t0 + i * 0.065, 'triangle', 620 - i * 110, 280 - i * 50, 0.11, 0.12 - i * 0.025);
+  noise(t0, 0.28, 0.16, 'bandpass', 900, 2.2, 0.26, 260);
+  track(0.45);
 }
 const PENTA = [880, 988, 1175, 1319, 1568, 1760, 2093];
 function glitterShot() {
