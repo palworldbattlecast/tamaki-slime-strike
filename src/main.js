@@ -5,6 +5,7 @@ import { createMounts, MOUNTS, MOUNT_BY_ID } from './mounts.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
 import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTrailPreview } from './trails.js';
+import { BALLS, BALL_BY_ID, loadBalls, saveBalls, ballSvg } from './balls.js';
 import { PETS, PET_BY_ID, loadPets, savePets, createPetMesh, flapPet, drawPetPreview } from './pets.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit, getBotSr } from './volley.js';
 import { createStage } from './stage.js';
@@ -2198,11 +2199,13 @@ function heroShow(i) {
 let modalItem = null;
 function itemInfo(kind, id) {
   if (kind === 'trail') { const t = TRAIL_BY_ID[id]; return t && { kind, id, name: t.name + ' TRAIL', sub: t.premium ? 'Premium trail' : 'Trail', price: t.price, owned: trailData.owned.includes(id), d: t }; }
+  if (kind === 'ball') { const b = BALL_BY_ID[id]; return b && { kind, id, name: b.name + ' SLIME BALL', sub: b.rainbow ? 'Animated rainbow ball' : 'Slime Ball color', price: b.price, owned: ballData.owned.includes(id), d: b }; }
   if (kind === 'pet') { const p = PET_BY_ID[id]; return p && { kind, id, name: p.name + ' PET', sub: 'Companion pet', price: p.price, owned: petData.owned.includes(id), d: p }; }
   const c = COST_BY_ID[id]; return c && { kind, id, name: `${CHAR_DEFS[c.char].name} · ${c.name}`, sub: 'Costume', price: c.price, owned: costOwned(id), d: c };
 }
 function previewInto(el, it) {
   el.innerHTML = '';
+  if (it.kind === 'ball') { el.innerHTML = `<div class="bprev">${ballSvg(it.d)}</div>`; return null; }
   if (it.kind === 'cost') { const src = portraits['cos:' + it.id]; if (src) el.innerHTML = `<img alt="" src="${src}">`; else getCostume(it.id).then((ch) => { renderPortraits([['cos:' + it.id, ch]]); if (portraits['cos:' + it.id]) el.innerHTML = `<img alt="" src="${portraits['cos:' + it.id]}">`; }).catch(() => {}); return null; }
   const cv = document.createElement('canvas'); cv.width = 260; cv.height = 130; el.appendChild(cv);
   return { c: cv, g: cv.getContext('2d'), d: it.d, pet: it.kind === 'pet' };
@@ -2226,17 +2229,18 @@ function confirmBuyModal() {
   const it = modalItem; if (!it || diaBank < it.price) return;
   closeBuyModal();
   if (it.kind === 'trail') { trailPend = it.id; const b = document.querySelector(`#dshgrid [data-buy="${it.id}"]`); if (b) b.click(); else { trailPend = null; } }
+  else if (it.kind === 'ball') { ballPend = it.id; const b = document.querySelector(`#dshgrid [data-bbuy="${it.id}"]`); if (b) b.click(); else ballPend = null; }
   else if (it.kind === 'pet') { petPend = it.id; const b = document.querySelector(`#dshgrid [data-pbuy="${it.id}"]`); if (b) b.click(); else petPend = null; }
   else { costPend = it.id; const b = document.querySelector(`#dshgrid [data-cbuy="${it.id}"]`); if (b) b.click(); else costPend = null; }
   if (heroBuilt) buildHero();
 }
 // capture-phase: a buy tap opens the confirm modal instead of the old two-tap confirm
 document.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('#dshgrid [data-buy],#dshgrid [data-pbuy],#dshgrid [data-cbuy]');
+  const b = e.target.closest && e.target.closest('#dshgrid [data-buy],#dshgrid [data-pbuy],#dshgrid [data-cbuy],#dshgrid [data-bbuy]');
   if (!b || b.disabled) return;
-  const kind = b.dataset.buy ? 'trail' : b.dataset.pbuy ? 'pet' : 'cost';
-  const id = b.dataset.buy || b.dataset.pbuy || b.dataset.cbuy;
-  const pend = kind === 'trail' ? trailPend === id : kind === 'pet' ? petPend === id : costPend === id;
+  const kind = b.dataset.buy ? 'trail' : b.dataset.pbuy ? 'pet' : b.dataset.bbuy ? 'ball' : 'cost';
+  const id = b.dataset.buy || b.dataset.pbuy || b.dataset.bbuy || b.dataset.cbuy;
+  const pend = kind === 'trail' ? trailPend === id : kind === 'pet' ? petPend === id : kind === 'ball' ? ballPend === id : costPend === id;
   if (pend) return; // confirmed by the modal: let the original handler complete the purchase
   e.stopImmediatePropagation(); e.preventDefault(); AU.uiTap(); openBuyModal(kind, id);
 }, true);
@@ -2364,14 +2368,38 @@ function renderPetShop() {
     AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> ${p.name} PET UNLOCKED`); paintDiamonds(); renderPetShop(); renderPetPick(); shopCelebrate();
   }));
 }
+// p33: BALLS tab (Slime Ball colors)
+let ballData = loadBalls(), ballPend = null;
+function equipBall(id) { if (!ballData.owned.includes(id) || !BALL_BY_ID[id]) return; ballData.equipped = id; saveBalls(ballData); if (dsTab === 'balls') renderBallShop(); }
+function renderBallShop() {
+  const g = $('dshgrid'); if (!g) return; paintDiamonds(); shopCvs = [];
+  g.innerHTML = BALLS.map((b) => {
+    const owned = ballData.owned.includes(b.id), eq = ballData.equipped === b.id, short = !owned && diaBank < b.price;
+    const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
+      : owned ? `<button class="dbtn own" data-beq="${b.id}">EQUIP</button>`
+      : ballPend === b.id ? `<button class="dbtn conf" data-bbuy="${b.id}">CONFIRM? ${b.price}</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-bbuy="${b.id}" ${short ? 'disabled' : ''}>${DIA_SVG} ${b.price}</button>`;
+    return `<div class="dcard${eq ? ' on' : ''} ${rarCls(b.price)}" data-rar="${rarName(b.price)}">${rarTag(b.price)}${ownBadge(owned, eq)}<div class="bprev">${ballSvg(b)}</div><b>${b.name} BALL</b>${btn}</div>`;
+  }).join('');
+  g.querySelectorAll('[data-beq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipBall(b.dataset.beq); }));
+  g.querySelectorAll('[data-bbuy]').forEach((b) => b.addEventListener('click', () => {
+    const t = BALL_BY_ID[b.dataset.bbuy]; if (!t || ballData.owned.includes(t.id)) return;
+    if (ballPend !== t.id) { ballPend = t.id; AU.uiTap(); renderBallShop(); setTimeout(() => { if (ballPend === t.id) { ballPend = null; if (dsTab === 'balls') renderBallShop(); } }, 3000); return; }
+    ballPend = null;
+    if (diaBank < t.price) { renderBallShop(); return; }
+    diaBank -= t.price; LS.set('tamakiDiamonds', diaBank); ballData.owned.push(t.id); ballData.equipped = t.id; saveBalls(ballData);
+    AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> ${t.name} BALL UNLOCKED`); paintDiamonds(); renderBallShop(); shopCelebrate();
+  }));
+}
 function setShopTab(t) {
-  dsTab = t; trailPend = null; petPend = null; costPend = null;
-  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets'); $('dtabC').classList.toggle('on', t === 'costumes');
+  dsTab = t; trailPend = null; petPend = null; costPend = null; ballPend = null;
+  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets'); $('dtabC').classList.toggle('on', t === 'costumes'); $('dtabB').classList.toggle('on', t === 'balls');
   renderTrailShop();
 }
 $('dtabT').addEventListener('click', () => { AU.uiTap(); setShopTab('trails'); });
 $('dtabP').addEventListener('click', () => { AU.uiTap(); setShopTab('pets'); });
 $('dtabC').addEventListener('click', () => { AU.uiTap(); setShopTab('costumes'); });
+$('dtabB').addEventListener('click', () => { AU.uiTap(); setShopTab('balls'); });
 setPet(petData.equipped);
 // ---------- MOUNTS (Wave only) ----------
 const MT = createMounts({ scene, loadP, getPlayer: () => player, getCurChar: () => curChar, blob });
@@ -2426,6 +2454,7 @@ function renderTrailPick() {
 let trailPend = null, trailPendT = 0, shopCvs = [], shopRaf = 0;
 function renderTrailShop() {
   if (dsTab === 'pets') return renderPetShop();
+  if (dsTab === 'balls') return renderBallShop();
   if (dsTab === 'costumes') return renderCostShop();
   const g = $('dshgrid'); if (!g) return;
   paintDiamonds();
@@ -2458,7 +2487,7 @@ function shopLoop(now) {
   heroT += 1 / 60; if (heroT > 4.5) { heroT = 0; heroShow(heroI + 1); }
   shopRaf = requestAnimationFrame(shopLoop);
 }
-function openTrailShop() { buildHero(); trailPend = null; petPend = null; costPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
+function openTrailShop() { buildHero(); ballPend = null; ballData = loadBalls(); trailPend = null; petPend = null; costPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
 function clearDrops() { for (const d of drops) { scene.remove(d.mesh); scene.remove(d.glow); } drops.length = 0; for (const d of diamonds) scene.remove(d.mesh); diamonds.length = 0; }
 window.__drop = (kind) => { const a = Math.random() * 6.28; spawnDrop({ x: player.position.x + Math.cos(a) * 2.2, z: player.position.z + Math.sin(a) * 2.2 }, kind); };
 

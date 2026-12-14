@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createSnowCourt } from './snowcourt.js';
+import { BALL_BY_ID, loadBalls } from './balls.js';
 
 // Slime Ball uses the same rank tiers/badges as Arena (LITTLE SLIME / SLIME / SUPER SLIME / SLIME SLAYER),
 // but keeps its own SR (start 1000) so Arena and Slime Ball progress separately.
@@ -253,7 +254,7 @@ export function createVolley(D) {
     const proto = D.slimeProto && D.slimeProto.blue;
     if (proto) {
       const slime = proto.clone(true);
-      slime.traverse((o) => { if (o.isMesh && o.material) o.material = o.material.clone(); });
+      slime.traverse((o) => { if (o.isMesh && o.material) o.material = ballTintMat(o.material); });
       body.add(slime);
       slime.updateMatrixWorld(true);
       const bb = new THREE.Box3().setFromObject(slime), sz = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
@@ -277,6 +278,26 @@ export function createVolley(D) {
   const COURT_LS = 'tamakiVbCourt';
   V.getCourt = () => { try { return localStorage.getItem(COURT_LS) === 'snow' ? 'snow' : 'beach'; } catch (e) { return 'beach'; } };
   V.setCourt = (id) => { try { localStorage.setItem(COURT_LS, id === 'snow' ? 'snow' : 'beach'); } catch (e) {} };
+  // ---------- p33: equipped Slime Ball color (shared uniforms; default blue leaves the original look untouched) ----------
+  const ballU = { uTint: { value: new THREE.Color(0xffffff) }, uOn: { value: 0 } };
+  let ballRainbow = false;
+  function ballTintMat(mat) {
+    const m = mat.clone();
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTint = ballU.uTint; sh.uniforms.uOn = ballU.uOn;
+      sh.fragmentShader = 'uniform vec3 uTint;\nuniform float uOn;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (uOn > 0.5) { vec3 c0 = diffuseColor.rgb; float mx = max(c0.r, max(c0.g, c0.b)), mn = min(c0.r, min(c0.g, c0.b)); float sat = (mx - mn) / max(mx, 0.001); float lum = dot(c0, vec3(0.299, 0.587, 0.114));
+        float keep = 1.0 - smoothstep(0.12, 0.34, sat);
+        diffuseColor.rgb = mix(uTint * (0.4 + 1.25 * lum), c0, keep); }`);
+    };
+    m.customProgramCacheKey = () => 'vbBallTint';
+    return m;
+  }
+  function applyBall() {
+    const id = V.spec ? 'blue' : loadBalls().equipped, b = BALL_BY_ID[id] || BALL_BY_ID.blue;
+    ballRainbow = !!b.rainbow;
+    if (b.color == null) ballU.uOn.value = 0; else { ballU.uOn.value = 1; ballU.uTint.value.set(b.color); }
+  }
   let snow = null, snowOn = false;
   function applyCourt() {
     const c = V.getCourt(); snowOn = c === 'snow';
@@ -627,6 +648,7 @@ export function createVolley(D) {
     tSim += sdt;
     waterMat.uniforms.uT.value = tSim;
     if (snowOn && snow) snow.tick(sdt, tSim);
+    if (ballRainbow) ballU.uTint.value.setHSL((tSim * 0.35) % 1, 0.9, 0.55);
     for (const t of torches) { const f = 0.85 + Math.sin(tSim * 13 + t.ph) * 0.1 + Math.sin(tSim * 7.3 + t.ph) * 0.08; t.fl.scale.set(1, f, 1); t.gl.material.opacity = 0.65 + f * 0.25; }
 
     // player input
@@ -869,7 +891,7 @@ export function createVolley(D) {
     hemi.color.set(0xffd2b0); hemi.groundColor.set(0x8a5a7a); hemi.intensity = 2.0;
     sun.color.set(0xffb478); sun.intensity = 2.3; sun.position.set(30, 6, 4);
     renderer.toneMappingExposure = 1.12;
-    applyCourt();
+    applyCourt(); applyBall();
     D.setCharacter(state.char, false); D.hideWeapon();
     const pl = D.getPlayer();
     const ids = Object.keys(CHAR_DEFS).filter((id) => id !== state.char && charCache[id]);
