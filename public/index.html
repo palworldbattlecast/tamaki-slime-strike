@@ -957,6 +957,16 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 @media (max-height:345px){#start #cpanel{gap:4px;padding:7px 10px}#start #cpanel #chars button{min-height:26px}#start #cpanel #startbtn{min-height:38px;padding:6px 14px;font-size:16px}#start #cpanel #startmode{display:none}#cmode button{padding:6px 5px}}
 /* ===== p29: mounts ===== */
 /* p30 */
+.wmcard .wmprev{height:74px;margin:1px 0 3px;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 90%,rgba(255,255,255,.2),transparent 65%),linear-gradient(180deg,var(--mc,#a07a58),rgba(0,0,0,.3))}
+.wmcard .wmprev img{max-width:100%;max-height:100%;object-fit:contain}
+.wmcard .wmprev .mi{width:40px;height:40px}
+.wmcard .mstats{color:#fff}
+.wmcard{overflow:hidden}
+.wmcard .wmprev{height:40px}
+.wmcard .meta{display:none}
+.wmcard .mstats{margin:2px 0 3px}
+.wmnote{grid-column:1/-1;min-height:0!important;padding:5px 8px}
+
 .runhint{display:inline-block;margin-top:2px;color:#ffd36a;font-weight:900}
 .card.wide b .mi{margin-right:3px}
 
@@ -1136,7 +1146,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
     </div>
     <div id="costpick" class="hidden"><small>COSTUME <b id="costname">CLASSIC</b></small><div id="costrow"></div></div>
     <div id="cpick2"><div id="trailpick"><small>TRAIL <b id="trailname">WHITE</b></small><div id="trailrow"></div></div>
-    <div id="petpick"><small>PET <b id="petname">NO PET</b></small><div id="petrow"></div></div><div id="mountpick"><small>MOUNT <b id="mountname">NONE</b></small><div id="mountrow"></div></div></div>
+    <div id="petpick"><small>PET <b id="petname">NO PET</b></small><div id="petrow"></div></div></div>
     <button id="startbtn" class="btn" disabled>LOADING…</button>
     <div id="loading">0%</div>
   </div>
@@ -1169,6 +1179,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
     <button data-tab="experimental">EXPERIMENTAL</button>
     <button data-tab="player" class="tx"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="#ffe066" stroke="#fff" stroke-width="1"/></svg> PLAYER</button>
     <button data-tab="shields" class="tx"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" fill="#66ccff" stroke="#dff4ff" stroke-width="1.2" stroke-linejoin="round"/></svg> SHIELDS</button>
+    <button data-tab="mounts" class="tx"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20l1.6-6.5C5.4 12.6 5 11 5.6 9.4 6.5 7 9 6 11.5 6.3L14 4l1 2.3 3.6 2.2c.9.6 1.4 1.6 1.4 2.6v.4c0 .7-.6 1.2-1.3 1l-2.4-.6-.6 2.7L17 20M9 20l.6-4.5" fill="none" stroke="#ffd36a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> MOUNTS</button>
   </div>
   <div id="shopbody"><div id="shoprow"></div><div id="shopside" class="scrolly"></div></div>
   <div id="shopfoot"><div id="shopmsg"></div><button id="skip" class="btn">SKIP</button></div>
@@ -1217,7 +1228,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 <div id="dshop-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
   <div class="panel widepanel" id="dshpanel">
-    <div id="dshtop"><h1>SHOP</h1><span class="dsub" id="dshtags"><button id="dtabT" class="dtab on"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c4 0 5-10 9-10s4 6 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="13" r="2" fill="currentColor"/></svg>TRAILS</button><button id="dtabP" class="dtab"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 10L2 6l5 1.5M18.5 10L22 6l-5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="9.7" cy="12.5" r="1.2" fill="currentColor"/><circle cx="14.3" cy="12.5" r="1.2" fill="currentColor"/></svg>PETS</button><button id="dtabC" class="dtab"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l3 2 3-2 3 3-2.5 2.5L17 21H7l1.5-12.5L6 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>COSTUMES</button><button id="dtabM" class="dtab"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20l1.6-6.5C5.4 12.6 5 11 5.6 9.4 6.5 7 9 6 11.5 6.3L14 4l1 2.3 3.6 2.2c.9.6 1.4 1.6 1.4 2.6v.4c0 .7-.6 1.2-1.3 1l-2.4-.6-.6 2.7L17 20M9 20l.6-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>MOUNTS</button></span><div id="dshbal"><svg class="mi dia" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4de8ff" stroke="#bff6ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 3l3 6h6l3-6M2 9h20M9 9l3 12 3-12" fill="none" stroke="#1b7fa8" stroke-width="1" stroke-linejoin="round"/></svg> 0</div></div>
+    <div id="dshtop"><h1>SHOP</h1><span class="dsub" id="dshtags"><button id="dtabT" class="dtab on"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c4 0 5-10 9-10s4 6 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="13" r="2" fill="currentColor"/></svg>TRAILS</button><button id="dtabP" class="dtab"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 10L2 6l5 1.5M18.5 10L22 6l-5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="9.7" cy="12.5" r="1.2" fill="currentColor"/><circle cx="14.3" cy="12.5" r="1.2" fill="currentColor"/></svg>PETS</button><button id="dtabC" class="dtab"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l3 2 3-2 3 3-2.5 2.5L17 21H7l1.5-12.5L6 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>COSTUMES</button></span><div id="dshbal"><svg class="mi dia" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4de8ff" stroke="#bff6ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 3l3 6h6l3-6M2 9h20M9 9l3 12 3-12" fill="none" stroke="#1b7fa8" stroke-width="1" stroke-linejoin="round"/></svg> 0</div></div>
     <div id="dhero"></div>
     <div id="dshgrid" class="scrolly"></div>
   </div>

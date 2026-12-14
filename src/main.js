@@ -2199,12 +2199,10 @@ let modalItem = null;
 function itemInfo(kind, id) {
   if (kind === 'trail') { const t = TRAIL_BY_ID[id]; return t && { kind, id, name: t.name + ' TRAIL', sub: t.premium ? 'Premium trail' : 'Trail', price: t.price, owned: trailData.owned.includes(id), d: t }; }
   if (kind === 'pet') { const p = PET_BY_ID[id]; return p && { kind, id, name: p.name + ' PET', sub: 'Companion pet', price: p.price, owned: petData.owned.includes(id), d: p }; }
-  if (kind === 'mount') { const m = MOUNT_BY_ID[id]; return m && { kind, id, name: m.name + ' MOUNT', sub: `Wave mount · HP ${m.hp} · SPEED ×${m.speed} · ARMOR ${Math.round(m.dr * 100)}%`, price: m.price, owned: MT.data.owned.includes(id), d: m }; }
   const c = COST_BY_ID[id]; return c && { kind, id, name: `${CHAR_DEFS[c.char].name} · ${c.name}`, sub: 'Costume', price: c.price, owned: costOwned(id), d: c };
 }
 function previewInto(el, it) {
   el.innerHTML = '';
-  if (it.kind === 'mount') { const src = MT.thumbs[it.id]; el.innerHTML = src ? `<img alt="" src="${src}">` : HORSE_SVG; return null; }
   if (it.kind === 'cost') { const src = portraits['cos:' + it.id]; if (src) el.innerHTML = `<img alt="" src="${src}">`; else getCostume(it.id).then((ch) => { renderPortraits([['cos:' + it.id, ch]]); if (portraits['cos:' + it.id]) el.innerHTML = `<img alt="" src="${portraits['cos:' + it.id]}">`; }).catch(() => {}); return null; }
   const cv = document.createElement('canvas'); cv.width = 260; cv.height = 130; el.appendChild(cv);
   return { c: cv, g: cv.getContext('2d'), d: it.d, pet: it.kind === 'pet' };
@@ -2229,14 +2227,11 @@ function confirmBuyModal() {
   closeBuyModal();
   if (it.kind === 'trail') { trailPend = it.id; const b = document.querySelector(`#dshgrid [data-buy="${it.id}"]`); if (b) b.click(); else { trailPend = null; } }
   else if (it.kind === 'pet') { petPend = it.id; const b = document.querySelector(`#dshgrid [data-pbuy="${it.id}"]`); if (b) b.click(); else petPend = null; }
-  else if (it.kind === 'mount') buyMount(it.id);
   else { costPend = it.id; const b = document.querySelector(`#dshgrid [data-cbuy="${it.id}"]`); if (b) b.click(); else costPend = null; }
   if (heroBuilt) buildHero();
 }
 // capture-phase: a buy tap opens the confirm modal instead of the old two-tap confirm
 document.addEventListener('click', (e) => {
-  const mb = e.target.closest && e.target.closest('#dshgrid [data-mbuy]');
-  if (mb) { e.stopImmediatePropagation(); e.preventDefault(); if (!mb.disabled) { AU.uiTap(); openBuyModal('mount', mb.dataset.mbuy); } return; }
   const b = e.target.closest && e.target.closest('#dshgrid [data-buy],#dshgrid [data-pbuy],#dshgrid [data-cbuy]');
   if (!b || b.disabled) return;
   const kind = b.dataset.buy ? 'trail' : b.dataset.pbuy ? 'pet' : 'cost';
@@ -2348,39 +2343,6 @@ function renderCostShop() {
     getCostume(c.id).then((ch) => { renderPortraits([['cos:' + c.id, ch]]); if (dsTab === 'costumes' && curScreen === 'dshop') renderCostShop(); }).catch(() => {});
   }
 }
-function buyMount(id) {
-  const m = MOUNT_BY_ID[id]; if (!m || MT.data.owned.includes(id) || diaBank < m.price) return;
-  diaBank -= m.price; LS.set('tamakiDiamonds', diaBank); MT.buy(id);
-  AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> ${m.name} MOUNT UNLOCKED`); paintDiamonds(); shopCelebrate();
-  if (dsTab === 'mounts') renderMountShop(); renderMountPick();
-}
-function equipMount(id) { MT.equip(id); AU.uiTap(); if (dsTab === 'mounts' && curScreen === 'dshop') renderMountShop(); renderMountPick(); }
-function renderMountShop() {
-  const g = $('dshgrid'); if (!g) return; paintDiamonds(); shopCvs = [];
-  const stat = (lab, pct, val) => `<span>${lab}</span><i><s style="width:${pct}%"></s></i><em>${val}</em>`;
-  g.innerHTML = MOUNTS.map((m) => {
-    const owned = MT.data.owned.includes(m.id), eq = MT.data.equipped === m.id, short = !owned && diaBank < m.price;
-    const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
-      : owned ? `<button class="dbtn own" data-meq="${m.id}">EQUIP</button>`
-      : `<button class="dbtn buy${short ? ' short' : ''}" data-mbuy="${m.id}" ${short ? 'disabled' : ''}>${DIA_SVG} ${m.price}</button>`;
-    const img = MT.thumbs[m.id];
-    return `<div class="dcard mount${eq ? ' on' : ''} ${rarCls(m.price)}" data-rar="${rarName(m.price)}">${rarTag(m.price)}${ownBadge(owned, eq)}<div class="mprev" style="--c:${m.c}">${img ? `<img alt="" src="${img}">` : HORSE_SVG}</div><b>${m.name}</b><small class="msub">${m.sub}</small>`
-      + `<div class="mstats">${stat('HP', MT.statPct(m, 'hp'), m.hp)}${stat('SPEED', MT.statPct(m, 'speed'), '×' + m.speed)}${stat('ARMOR', MT.statPct(m, 'dr'), Math.round(m.dr * 100) + '%')}</div>${btn}</div>`;
-  }).join('') + `<div class="dcard mount r-common"><div class="mprev" style="--c:#3a3446">${HORSE_SVG}</div><b>NO MOUNT</b><small class="msub">Mount up in Wave with the MOUNT button</small>${MT.data.equipped === 'none' ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>' : '<button class="dbtn own" data-meq="none">EQUIP</button>'}</div>`;
-  g.querySelectorAll('[data-meq]').forEach((b) => b.addEventListener('click', () => equipMount(b.dataset.meq)));
-  if (MOUNTS.some((m) => !MT.thumbs[m.id])) MT.renderThumbs(MOUNTS.map((m) => m.id)).then(() => { if (dsTab === 'mounts' && curScreen === 'dshop') renderMountShop(); }).catch(() => {});
-}
-function renderMountPick() {
-  const row = $('mountrow'), wrap = $('mountpick'); if (!row) return;
-  if (wrap) wrap.classList.toggle('hidden', state.mode !== 'wave');
-  row.innerHTML = `<button class="tsw${MT.data.equipped === 'none' ? ' on' : ''}" data-mount="none" title="No mount" style="background:${TRAIL_BY_ID.none.css}">⊘</button>`
-    + MOUNTS.map((m) => { const own = MT.data.owned.includes(m.id); return `<button class="tsw${m.id === MT.data.equipped ? ' on' : ''}${own ? '' : ' lock'}" data-mount="${m.id}" title="${m.name}" style="background:radial-gradient(circle at 35% 30%,#fff 0,${m.c} 60%)">${own ? '' : LOCK_SVG}</button>`; }).join('');
-  row.querySelectorAll('[data-mount]').forEach((b) => b.addEventListener('click', () => {
-    const id = b.dataset.mount; AU.uiTap();
-    if (id === 'none' || MT.data.owned.includes(id)) equipMount(id); else { showScreen('dshop'); setShopTab('mounts'); }
-  }));
-  const nm = $('mountname'); if (nm) nm.textContent = MT.equipped() ? MT.equipped().name : 'NONE';
-}
 function renderPetShop() {
   const g = $('dshgrid'); if (!g) return; paintDiamonds();
   g.innerHTML = PETS.filter((p) => p.c).map((p) => {
@@ -2404,23 +2366,22 @@ function renderPetShop() {
 }
 function setShopTab(t) {
   dsTab = t; trailPend = null; petPend = null; costPend = null;
-  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets'); $('dtabC').classList.toggle('on', t === 'costumes'); if ($('dtabM')) $('dtabM').classList.toggle('on', t === 'mounts');
+  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets'); $('dtabC').classList.toggle('on', t === 'costumes');
   renderTrailShop();
 }
 $('dtabT').addEventListener('click', () => { AU.uiTap(); setShopTab('trails'); });
 $('dtabP').addEventListener('click', () => { AU.uiTap(); setShopTab('pets'); });
 $('dtabC').addEventListener('click', () => { AU.uiTap(); setShopTab('costumes'); });
-if ($('dtabM')) $('dtabM').addEventListener('click', () => { AU.uiTap(); setShopTab('mounts'); });
 setPet(petData.equipped);
 // ---------- MOUNTS (Wave only) ----------
 const MT = createMounts({ scene, loadP, getPlayer: () => player, getCurChar: () => curChar, blob });
-if (MT.equipped()) MT.load(MT.data.equipped);
+if (MT.refund > 0) { diaBank += MT.refund; LS.set('tamakiDiamonds', diaBank); paintDiamonds(); setTimeout(() => toast(`<span style="color:#4deaff">${DIA_SVG}</span> Mounts moved to the Wave shop · ${MT.refund} diamonds refunded`), 1500); }
 const isWaveMode = () => state.mode === 'wave' && !(STG && STG.active) && !(VB && VB.active);
 function toggleMount() {
   if (!isWaveMode() || state.phase !== 'play' || rideActive()) return;
   if (MT.mounted()) { MT.dismount(); AU.uiTap(); }
   else if (MT.down()) toast('Your mount is resting until the next wave');
-  else if (!MT.equipped()) { toast('Buy a mount in the Shop'); }
+  else if (!MT.equipped()) { toast('Buy a mount in the wave shop'); }
   else MT.mount().then((ok) => { if (ok) { try { AU.pop(); } catch (e) {} } });
   mountUi(true);
 }
@@ -2466,7 +2427,6 @@ let trailPend = null, trailPendT = 0, shopCvs = [], shopRaf = 0;
 function renderTrailShop() {
   if (dsTab === 'pets') return renderPetShop();
   if (dsTab === 'costumes') return renderCostShop();
-  if (dsTab === 'mounts') return renderMountShop();
   const g = $('dshgrid'); if (!g) return;
   paintDiamonds();
   g.innerHTML = TRAILS.map((t) => {
@@ -2607,7 +2567,7 @@ function startGame() {
   for (const c of coins) scene.remove(c.mesh); coins.length = 0;
   clearOrbs(); clearSpikes(); clearPowers(); state.xp = Q.has('lv') ? XP_AT[Math.max(0, Math.min(MAX_LEVEL, +Q.get('lv')) - 1)] : 0; state.level = Q.has('lv') ? Math.max(1, Math.min(MAX_LEVEL, +Q.get('lv'))) : 1;
   clearDrops();
-  state.boost = {}; state.shStep = -1; state.maxHp = 100; state.run = { mshield: 0, xp: 0, pet: 0 }; state.mShield = 0; // p30 run-only upgrades reset every run
+  state.boost = {}; state.shStep = -1; state.maxHp = 100; MT.equip('none'); state.run = { mshield: 0, xp: 0, pet: 0 }; state.mShield = 0; // p31 mounts are run-only; p30 run-only upgrades reset every run
   state.score = 0; state.wave = 0; state.hp = state.maxHp; state.shots = 0; state.kills = 0;
   state.coins = Q.has('coins') ? +Q.get('coins') : 0;
   state.upg = {}; state.slots = ['m9']; state.equipped = 'm9'; state.pending = null; state.shield = 0; state.shieldMax = 0; state.hitT = 99; state.emoting = false;
@@ -3047,6 +3007,7 @@ function renderShop(resetScroll) {
   if (isGun) renderGunTab(row);
   else if (shopTab === 'player') renderPlayerTab(row);
   else if (shopTab === 'shields') renderShieldTab(row);
+  else if (shopTab === 'mounts') renderMountsTab(row);
   renderSide(side);
   row.scrollTop = keep;
 }
@@ -3109,6 +3070,35 @@ function upgradeRows(id) {
   }).join('');
 }
 function renderSide(side) { side.innerHTML = ''; side.classList.add('hidden'); }
+// p31: MOUNTS tab in the wave shop — run-only coin purchases
+const HORSE_TAB_SVG = '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20l1.6-6.5C5.4 12.6 5 11 5.6 9.4 6.5 7 9 6 11.5 6.3L14 4l1 2.3 3.6 2.2c.9.6 1.4 1.6 1.4 2.6v.4c0 .7-.6 1.2-1.3 1l-2.4-.6-.6 2.7L17 20M9 20l.6-4.5" fill="none" stroke="#ffd36a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function renderMountsTab(row) {
+  const cur = MT.equipped(), stat = (lab, pct, val) => `<span>${lab}</span><i><s style="width:${pct}%"></s></i><em>${val}</em>`;
+  for (const m of MOUNTS) {
+    const mine = !!cur && cur.id === m.id, short = state.coins < m.price;
+    const c = document.createElement('div'); c.className = 'card wide wmcard' + (mine ? ' owned' : '');
+    c.style.setProperty('--mc', m.c);
+    const img = MT.thumbs[m.id];
+    const btn = mine ? '<button class="util" disabled>✓ YOURS THIS RUN</button>'
+      : `<button class="util" data-wm="${m.id}" ${short ? 'disabled' : ''}>${cur ? 'SWITCH  ' : 'BUY  '}${m.price} ${COIN_SVG}</button>`;
+    c.innerHTML = `<div class="wmprev">${img ? `<img alt="" src="${img}">` : HORSE_TAB_SVG}</div><b>${HORSE_TAB_SVG} ${m.name}</b>`
+      + `<div class="mstats">${stat('HP', MT.statPct(m, 'hp'), m.hp)}${stat('SPEED', MT.statPct(m, 'speed'), '×' + m.speed)}${stat('ARMOR', MT.statPct(m, 'dr'), Math.round(m.dr * 100) + '%')}</div>` + btn;
+    row.appendChild(c);
+  }
+  const note = document.createElement('div'); note.className = 'card wide wmnote';
+  note.innerHTML = `<b>THIS RUN ONLY</b><div class="meta">${cur ? 'Your mount: ' + cur.name + '. ' : ''}Use the MOUNT button during the wave to ride. Buying another mount replaces this one. Mounts reset when a new run starts.</div>`;
+  row.appendChild(note);
+  row.querySelectorAll('[data-wm]').forEach((b) => b.addEventListener('click', () => shopMount(b.dataset.wm)));
+  if (MOUNTS.some((m) => !MT.thumbs[m.id])) MT.renderThumbs(MOUNTS.map((m) => m.id)).then(() => { if (shopTab === 'mounts' && state.phase === 'shop') renderShop(); }).catch(() => {});
+}
+function shopMount(id) {
+  const m = MOUNT_BY_ID[id]; if (!m || state.phase !== 'shop' || state.coins < m.price) return;
+  const cur = MT.equipped(); if (cur && cur.id === id) return;
+  state.coins -= m.price; if (MT.mounted()) MT.dismount(true);
+  MT.buy(id); state.mShield = mountShieldMax();
+  AU.chime(); toast(`${HORSE_SVG} ${m.name} IS YOURS THIS RUN${cur ? ' · replaced ' + cur.name : ''}`);
+  renderShop(); updateHud(); mountUi(true);
+}
 function renderPlayerTab(row) {
   const hc = document.createElement('div'); hc.className = 'card wide';
   const canHp = state.hp < state.maxHp && state.coins >= 25;
@@ -3160,7 +3150,7 @@ function runUpgCard(k) {
   const U = RUN_UPG[k], t = runT(k), maxed = t >= U.tiers.length, nx = maxed ? null : U.tiers[t];
   const c = document.createElement('div'); c.className = 'card wide' + (t ? ' owned' : '');
   let hint = '';
-  if (k === 'mshield' && !MT.equipped()) hint = '<br><span class="runhint">' + HORSE_SVG + ' No mount equipped · buy one in the Shop › MOUNTS</span>';
+  if (k === 'mshield' && !MT.equipped()) hint = '<br><span class="runhint">' + HORSE_SVG + ' No mount bought yet · get one in the MOUNTS tab of this shop</span>';
   if (k === 'pet' && pet.id === 'none') hint = '<br><span class="runhint">' + RUN_ICON.pet + ' No pet equipped · equip one in Character Select</span>';
   c.innerHTML = `<b>${RUN_ICON[k]} ${U.name}</b><div class="pips">${U.tiers.map((_, i) => `<i class="${i < t ? 'on' : ''}"></i>`).join('')}<span>TIER ${t}/${U.tiers.length}</span></div>` +
     `<div class="meta">Now: ${t ? runUpgDesc(k, t) : 'none'}${maxed ? '' : '<br>Next: ' + runUpgDesc(k, t + 1)}${hint}</div>` +
@@ -5341,7 +5331,6 @@ function renderSpecLobby() {
   }).join('');
 }
 function refreshStartScreen() {
-  try { renderMountPick(); } catch (e) {}
   const mode = state.mode === 'arena' ? 'ARENA' : state.mode === 'volley' ? 'SLIME BALL' : 'WAVE MODE';
   const sm = $('startmode'); if (sm) sm.textContent = mode + '  ·  Tamaki : Slime Slayer';
   const vb = state.mode === 'volley', h1 = $('hint1'), h2 = $('hint2');
@@ -5467,7 +5456,7 @@ function showScreen(name) {
   if (name === 'modes') { renderArenaRecord(); paintVolleyRank(); paintModes(); }
   if (name === 'start') { const bb = document.querySelector('#start .backbtn'); if (bb) bb.dataset.back = prevScreen === 'modes' ? 'modes' : 'menu'; }
   if (name === 'dshop') openTrailShop();
-  if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); renderPetPick(); renderMountPick(); }
+  if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); renderPetPick(); }
   if (name === 'profile') renderProfile();
   if (name === 'spectate') renderSpecLobby();
 }

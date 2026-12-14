@@ -13,18 +13,20 @@ export const MOUNT_SCALE = 1.3;
 const SEAT_PAD = 0.4;
 const STAT_MAX = { hp: 260, speed: 1.6, dr: 0.35 };
 
-function loadData() {
-  let d = null; try { d = JSON.parse(localStorage.getItem('tamakiMounts') || 'null'); } catch (e) {}
-  d = d && typeof d === 'object' ? d : {};
-  const owned = Array.isArray(d.owned) ? d.owned.filter((id) => MOUNT_BY_ID[id]) : [];
-  const equipped = owned.includes(d.equipped) ? d.equipped : 'none';
-  return { owned, equipped };
-}
-
 export function createMounts(D) {
   const { scene, loadP, getPlayer, getCurChar, blob } = D;
-  const data = loadData();
-  const save = () => { try { localStorage.setItem('tamakiMounts', JSON.stringify(data)); } catch (e) {} };
+  // p31: mounts are bought in the wave shop for coins, for this run only
+  const data = { owned: [], equipped: 'none' };
+  // save migration: refund diamonds for mounts bought in the old diamond shop, once
+  const refund = (() => {
+    let raw = null; try { raw = localStorage.getItem('tamakiMounts'); } catch (e) { return 0; }
+    if (raw == null) return 0;
+    let d = null; try { d = JSON.parse(raw); } catch (e) {}
+    let n = 0;
+    if (d && typeof d === 'object' && !d.refunded && Array.isArray(d.owned)) for (const id of new Set(d.owned)) if (MOUNT_BY_ID[id]) n += MOUNT_BY_ID[id].price;
+    try { localStorage.setItem('tamakiMounts', JSON.stringify({ refunded: true, refund: n })); } catch (e) {}
+    return n;
+  })();
   const cache = {}, loading = {};
   // keep the hoof/root bones in place (the clips are authored in place, this just guards against drift)
   function stripDrift(clip) {
@@ -81,12 +83,13 @@ export function createMounts(D) {
   function resetRun() { if (S.mounted) dismount(true); S.down = false; S.hp = maxHp(); }
   function newWave() { S.down = false; S.hp = maxHp(); }
   function equip(id) {
-    if (id !== 'none' && !data.owned.includes(id)) return;
+    if (id !== 'none' && !MOUNT_BY_ID[id]) return;
     if (S.mounted) dismount(true);
-    data.equipped = id; save(); S.hp = maxHp(); S.down = false;
+    data.equipped = id; S.hp = maxHp(); S.down = false;
     if (id !== 'none') load(id);
   }
-  function buy(id) { if (!MOUNT_BY_ID[id] || data.owned.includes(id)) return; data.owned.push(id); data.equipped = id; save(); S.hp = maxHp(); S.down = false; load(id); }
+  // wave-shop purchase: equips it for this run (replacing any other mount)
+  function buy(id) { if (!MOUNT_BY_ID[id]) return; equip(id); }
   async function mount() {
     const def = equipped(); if (!def || S.mounted || S.down) return false;
     const m = await load(def.id); if (!m || S.mounted || data.equipped !== def.id) return false;
@@ -165,7 +168,7 @@ export function createMounts(D) {
     }
   }
   return {
-    MOUNTS, data, thumbs, renderThumbs, load, equip, buy, equipped,
+    MOUNTS, data, refund, thumbs, renderThumbs, load, equip, buy, equipped,
     mounted: () => S.mounted, down: () => S.down, hp: () => S.hp, maxHp,
     speedMult: () => (S.mounted ? equipped().speed : 1),
     mount, dismount, absorb, update, seat, resetRun, newWave,
