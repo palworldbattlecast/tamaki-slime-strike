@@ -955,6 +955,83 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 #start #cpanel #vprelineup{margin:0}
 @media (min-height:430px){#start #cpanel #hint1,#start #cpanel #hint2{display:block}#start #cpanel{gap:7px}}
 @media (max-height:345px){#start #cpanel{gap:4px;padding:7px 10px}#start #cpanel #chars button{min-height:26px}#start #cpanel #startbtn{min-height:38px;padding:6px 14px;font-size:16px}#start #cpanel #startmode{display:none}#cmode button{padding:6px 5px}}
+/* ===== p23: rendered mode-card art + inline SVG menu icons (no emoji) ===== */
+.mcard .mart .martimg{position:relative;z-index:1;width:auto;height:auto;max-width:90%;max-height:86%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.5));animation:logoFloat 3.6s ease-in-out infinite;pointer-events:none}
+.mi{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.2em}
+.dk i .mi{width:1em;height:1em;font-size:inherit}
+#cmode button .mi{margin-right:3px}
+/* ===== p23: premium diamond shop ===== */
+#dshpanel{display:flex;flex-direction:column;gap:6px;height:calc(var(--vvh,100dvh) - 22px - var(--st) - var(--sb));max-height:none}
+#dshtop{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding-left:104px;min-height:34px}
+#dshtop h1{margin:0;font-size:clamp(18px,5vh,26px);letter-spacing:.08em}
+#dshtags{display:flex;gap:5px;margin-left:6px}
+#dshtags .dtab{display:inline-flex;align-items:center;gap:4px;margin:0;padding:5px 11px;border-radius:999px;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);font-size:10.5px;opacity:.8;transition:background .25s,border-color .25s,box-shadow .25s,transform .2s,opacity .2s}
+#dshtags .dtab .mi{width:13px;height:13px}
+#dshtags .dtab.on{opacity:1;background:linear-gradient(135deg,#ff4fa3,#ff7a4f);border-color:#fff;box-shadow:0 0 0 2px rgba(255,79,163,.35),0 4px 16px rgba(255,79,163,.55);animation:dtabPop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes dtabPop{0%{transform:scale(.9)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
+#dshbal{position:relative;right:auto;top:auto;margin-left:auto;display:flex;align-items:center;gap:5px;overflow:hidden;padding:3px 12px;border-radius:999px;font-size:15px;color:#dffaff;border:1.5px solid rgba(143,243,255,.8);background:linear-gradient(180deg,rgba(20,50,80,.85),rgba(8,20,40,.9));box-shadow:0 0 14px rgba(77,232,255,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+#dshbal::after{content:"";position:absolute;top:-40%;left:-60%;width:40%;height:180%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:dshine 3.2s ease-in-out infinite}
+@keyframes dshine{0%{left:-60%}55%,100%{left:130%}}
+#dshbal.bump{animation:dbump .4s ease}
+@keyframes dbump{40%{transform:scale(1.14)}}
+#dhero{position:relative;flex:0 0 auto;height:clamp(62px,22vh,104px);border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);background:#1a1030;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.dhslide{position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:6px 14px 6px 10px;opacity:0;transform:translateX(18px);transition:opacity .55s ease,transform .55s ease;pointer-events:none;background:radial-gradient(ellipse at 18% 50%,var(--hc2),transparent 55%),linear-gradient(110deg,var(--hc1),#140a2a 80%)}
+.dhslide.on{opacity:1;transform:none;pointer-events:auto}
+.dhslide::before{content:"";position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.07) 0 8deg,transparent 8deg 18deg);animation:dhspin 40s linear infinite}
+@keyframes dhspin{to{transform:rotate(360deg)}}
+.dhprev{position:relative;flex:0 0 auto;height:100%;width:clamp(90px,22vw,190px);display:flex;align-items:center;justify-content:center}
+.dhprev img,.dhprev canvas{max-height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+.dhprev canvas{width:100%;height:100%}
+.dhprev img.gun{transform:rotate(-8deg) scale(1.15)}
+.dhtxt{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.dhkicker{font-size:9px;font-weight:900;letter-spacing:.22em;color:#ffe08a}
+.dhname{font-size:clamp(15px,4.6vh,24px);font-weight:900;letter-spacing:.04em;text-shadow:0 2px 0 rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dhsub{font-size:10px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dhcta{position:relative;flex:0 0 auto;display:flex;align-items:center;gap:6px}
+.dhdots{position:absolute;right:12px;bottom:5px;display:flex;gap:4px}
+.dhdots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35);transition:background .3s,width .3s}
+.dhdots i.on{background:#fff;width:14px;border-radius:4px}
+#dshgrid{flex:1 1 auto;min-height:0;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:4px 3px 6px;align-content:start;-webkit-overflow-scrolling:touch}
+#dshgrid .dcard{position:relative;gap:4px;padding:6px 6px 7px;border-radius:14px;border:1.5px solid var(--rc,#9fb0c8);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(10,6,26,.55));box-shadow:0 0 0 1px rgba(0,0,0,.25),0 6px 16px rgba(0,0,0,.35),0 0 14px var(--rg,transparent);transition:transform .18s ease,box-shadow .25s ease,border-color .25s;overflow:hidden;animation:dcardIn .32s ease backwards;animation-delay:calc(var(--i,0) * 22ms)}
+@keyframes dcardIn{from{opacity:0;transform:translateY(8px) scale(.97)}}
+#dshgrid .dcard::before{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,var(--rg2,rgba(255,255,255,.08)),transparent);pointer-events:none}
+#dshgrid .dcard.r-common{--rc:#9fb0c8;--rg:rgba(159,176,200,.18);--rg2:rgba(159,176,200,.16)}
+#dshgrid .dcard.r-rare{--rc:#3fa9ff;--rg:rgba(63,169,255,.38);--rg2:rgba(63,169,255,.22)}
+#dshgrid .dcard.r-epic{--rc:#c46bff;--rg:rgba(196,107,255,.45);--rg2:rgba(196,107,255,.26)}
+#dshgrid .dcard.r-legendary{--rc:#ffc93d;--rg:rgba(255,201,61,.55);--rg2:rgba(255,201,61,.28)}
+#dshgrid .dcard.on{border-color:#5dff9a;box-shadow:0 0 0 2px rgba(93,255,154,.45),0 0 18px rgba(93,255,154,.45);background:linear-gradient(180deg,rgba(93,255,154,.14),rgba(10,6,26,.55))}
+@media (hover:hover) and (pointer:fine){#dshgrid .dcard:hover{transform:translateY(-3px) scale(1.025);box-shadow:0 10px 22px rgba(0,0,0,.45),0 0 22px var(--rc)}}
+#dshgrid .dcard:active{transform:scale(.965)}
+#dshgrid .dcard canvas{width:100%;height:auto;aspect-ratio:168/96;border-radius:9px;background:rgba(6,4,18,.45)}
+#dshgrid .dcard .cprev{width:100%;height:auto;aspect-ratio:168/96;border-radius:9px}
+#dshgrid .dcard .cprev img{height:100%;width:auto;max-width:100%;object-fit:contain}
+#dshgrid .dcard b{font-size:10px;letter-spacing:.05em;position:relative}
+.rarlab{position:absolute;left:6px;top:6px;z-index:2;font-size:7px;font-weight:900;letter-spacing:.12em;padding:1px 5px;border-radius:6px;background:rgba(6,4,18,.7);color:var(--rc);border:1px solid var(--rc)}
+.dbadge{position:absolute;right:6px;top:6px;z-index:2;font-size:7.5px;font-weight:900;letter-spacing:.08em;padding:2px 6px;border-radius:999px}
+.dbadge.eq{background:linear-gradient(135deg,#5dff9a,#1fb86a);color:#04240f;box-shadow:0 0 8px rgba(93,255,154,.6)}
+.dbadge.own{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.5);color:#fff}
+#dshgrid .dbtn{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;border-width:1.5px;border-radius:999px;padding:4px 6px;transition:transform .15s,filter .15s,box-shadow .2s}
+#dshgrid .dbtn.buy{background:linear-gradient(180deg,#3fd0ff,#1f6fe0);box-shadow:0 3px 10px rgba(31,111,224,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+#dshgrid .dbtn.buy.short{background:rgba(255,255,255,.1);box-shadow:none}
+#dshgrid .dbtn .mi{width:12px;height:12px}
+#dfx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
+#dmodal{position:fixed;inset:0;z-index:55;display:flex;align-items:center;justify-content:center;background:rgba(6,3,18,.66);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:scrIn .2s ease}
+#dmodal.hidden{display:none!important}
+#dmcard{position:relative;width:min(300px,80vw);max-height:94vh;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 16px 12px;border-radius:18px;background:var(--glass);border:1.5px solid var(--rc,#fff);box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 26px var(--rg,transparent);animation:dmIn .28s cubic-bezier(.2,1.3,.4,1)}
+@keyframes dmIn{from{opacity:0;transform:scale(.85) translateY(10px)}}
+#dmclose{position:absolute;right:8px;top:6px;background:transparent;border:0;color:#fff;font-size:15px;opacity:.75}
+#dmrar{font-size:9px;font-weight:900;letter-spacing:.2em;color:var(--rc,#fff)}
+#dmprev{width:100%;height:clamp(70px,30vh,130px);display:flex;align-items:center;justify-content:center;border-radius:12px;background:radial-gradient(ellipse at 50% 60%,var(--rg2,rgba(255,255,255,.1)),rgba(6,4,18,.5))}
+#dmprev img,#dmprev canvas{max-width:100%;max-height:100%;object-fit:contain}
+#dmname{font-size:16px;letter-spacing:.06em}
+#dmsub{font-size:10px;opacity:.8}
+#dmprice{display:flex;align-items:center;gap:5px;font-weight:900;font-size:16px;color:#dffaff}
+#dmbal{font-size:10px;opacity:.75}
+#dmbal.short{color:#ff8a8a;opacity:1}
+.dmbtns{display:flex;gap:8px;width:100%;margin-top:4px}
+.dmbtns .dbtn{flex:1;padding:8px 6px;border-radius:12px;font-size:12px}
+.dmbtns .dbtn.buy{background:linear-gradient(135deg,#ff4fa3,#ff7a4f)}
+@media (max-height:345px){#dhero{height:58px}.dhsub{display:none}#dshgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#dshtop{min-height:28px}#dmprev{height:64px}}
 </style>
 </head>
 <body>
@@ -968,7 +1045,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
       <div class="pill" id="scorep"><small>SCORE</small><span id="score">0</span></div>
       <div class="pill" id="wavep"><small>WAVE</small><span id="wave">1</span></div>
       <div class="pill" id="coinp"><small>COINS</small><span id="coin">0</span></div>
-      <div class="pill" id="diap"><small>💎</small><span id="dia">0</span></div>
+      <div class="pill" id="diap"><small><svg class="mi dia" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4de8ff" stroke="#bff6ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 3l3 6h6l3-6M2 9h20M9 9l3 12 3-12" fill="none" stroke="#1b7fa8" stroke-width="1" stroke-linejoin="round"/></svg></small><span id="dia">0</span></div>
     </div>
   </div>
 </div>
@@ -1004,7 +1081,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
   <button class="backbtn" data-back="menu">◀ BACK</button>
   <div id="cspin" aria-label="Drag to spin the character"></div>
   <div id="cspinhint">◀ DRAG TO SPIN ▶</div>
-  <div id="cmode"><button id="cm-idle" type="button">🧍 IDLE</button><button id="cm-dance" type="button" class="on">💃 DANCE</button></div>
+  <div id="cmode"><button id="cm-idle" type="button"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7v7M12 9l-4 3M12 9l4 3M12 14l-2.5 7M12 14l2.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> IDLE</button><button id="cm-dance" type="button" class="on"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 7l-1.5 6M12.5 8.5L7 6M12.5 8.5L18 5M11.5 13l-4 7M11.5 13l5 3.5 1 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> DANCE</button></div>
   <div id="cpanel">
     <h1>CHOOSE YOUR FIGHTER</h1><h2 id="startmode">Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
     <div id="startsr"></div>
@@ -1046,7 +1123,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
   <div id="shophead">
     <h1>SHOP</h1>
     <div id="shoptimer">30</div>
-    <div id="shopcoins">🪙 <span id="shopcoin">0</span></div>
+    <div id="shopcoins"><svg class="mi coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#ffc93d" stroke="#a86a00" stroke-width="1.5"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="#ffe79a" stroke-width="1.6"/><path d="M12 7.5v9M9.8 9.6h3.3a1.6 1.6 0 0 1 0 3.2h-2.2a1.6 1.6 0 0 0 0 3.2h3.3" fill="none" stroke="#8a5400" stroke-width="1.4" stroke-linecap="round"/></svg> <span id="shopcoin">0</span></div>
   </div>
   <div id="shoptabs">
     <button data-tab="pistols" class="on">PISTOLS</button>
@@ -1057,8 +1134,8 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
     <button data-tab="snipers">SNIPERS</button>
     <button data-tab="launchers">LAUNCHERS</button>
     <button data-tab="experimental">EXPERIMENTAL</button>
-    <button data-tab="player" class="tx">⚡ PLAYER</button>
-    <button data-tab="shields" class="tx">🛡 SHIELDS</button>
+    <button data-tab="player" class="tx"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="#ffe066" stroke="#fff" stroke-width="1"/></svg> PLAYER</button>
+    <button data-tab="shields" class="tx"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" fill="#66ccff" stroke="#dff4ff" stroke-width="1.2" stroke-linejoin="round"/></svg> SHIELDS</button>
   </div>
   <div id="shopbody"><div id="shoprow"></div><div id="shopside" class="scrolly"></div></div>
   <div id="shopfoot"><div id="shopmsg"></div><button id="skip" class="btn">SKIP</button></div>
@@ -1075,38 +1152,44 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
   <div id="homefx" aria-hidden="true"></div>
   <div id="hometop">
     <button id="homeprof" class="hchip" data-go="profile"><i id="homeav">T</i><span><b id="homename">PLAYER</b><small id="homelv">BEST WAVE —</small></span></button>
-    <div class="hstats"><span class="hpill" id="homesr"></span><span class="hpill" id="homevb"></span><span class="hpill dia" id="homedia">💎 0</span></div>
+    <div class="hstats"><span class="hpill" id="homesr"></span><span class="hpill" id="homevb"></span><span class="hpill dia" id="homedia"><svg class="mi dia" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4de8ff" stroke="#bff6ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 3l3 6h6l3-6M2 9h20M9 9l3 12 3-12" fill="none" stroke="#1b7fa8" stroke-width="1" stroke-linejoin="round"/></svg> 0</span></div>
   </div>
   <section id="homeL">
     <h1 class="logo plogo"><span class="l1">TAMAKI :</span><span class="l2">SLIME SLAYER</span></h1>
     <div class="ptag">スライムスレイヤー <span>·</span> <b id="homechar">ANKO</b></div>
     <button id="playbtn" class="pbtn" data-go="modes"><span>▶ PLAY</span><small>CHOOSE A MODE</small></button>
-    <div id="homesub"><button class="sbtn" data-go="start"><i>🧑‍🎤</i>CHARACTERS</button><button class="sbtn shop" data-go="dshop"><i>💎</i>SHOP<em id="shoptilebal"></em></button></div>
+    <div id="homesub"><button class="sbtn" data-go="start"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i>CHARACTERS</button><button class="sbtn shop" data-go="dshop"><i><svg class="mi dia" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4de8ff" stroke="#bff6ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 3l3 6h6l3-6M2 9h20M9 9l3 12 3-12" fill="none" stroke="#1b7fa8" stroke-width="1" stroke-linejoin="round"/></svg></i>SHOP<em id="shoptilebal"></em></button></div>
   </section>
   <nav id="homedock">
-    <button class="dk" data-go="armory"><i>🔫</i><b>ARMORY</b></button>
-    <button class="dk" data-go="stage"><i>🪩</i><b>STAGE</b></button>
-    <button class="dk" data-go="stats"><i>📊</i><b>STATS</b></button>
-    <button class="dk" data-go="achievements"><i>🏆</i><b>AWARDS</b></button>
-    <button class="dk" data-go="spectate"><i>👁</i><b>SPECTATE</b></button>
-    <button class="dk" data-go="profile"><i>👤</i><b>PROFILE</b></button>
-    <button class="dk" data-go="settings"><i>⚙️</i><b>SETTINGS</b></button>
+    <button class="dk" data-go="armory"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h15l3 2v3h-5l-1.5 2.5H11L9.5 12H7v6H3.5L4 12H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 12h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>ARMORY</b></button>
+    <button class="dk" data-go="stage"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v3.5M4.5 13h15M12 5.5v15M6.7 7.7l10.6 10.6M17.3 7.7L6.7 18.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>STAGE</b></button>
+    <button class="dk" data-go="stats"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>STATS</b></button>
+    <button class="dk" data-go="achievements"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>AWARDS</b></button>
+    <button class="dk" data-go="spectate"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>SPECTATE</b></button>
+    <button class="dk" data-go="profile"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 21c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>PROFILE</b></button>
+    <button class="dk" data-go="settings"><i><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>SETTINGS</b></button>
   </nav>
 </div>
 <div id="mode-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="mshead"><h1>SELECT MODE</h1><div id="menumeta"><div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 XMAS</button></div><div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div></div></div>
+  <div class="mshead"><h1>SELECT MODE</h1><div id="menumeta"><div id="mappick"><span>MAP</span><button data-map="city">CITY</button><button data-map="xmas">XMAS</button></div><div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div></div></div>
   <div id="modecards">
-    <button class="mcard m-wave" data-mode="wave" data-go="start"><div class="mart"><i>🌊</i><s></s></div><b>WAVE</b><p>Hold the streets against endless slime waves. Level up, shop &amp; upgrade.</p><em id="mc-wave">BEST WAVE —</em></button>
-    <button class="mcard m-arena" data-mode="arena" data-go="start"><div class="mart"><i>⚔️</i><s></s></div><b>ARENA</b><p>10-player free-for-all. Grab guns from pads, top the board.</p><em id="mc-arena">—</em></button>
-    <button class="mcard m-vball" data-mode="volley" data-go="start"><div class="mart"><i>🏐</i><s></s></div><b>SLIME BALL</b><p>2v2 beach volley. Climb the Slime ranks.</p><em><span id="vrankbtn" class="vrank">LITTLE SLIME</span></em></button>
-    <button class="mcard m-stage" data-go="stage"><div class="mart"><i>🪩</i><s></s></div><b>STAGE</b><p>Pose and dance with every Guardian under the lights.</p><em>SHOWCASE</em></button>
-    <button class="mcard m-spec" data-go="spectate"><div class="mart"><i>👁</i><s></s></div><b>SPECTATE</b><p>Watch a live all-AI Arena match.</p><em>LIVE AI</em></button>
+    <button class="mcard m-wave" data-mode="wave" data-go="start"><div class="mart"><img class="martimg" alt="" src="art/mode_wave.webp" decoding="async"><s></s></div><b>WAVE</b><p>Hold the streets against endless slime waves. Level up, shop &amp; upgrade.</p><em id="mc-wave">BEST WAVE —</em></button>
+    <button class="mcard m-arena" data-mode="arena" data-go="start"><div class="mart"><img class="martimg" alt="" src="art/mode_arena.webp" decoding="async"><s></s></div><b>ARENA</b><p>10-player free-for-all. Grab guns from pads, top the board.</p><em id="mc-arena">—</em></button>
+    <button class="mcard m-vball" data-mode="volley" data-go="start"><div class="mart"><img class="martimg" alt="" src="art/mode_vball.webp" decoding="async"><s></s></div><b>SLIME BALL</b><p>2v2 beach volley. Climb the Slime ranks.</p><em><span id="vrankbtn" class="vrank">LITTLE SLIME</span></em></button>
+    <button class="mcard m-stage" data-go="stage"><div class="mart"><img class="martimg" alt="" src="art/mode_stage.webp" decoding="async"><s></s></div><b>STAGE</b><p>Pose and dance with every Guardian under the lights.</p><em>SHOWCASE</em></button>
+    <button class="mcard m-spec" data-go="spectate"><div class="mart"><img class="martimg" alt="" src="art/mode_spec.webp" decoding="async"><s></s></div><b>SPECTATE</b><p>Watch a live all-AI Arena match.</p><em>LIVE AI</em></button>
   </div>
 </div>
 <div id="dshop-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <div class="panel widepanel" id="dshpanel"><h1>SHOP <span class="dsub"><button id="dtabT" class="dtab on">TRAILS</button><button id="dtabP" class="dtab">PETS</button><button id="dtabC" class="dtab">COSTUMES</button></span></h1><div id="dshbal">💎 0</div><div id="dshgrid" class="scrolly"></div></div>
+  <div class="panel widepanel" id="dshpanel">
+    <div id="dshtop"><h1>SHOP</h1><span class="dsub" id="dshtags"><button id="dtabT" class="dtab on"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c4 0 5-10 9-10s4 6 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="13" r="2" fill="currentColor"/></svg>TRAILS</button><button id="dtabP" class="dtab"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 10L2 6l5 1.5M18.5 10L22 6l-5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="9.7" cy="12.5" r="1.2" fill="currentColor"/><circle cx="14.3" cy="12.5" r="1.2" fill="currentColor"/></svg>PETS</button><button id="dtabC" class="dtab"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l3 2 3-2 3 3-2.5 2.5L17 21H7l1.5-12.5L6 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>COSTUMES</button></span><div id="dshbal"><svg class="mi dia" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4de8ff" stroke="#bff6ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 3l3 6h6l3-6M2 9h20M9 9l3 12 3-12" fill="none" stroke="#1b7fa8" stroke-width="1" stroke-linejoin="round"/></svg> 0</div></div>
+    <div id="dhero"></div>
+    <div id="dshgrid" class="scrolly"></div>
+  </div>
+  <canvas id="dfx"></canvas>
+  <div id="dmodal" class="hidden"><div id="dmcard"><button id="dmclose" aria-label="Close">✕</button><div id="dmrar"></div><div id="dmprev"></div><b id="dmname"></b><div id="dmsub"></div><div id="dmprice"></div><div id="dmbal"></div><div class="dmbtns"><button id="dmcancel" class="dbtn eq">CANCEL</button><button id="dmok" class="dbtn buy">BUY</button></div></div></div>
 </div>
 <div id="profile-screen" class="menuscreen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>

@@ -1880,9 +1880,13 @@ function pickupDrop(d) {
 let diaBank = Math.max(0, Math.floor(+LS.get('tamakiDiamonds', 0)) || 0);
 const trailData = loadTrails();
 function addDiamonds(n) { diaBank += n; LS.set('tamakiDiamonds', diaBank); paintDiamonds(); updateHud(); }
+const DIA_SVG = '<svg class="mi dia" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4de8ff" stroke="#bff6ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 3l3 6h6l3-6M2 9h20M9 9l3 12 3-12" fill="none" stroke="#1b7fa8" stroke-width="1" stroke-linejoin="round"/></svg>';
+const LOCK_SVG = '<svg class="mi lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+const COIN_SVG = '<svg class="mi coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffc93d" stroke="#a86b00" stroke-width="1.6"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#a86b00" stroke-width="1.3"/></svg>';
+const DRESS_SVG = '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l3 2 3-2 2 3-2 1.5 3 12.5H6L9 7.5 7 6z" fill="#ff8ad0" stroke="#ffd6ee" stroke-width="1"/></svg>';
 function paintDiamonds() {
-  const h = $('homedia'); if (h) h.textContent = '💎 ' + diaBank;
-  const b = $('dshbal'); if (b) b.textContent = '💎 ' + diaBank;
+  const h = $('homedia'); if (h) h.innerHTML = DIA_SVG + ' ' + diaBank;
+  const b = $('dshbal'); if (b) b.innerHTML = DIA_SVG + ' ' + diaBank;
 }
 const DIA_RATE = { blue: 0.03, green: 0.035, pink: 0.035, white: 0.04, red: 0.04, yellow: 0.05, ink: 0.06, purple: 1 };
 const diamonds = [];
@@ -1916,7 +1920,7 @@ function tickDiamonds(dt, playing) {
     d.mesh.visible = d.life > 4 || Math.floor(d.t * 8) % 2 === 0;
     const dx = player.position.x - d.mesh.position.x, dz = player.position.z - d.mesh.position.z, dist = Math.hypot(dx, dz);
     if (playing && dist < 2.2) { d.mesh.position.x += (dx / Math.max(dist, 0.05)) * 4 * dt; d.mesh.position.z += (dz / Math.max(dist, 0.05)) * 4 * dt; }
-    if (playing && dist < 0.95) { scene.remove(d.mesh); diamonds.splice(i, 1); addDiamonds(1); AU.chime(); toast('<span style="color:#4deaff">💎</span> +1 DIAMOND'); const pe = $('diap'); if (pe) { pe.classList.remove('pop'); void pe.offsetWidth; pe.classList.add('pop'); } }
+    if (playing && dist < 0.95) { scene.remove(d.mesh); diamonds.splice(i, 1); addDiamonds(1); AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> +1 DIAMOND`); const pe = $('diap'); if (pe) { pe.classList.remove('pop'); void pe.offsetWidth; pe.classList.add('pop'); } }
     else if (d.life <= 0) { scene.remove(d.mesh); diamonds.splice(i, 1); }
   }
 }
@@ -1985,7 +1989,7 @@ function tickPet(dt) {
           scene.remove(it.mesh); arr.splice(i, 1);
           if (kind === 'c') { state.coins += it.val || 1; if (state.coins >= 1000) ach('rich'); updateHud(); AU.chime('coin'); }
           else if (kind === 'o') gainXp(1);
-          else { addDiamonds(1); AU.chime(); toast('<span style="color:#4deaff">💎</span> +1 DIAMOND'); }
+          else { addDiamonds(1); AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> +1 DIAMOND`); }
         }
       }
     }
@@ -2004,6 +2008,117 @@ function renderPetPick() {
   const nm = $('petname'); if (nm) nm.textContent = PET_BY_ID[petData.equipped].name;
 }
 let dsTab = 'trails', petPend = null, costPend = null;
+const rarName = (pr) => (!pr ? 'STARTER' : pr < 200 ? 'COMMON' : pr < 400 ? 'RARE' : pr < 1000 ? 'EPIC' : 'LEGENDARY');
+const rarCls = (pr) => 'r-' + rarName(pr).toLowerCase().replace('starter', 'common');
+const rarTag = (pr) => `<span class="rarlab">${rarName(pr)}</span>`;
+const ownBadge = (owned, eq) => (eq ? '<span class="dbadge eq">✓ EQUIPPED</span>' : owned ? '<span class="dbadge own">OWNED</span>' : '');
+// ---- p23 shop: hero banner, confirm modal, purchase burst ----
+let heroI = 0, heroT = 0, heroBuilt = false;
+const HEROES = [
+  { kind: 'cost', id: 'loftie:santa', tab: 'costumes', kicker: 'NEW COSTUME', sub: 'Loftie in a festive Santa dress', c1: '#8a1230', c2: '#ff5a6a' },
+  { kind: 'gun', id: 'm249', tab: null, kicker: 'NEW LMG · WAVE SHOP', sub: 'Big mag, high fire rate — unlock at level 11 in Wave', c1: '#5a3a10', c2: '#ffb13d' },
+  { kind: 'trail', id: 'peppermint', tab: 'trails', kicker: 'PREMIUM TRAIL', sub: 'Candy-cane stripes that follow every step', c1: '#7a0f24', c2: '#ff7a8a' },
+  { kind: 'cost', id: 'yumi:santa', tab: 'costumes', kicker: 'NEW COSTUME', sub: 'Yumi in a festive Santa dress', c1: '#6a1238', c2: '#ff7ab8' },
+  { kind: 'gun', id: 'pkm', tab: null, kicker: 'NEW LMG · WAVE SHOP', sub: 'Heavier hits than the M249 — unlock at level 12 in Wave', c1: '#3a2a14', c2: '#d9a441' },
+];
+function buildHero() {
+  const h = $('dhero'); if (!h) return;
+  h.innerHTML = HEROES.map((H, i) => {
+    let img = '', name = '', price = '', act = '';
+    if (H.kind === 'cost') { const c = COST_BY_ID[H.id]; name = `${CHAR_DEFS[c.char].name} · ${c.name}`; img = `<img alt="" data-hcost="${H.id}" src="${portraits['cos:' + H.id] || ''}">`; price = c.price; act = costOwned(H.id) ? '<span class="dbadge own" style="position:static">OWNED</span>' : `<button class="dbtn buy" data-hbuy="cost:${H.id}">${DIA_SVG} ${c.price}</button>`; }
+    else if (H.kind === 'trail') { const t = TRAIL_BY_ID[H.id]; name = t.name + ' TRAIL'; img = `<canvas width="220" height="110" data-htrail="${H.id}"></canvas>`; price = t.price; act = trailData.owned.includes(t.id) ? '<span class="dbadge own" style="position:static">OWNED</span>' : `<button class="dbtn buy" data-hbuy="trail:${H.id}">${DIA_SVG} ${t.price}</button>`; }
+    else { const w = WEAPON_DEFS[H.id]; name = w.name; img = `<img class="gun" alt="" src="${thumbs[H.id] || ''}">`; act = `<span class="dbadge own" style="position:static">${COIN_SVG} ${w.price} · LV ${gunLv(H.id)}</span>`; }
+    return `<div class="dhslide${i === heroI ? ' on' : ''}" style="--hc1:${H.c1};--hc2:${H.c2}"><div class="dhprev">${img}</div><div class="dhtxt"><span class="dhkicker">${H.kicker}</span><span class="dhname">${name}</span><span class="dhsub">${H.sub}</span></div><div class="dhcta">${act}</div></div>`;
+  }).join('') + `<div class="dhdots">${HEROES.map((_, i) => `<i class="${i === heroI ? 'on' : ''}"></i>`).join('')}</div>`;
+  heroBuilt = true;
+  h.querySelectorAll('[data-hbuy]').forEach((b) => b.addEventListener('click', () => { const [k, id] = b.dataset.hbuy.split(':'); AU.uiTap(); openBuyModal(k, id); }));
+  for (const H of HEROES) if (H.kind === 'cost' && !portraits['cos:' + H.id]) getCostume(H.id).then((ch) => { renderPortraits([['cos:' + H.id, ch]]); const im = h.querySelector(`[data-hcost="${H.id}"]`); if (im && portraits['cos:' + H.id]) im.src = portraits['cos:' + H.id]; }).catch(() => {});
+}
+function heroShow(i) {
+  const h = $('dhero'); if (!h) return; heroI = (i + HEROES.length) % HEROES.length;
+  h.querySelectorAll('.dhslide').forEach((el, k) => el.classList.toggle('on', k === heroI));
+  h.querySelectorAll('.dhdots i').forEach((el, k) => el.classList.toggle('on', k === heroI));
+}
+let modalItem = null;
+function itemInfo(kind, id) {
+  if (kind === 'trail') { const t = TRAIL_BY_ID[id]; return t && { kind, id, name: t.name + ' TRAIL', sub: t.premium ? 'Premium trail' : 'Trail', price: t.price, owned: trailData.owned.includes(id), d: t }; }
+  if (kind === 'pet') { const p = PET_BY_ID[id]; return p && { kind, id, name: p.name + ' PET', sub: 'Companion pet', price: p.price, owned: petData.owned.includes(id), d: p }; }
+  const c = COST_BY_ID[id]; return c && { kind, id, name: `${CHAR_DEFS[c.char].name} · ${c.name}`, sub: 'Costume', price: c.price, owned: costOwned(id), d: c };
+}
+function previewInto(el, it) {
+  el.innerHTML = '';
+  if (it.kind === 'cost') { const src = portraits['cos:' + it.id]; if (src) el.innerHTML = `<img alt="" src="${src}">`; else getCostume(it.id).then((ch) => { renderPortraits([['cos:' + it.id, ch]]); if (portraits['cos:' + it.id]) el.innerHTML = `<img alt="" src="${portraits['cos:' + it.id]}">`; }).catch(() => {}); return null; }
+  const cv = document.createElement('canvas'); cv.width = 260; cv.height = 130; el.appendChild(cv);
+  return { c: cv, g: cv.getContext('2d'), d: it.d, pet: it.kind === 'pet' };
+}
+let modalPrev = null;
+function openBuyModal(kind, id) {
+  const it = itemInfo(kind, id); if (!it || it.owned) return;
+  modalItem = it; modalPrev = previewInto($('dmprev'), it);
+  const rn = rarName(it.price), card = $('dmcard');
+  card.className = rarCls(it.price); $('dmrar').textContent = rn;
+  $('dmname').textContent = it.name; $('dmsub').textContent = it.sub;
+  $('dmprice').innerHTML = `${DIA_SVG} ${it.price}`;
+  const short = diaBank < it.price;
+  $('dmbal').textContent = short ? `Not enough diamonds · you have ${diaBank}` : `Balance after purchase: ${diaBank - it.price}`;
+  $('dmbal').classList.toggle('short', short);
+  const ok = $('dmok'); ok.disabled = short; ok.innerHTML = short ? 'NOT ENOUGH' : `BUY · ${DIA_SVG} ${it.price}`;
+  $('dmodal').classList.remove('hidden');
+}
+function closeBuyModal() { $('dmodal').classList.add('hidden'); modalItem = null; modalPrev = null; }
+function confirmBuyModal() {
+  const it = modalItem; if (!it || diaBank < it.price) return;
+  closeBuyModal();
+  if (it.kind === 'trail') { trailPend = it.id; const b = document.querySelector(`#dshgrid [data-buy="${it.id}"]`); if (b) b.click(); else { trailPend = null; } }
+  else if (it.kind === 'pet') { petPend = it.id; const b = document.querySelector(`#dshgrid [data-pbuy="${it.id}"]`); if (b) b.click(); else petPend = null; }
+  else { costPend = it.id; const b = document.querySelector(`#dshgrid [data-cbuy="${it.id}"]`); if (b) b.click(); else costPend = null; }
+  if (heroBuilt) buildHero();
+}
+// capture-phase: a buy tap opens the confirm modal instead of the old two-tap confirm
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('#dshgrid [data-buy],#dshgrid [data-pbuy],#dshgrid [data-cbuy]');
+  if (!b || b.disabled) return;
+  const kind = b.dataset.buy ? 'trail' : b.dataset.pbuy ? 'pet' : 'cost';
+  const id = b.dataset.buy || b.dataset.pbuy || b.dataset.cbuy;
+  const pend = kind === 'trail' ? trailPend === id : kind === 'pet' ? petPend === id : costPend === id;
+  if (pend) return; // confirmed by the modal: let the original handler complete the purchase
+  e.stopImmediatePropagation(); e.preventDefault(); AU.uiTap(); openBuyModal(kind, id);
+}, true);
+$('dmok').addEventListener('click', () => { AU.uiTap(); confirmBuyModal(); });
+$('dmcancel').addEventListener('click', () => { AU.uiTap(); closeBuyModal(); });
+$('dmclose').addEventListener('click', () => { AU.uiTap(); closeBuyModal(); });
+$('dmodal').addEventListener('click', (e) => { if (e.target.id === 'dmodal') closeBuyModal(); });
+// particle burst (one 2D canvas, pooled particles, runs only while particles live)
+const dfx = { cv: $('dfx'), g: null, ps: [], raf: 0, last: 0 };
+function shopCelebrate() {
+  try { AU.purchaseFx(); } catch (e) {}
+  const cv = dfx.cv; if (!cv) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; dfx.g = cv.getContext('2d'); dfx.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const m = $('dmodal'); const cx = innerWidth / 2, cy = innerHeight * 0.48;
+  const cols = ['#ffd24a', '#ff4fa3', '#4de8ff', '#ffffff', '#9dff7a', '#c46bff'];
+  for (let i = 0; i < 70; i++) { const a = Math.random() * 6.283, sp = 120 + Math.random() * 320; dfx.ps.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0.9 + Math.random() * 0.6, max: 1.5, c: cols[i % cols.length], r: 2 + Math.random() * 3.5, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 12, star: i % 3 === 0 }); }
+  const bal = $('dshbal'); if (bal) { bal.classList.remove('bump'); void bal.offsetWidth; bal.classList.add('bump'); }
+  if (!dfx.raf) { dfx.last = performance.now(); dfx.raf = requestAnimationFrame(dfxTick); }
+}
+function dfxTick(now) {
+  const dt = Math.min(0.05, (now - dfx.last) / 1000); dfx.last = now; const g = dfx.g;
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  for (let i = dfx.ps.length - 1; i >= 0; i--) {
+    const p = dfx.ps[i]; p.life -= dt; if (p.life <= 0) { dfx.ps.splice(i, 1); continue; }
+    p.vy += 520 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    g.globalAlpha = Math.min(1, p.life / 0.5); g.fillStyle = p.c;
+    g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+    if (p.star) { g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, rr = k % 2 ? p.r * 0.45 : p.r * 1.6; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); }
+    else g.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2);
+    g.restore();
+  }
+  g.globalAlpha = 1;
+  if (dfx.ps.length) dfx.raf = requestAnimationFrame(dfxTick); else { dfx.raf = 0; g.clearRect(0, 0, innerWidth, innerHeight); }
+}
+function decorateShopGrid() {
+  const g = $('dshgrid'); if (!g) return;
+  [...g.children].forEach((c, i) => c.style.setProperty('--i', i));
+}
 async function getCostume(id) {
   if (costPrep[id]) return costPrep[id];
   const c = COST_BY_ID[id];
@@ -2036,7 +2151,7 @@ function renderCostPick() {
   const eq = costEquipped(ch);
   $('costrow').innerHTML = list.map((c) => {
     const own = costOwned(c.id);
-    return `<button class="tsw${c.id === eq ? ' on' : ''}${own ? '' : ' lock'}" data-cost="${c.id}" title="${c.name}" style="background:radial-gradient(circle at 35% 30%,#fff 0,${c.c} 60%)">${own ? '' : '🔒'}</button>`;
+    return `<button class="tsw${c.id === eq ? ' on' : ''}${own ? '' : ' lock'}" data-cost="${c.id}" title="${c.name}" style="background:radial-gradient(circle at 35% 30%,#fff 0,${c.c} 60%)">${own ? '' : LOCK_SVG}</button>`;
   }).join('');
   $('costname').textContent = COST_BY_ID[eq].name;
   $('costrow').querySelectorAll('[data-cost]').forEach((b) => b.addEventListener('click', () => {
@@ -2051,10 +2166,10 @@ function renderCostShop() {
     const owned = costOwned(c.id), eq = costEquipped(c.char) === c.id, short = !owned && diaBank < c.price;
     const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
       : owned ? `<button class="dbtn own" data-ceq="${c.id}">EQUIP</button>`
-      : costPend === c.id ? `<button class="dbtn conf" data-cbuy="${c.id}">CONFIRM? 💎${c.price}</button>`
-      : `<button class="dbtn buy${short ? ' short' : ''}" data-cbuy="${c.id}" ${short ? 'disabled' : ''}>💎 ${c.price}</button>`;
+      : costPend === c.id ? `<button class="dbtn conf" data-cbuy="${c.id}">CONFIRM? ${c.price}</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-cbuy="${c.id}" ${short ? 'disabled' : ''}>${DIA_SVG} ${c.price}</button>`;
     const img = portraits['cos:' + c.id] || (eq ? portraits[c.char] : '');
-    return `<div class="dcard cost${eq ? ' on' : ''}"><div class="cprev" style="--c:${c.c}">${img ? `<img alt="" src="${img}">` : '<span>👗</span>'}</div><b>${CHAR_DEFS[c.char].name} · ${c.name}</b>${btn}</div>`;
+    return `<div class="dcard cost${eq ? ' on' : ''} ${rarCls(c.price)}" data-rar="${rarName(c.price)}">${rarTag(c.price)}${ownBadge(owned, eq)}<div class="cprev" style="--c:${c.c}">${img ? `<img alt="" src="${img}">` : '<span>${DRESS_SVG}</span>'}</div><b>${CHAR_DEFS[c.char].name} · ${c.name}</b>${btn}</div>`;
   }).join('');
   g.querySelectorAll('[data-ceq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipCostume(b.dataset.ceq); }));
   g.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => {
@@ -2063,7 +2178,7 @@ function renderCostShop() {
     costPend = null;
     if (diaBank < c.price) { renderCostShop(); return; }
     diaBank -= c.price; LS.set('tamakiDiamonds', diaBank); costData.owned.push(c.id); saveCostumes();
-    AU.chime(); toast(`<span style="color:#4deaff">💎</span> ${CHAR_DEFS[c.char].name} ${c.name} UNLOCKED`); paintDiamonds();
+    AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> ${CHAR_DEFS[c.char].name} ${c.name} UNLOCKED`); paintDiamonds(); shopCelebrate();
     equipCostume(c.id);
   }));
   // lazy-load previews for costumes not yet rendered
@@ -2078,10 +2193,10 @@ function renderPetShop() {
     const owned = petData.owned.includes(p.id), eq = petData.equipped === p.id, short = !owned && diaBank < p.price;
     const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
       : owned ? `<button class="dbtn own" data-peq="${p.id}">EQUIP</button>`
-      : petPend === p.id ? `<button class="dbtn conf" data-pbuy="${p.id}">CONFIRM? 💎${p.price}</button>`
-      : `<button class="dbtn buy${short ? ' short' : ''}" data-pbuy="${p.id}" ${short ? 'disabled' : ''}>💎 ${p.price}</button>`;
-    return `<div class="dcard${eq ? ' on' : ''}"><canvas width="168" height="76" data-pp="${p.id}"></canvas><b>${p.name} PET</b>${btn}</div>`;
-  }).join('') + `<div class="dcard"><canvas width="168" height="76" data-pp="none"></canvas><b>NO PET</b>${petData.equipped === 'none' ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>' : '<button class="dbtn own" data-peq="none">EQUIP</button>'}</div>`;
+      : petPend === p.id ? `<button class="dbtn conf" data-pbuy="${p.id}">CONFIRM? ${p.price}</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-pbuy="${p.id}" ${short ? 'disabled' : ''}>${DIA_SVG} ${p.price}</button>`;
+    return `<div class="dcard${eq ? ' on' : ''} ${rarCls(p.price)}" data-rar="${rarName(p.price)}">${rarTag(p.price)}${ownBadge(owned, eq)}<canvas width="168" height="96" data-pp="${p.id}"></canvas><b>${p.name} PET</b>${btn}</div>`;
+  }).join('') + `<div class="dcard r-common"><canvas width="168" height="96" data-pp="none"></canvas><b>NO PET</b>${petData.equipped === 'none' ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>' : '<button class="dbtn own" data-peq="none">EQUIP</button>'}</div>`;
   shopCvs = [...g.querySelectorAll('canvas[data-pp]')].map((c) => ({ c, g: c.getContext('2d'), d: PET_BY_ID[c.dataset.pp], pet: true }));
   g.querySelectorAll('[data-peq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipPet(b.dataset.peq); }));
   g.querySelectorAll('[data-pbuy]').forEach((b) => b.addEventListener('click', () => {
@@ -2090,7 +2205,7 @@ function renderPetShop() {
     petPend = null;
     if (diaBank < p.price) { renderPetShop(); return; }
     diaBank -= p.price; LS.set('tamakiDiamonds', diaBank); petData.owned.push(p.id); petData.equipped = p.id; savePets(petData); setPet(p.id);
-    AU.chime(); toast(`<span style="color:#4deaff">💎</span> ${p.name} PET UNLOCKED`); paintDiamonds(); renderPetShop(); renderPetPick();
+    AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> ${p.name} PET UNLOCKED`); paintDiamonds(); renderPetShop(); renderPetPick(); shopCelebrate();
   }));
 }
 function setShopTab(t) {
@@ -2119,9 +2234,9 @@ function renderTrailShop() {
     const owned = trailData.owned.includes(t.id), eq = trailData.equipped === t.id, short = !owned && diaBank < t.price;
     const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
       : owned ? `<button class="dbtn own" data-eq="${t.id}">EQUIP</button>`
-      : trailPend === t.id ? `<button class="dbtn conf" data-buy="${t.id}">CONFIRM? 💎${t.price}</button>`
-      : `<button class="dbtn buy${short ? ' short' : ''}" data-buy="${t.id}" ${short ? 'disabled' : ''}>💎 ${t.price}</button>`;
-    return `<div class="dcard${t.premium ? ' prem' : ''}${eq ? ' on' : ''}"><canvas width="168" height="76" data-pv="${t.id}"></canvas><b>${t.name}${t.premium ? ' ★' : ''}</b>${btn}</div>`;
+      : trailPend === t.id ? `<button class="dbtn conf" data-buy="${t.id}">CONFIRM? ${t.price}</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-buy="${t.id}" ${short ? 'disabled' : ''}>${DIA_SVG} ${t.price}</button>`;
+    return `<div class="dcard${t.premium ? ' prem' : ''}${eq ? ' on' : ''} ${rarCls(t.price)}" data-rar="${rarName(t.price)}">${rarTag(t.price)}${ownBadge(owned, eq)}<canvas width="168" height="96" data-pv="${t.id}"></canvas><b>${t.name}${t.premium ? ' ★' : ''}</b>${btn}</div>`;
   }).join('');
   shopCvs = [...g.querySelectorAll('canvas[data-pv]')].map((c) => ({ c, g: c.getContext('2d'), d: TRAIL_BY_ID[c.dataset.pv] }));
   g.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipTrail(b.dataset.eq); }));
@@ -2131,16 +2246,20 @@ function renderTrailShop() {
     trailPend = null;
     if (diaBank < t.price) { renderTrailShop(); return; }
     diaBank -= t.price; LS.set('tamakiDiamonds', diaBank); trailData.owned.push(t.id); trailData.equipped = t.id; saveTrails(trailData); trailSys.setTrail(t.id);
-    AU.chime(); toast(`<span style="color:#4deaff">💎</span> ${t.name} TRAIL UNLOCKED`); paintDiamonds(); renderTrailShop(); renderTrailPick();
+    AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> ${t.name} TRAIL UNLOCKED`); paintDiamonds(); renderTrailShop(); renderTrailPick(); shopCelebrate();
   }));
 }
 function shopLoop(now) {
   shopRaf = 0; if (curScreen !== 'dshop') return;
   const t = now / 1000;
-  for (const s of shopCvs) { if (s.pet) drawPetPreview(s.g, s.d, t, 168, 76); else drawTrailPreview(s.g, s.d, t, 168, 76); }
+  decorateShopGrid();
+  for (const s of shopCvs) { if (s.pet) drawPetPreview(s.g, s.d, t, s.c.width, s.c.height); else drawTrailPreview(s.g, s.d, t, s.c.width, s.c.height); }
+  const hc = $('dhero') && $('dhero').querySelector('canvas[data-htrail]'); if (hc && hc.closest('.dhslide').classList.contains('on')) drawTrailPreview(hc.getContext('2d'), TRAIL_BY_ID[hc.dataset.htrail], t, 220, 110);
+  if (modalPrev && modalPrev.g) { if (modalPrev.pet) drawPetPreview(modalPrev.g, modalPrev.d, t, 260, 130); else drawTrailPreview(modalPrev.g, modalPrev.d, t, 260, 130); }
+  heroT += 1 / 60; if (heroT > 4.5) { heroT = 0; heroShow(heroI + 1); }
   shopRaf = requestAnimationFrame(shopLoop);
 }
-function openTrailShop() { trailPend = null; petPend = null; costPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
+function openTrailShop() { buildHero(); trailPend = null; petPend = null; costPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
 function clearDrops() { for (const d of drops) { scene.remove(d.mesh); scene.remove(d.glow); } drops.length = 0; for (const d of diamonds) scene.remove(d.mesh); diamonds.length = 0; }
 window.__drop = (kind) => { const a = Math.random() * 6.28; spawnDrop({ x: player.position.x + Math.cos(a) * 2.2, z: player.position.z + Math.sin(a) * 2.2 }, kind); };
 
@@ -2622,7 +2741,7 @@ function renderShop(resetScroll) {
   row.innerHTML = '';
   const isGun = GUN_TABS.includes(shopTab);
   row.classList.toggle('guns', isGun);
-  $('shopmsg').textContent = (state.waveBonus ? 'Wave ' + state.wave + ' clear bonus +' + state.waveBonus + ' 🪙 · ' : '') +
+  $('shopmsg').innerHTML = (state.waveBonus ? 'Wave ' + state.wave + ' clear bonus +' + state.waveBonus + ' ' + COIN_SVG + ' · ' : '') +
     'LV ' + state.level + ' · ' + (state.slots.length >= MAX_SLOTS ? 'Four guns max · a 5th replaces your equipped ' + WEAPON_DEFS[state.equipped].name : 'Carrying ' + state.slots.length + ' / ' + MAX_SLOTS + ' guns');
   if (isGun) renderGunTab(row);
   else if (shopTab === 'player') renderPlayerTab(row);
@@ -2646,7 +2765,7 @@ function renderGunTab(row) {
     if (!owned) {
       const full = state.slots.length >= MAX_SLOTS;
       const lab = confirmId === id ? 'TAP AGAIN: REPLACE ' + WEAPON_DEFS[state.equipped].name : (base.price === 0 ? 'TAKE' : 'BUY  ' + base.price) + (full ? ' ⇄ ' + WEAPON_DEFS[state.equipped].name : '');
-      btn = state.level < gunLv(id) ? `<button class="gbtn lock" disabled>🔒 LV ${gunLv(id)}</button>` : `<button class="gbtn buy" data-buy="${id}" ${base.price > state.coins ? 'disabled' : ''}>${lab}</button>`;
+      btn = state.level < gunLv(id) ? `<button class="gbtn lock" disabled>${LOCK_SVG} LV ${gunLv(id)}</button>` : `<button class="gbtn buy" data-buy="${id}" ${base.price > state.coins ? 'disabled' : ''}>${lab}</button>`;
     } else if (!base.infinite) btn = `<button class="gbtn ammo" data-ammo="${id}" ${state.coins < base.ammoPrice ? 'disabled' : ''}>AMMO +${base.ammoPack} · ${base.ammoPrice}</button>`;
     else btn = `<button class="gbtn" disabled>OWNED · ∞ AMMO</button>`;
     card.innerHTML =
@@ -2670,9 +2789,9 @@ function upgradeRows(id) {
     const has = !!got[i], prevOk = i === 0 || !!got[i - 1], pr = upgPrice(id, i);
     let btn, cls = '';
     if (has) { btn = `<button class="gub done" disabled>✓ OWNED</button>`; cls = 'has'; }
-    else if (state.level < upgLv(id, i)) { btn = `<button class="gub lock" disabled>🔒 LV ${upgLv(id, i)}</button>`; cls = 'locked'; }
-    else if (!owned) { btn = `<button class="gub lock" disabled>🔒 ${pr}</button>`; cls = 'locked'; }
-    else if (!prevOk) { btn = `<button class="gub lock" disabled>🔒 TIER ${['I', 'II'][i - 1]}</button>`; cls = 'locked'; }
+    else if (state.level < upgLv(id, i)) { btn = `<button class="gub lock" disabled>${LOCK_SVG} LV ${upgLv(id, i)}</button>`; cls = 'locked'; }
+    else if (!owned) { btn = `<button class="gub lock" disabled>${LOCK_SVG} ${pr}</button>`; cls = 'locked'; }
+    else if (!prevOk) { btn = `<button class="gub lock" disabled>${LOCK_SVG} TIER ${['I', 'II'][i - 1]}</button>`; cls = 'locked'; }
     else btn = `<button class="gub" data-upg="${id}" data-tier="${i}" ${state.coins < pr ? 'disabled' : ''}>BUY ${pr}</button>`;
     const a = ws(id), b = wsWith(id, i), ch = [];
     if (b.dmg !== a.dmg) ch.push('DMG ' + fmt(a.dmg * dmgMult()) + '→' + fmt(b.dmg * dmgMult()));
@@ -2712,7 +2831,7 @@ function renderShieldTab(row) {
     c.style.setProperty('--shc', st.css);
     const fx = st.burn ? 'Absorbs ' + st.max + ' dmg · pushes slimes back · burns slimes near you' : st.push ? 'Absorbs ' + st.max + ' dmg · auto-pushes nearby slimes back' + (st.push.dmg ? ' harder & more often' : '') : 'Absorbs ' + st.max + ' damage · recharges after 4s';
     c.innerHTML = `<b><span class="dot"></span>${st.name}</b><div class="meta">STEP ${i + 1} / ${SHIELD_STEPS.length}<br>${fx}</div>` +
-      `<button class="util" data-shstep="${i}" ${!next || state.coins < st.price ? 'disabled' : ''}>${has ? (state.shStep === i ? '✓ ACTIVE' : '✓ DONE') : next ? 'UPGRADE  ' + st.price : '🔒 LOCKED'}</button>`;
+      `<button class="util" data-shstep="${i}" ${!next || state.coins < st.price ? 'disabled' : ''}>${has ? (state.shStep === i ? '✓ ACTIVE' : '✓ DONE') : next ? 'UPGRADE  ' + st.price : LOCK_SVG + ' LOCKED'}</button>`;
     row.appendChild(c);
   });
   const rp = 20 + state.wave * 2;
@@ -4836,7 +4955,7 @@ function renderProfile() {
     const b = document.createElement('button');
     b.className = 'ncpick ncard-' + c.id + (profile.card === c.id ? ' on' : '') + (un ? '' : ' lock');
     const a = c.ach && ACH.find((x) => x[0] === c.ach);
-    b.textContent = un ? c.name : '🔒 ' + (a ? a[1] : c.name);
+    b.innerHTML = un ? c.name : LOCK_SVG + ' ' + (a ? a[1] : c.name);
     b.addEventListener('click', () => { if (!un) return; profile.card = c.id; saveProfile(); AU.uiTap(); renderProfile(); });
     row.appendChild(b);
   }
@@ -5059,7 +5178,7 @@ function skinRowsHtml(id, show) {
   return Object.keys(SKINS).map((k) => {
     const S = SKINS[k], un = skinUnlocked(id, k), eq = skinOf(id) === k, req = SKIN_KILLS[k] || 0;
     const pct = Math.min(100, (kills / Math.max(1, req)) * 100);
-    const right = eq ? '<button class="skb eq" disabled>✓ EQUIPPED</button>' : un ? `<button class="skb" data-skeq="${k}" data-gun="${id}">EQUIP</button>` : `<span class="skreq">🔒 ${kills}/${req}</span>`;
+    const right = eq ? '<button class="skb eq" disabled>✓ EQUIPPED</button>' : un ? `<button class="skb" data-skeq="${k}" data-gun="${id}">EQUIP</button>` : `<span class="skreq">${LOCK_SVG} ${kills}/${req}</span>`;
     let note;
     if (un) note = '<small>' + (k === 'christmas' ? 'Holiday gift' : (req ? 'Unlocked' : 'Base finish')) + '</small>';
     else if (k === 'christmas') note = `<small>Holiday skin · or slay ${req}</small><div class="skbar"><i style="width:${pct}%"></i></div>`;
@@ -5093,7 +5212,7 @@ function renderArmory() {
   const id = viewer.id, kills = wKills[id] || 0;
   const show = viewer.preview && SKINS[viewer.preview] ? viewer.preview : skinOf(id);
   setViewerGun(id, show);
-  $('vhint').textContent = skinUnlocked(id, show) ? '◀ drag to spin ▶' : '🔒 PREVIEW: ' + SKINS[show].name + ' · drag to spin';
+  $('vhint').innerHTML = skinUnlocked(id, show) ? '◀ drag to spin ▶' : LOCK_SVG + ' PREVIEW: ' + SKINS[show].name + ' · drag to spin';
   $('vname').innerHTML = `${WEAPON_DEFS[id].name} <small class="slain">${thumbs.slime ? `<img class="slimeico" alt="" src="${thumbs.slime}">` : ''} ${kills} slain</small>`;
   const ci = CLASS_INFO[AMMO_CLASS[id]];
   $('vinfo').innerHTML = `<div class="st"><span>CLASS</span><b style="color:${ci.color}">${ci.name}</b></div><div class="st"><span>EQUIPPED</span><b>${SKINS[skinOf(id)].name}</b></div>`;

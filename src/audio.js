@@ -294,6 +294,14 @@ export function chime(kind = 'buy') {
   tone(t0, 'triangle', 988, 988, 0.12, 0.22); tone(t0 + 0.08, 'triangle', 1319, 1319, 0.22, 0.22); tone(t0 + 0.08, 'sine', 2637, 2637, 0.18, 0.05);
   track(0.3);
 }
+export function purchaseFx() { // shop purchase: coin sparkle + rising major arpeggio + shimmer
+  if (!ok('purchase', 0.2)) return;
+  const t0 = ctx.currentTime;
+  [784, 988, 1175, 1568].forEach((f, i) => { tone(t0 + i * 0.07, 'triangle', f, f, 0.22, 0.2); tone(t0 + i * 0.07, 'sine', f * 2, f * 2, 0.16, 0.06); });
+  tone(t0 + 0.28, 'sine', 2093, 2093, 0.5, 0.08, 0.01);
+  noise(t0, 0.5, 0.12, 'highpass', 5000, 0.7, 0.45);
+  track(0.8);
+}
 export function uiSwish() {
   if (!ok('swish', 0.12)) return;
   const t0 = ctx.currentTime; noise(t0, 0.16, 0.06, 'bandpass', 1400, 1.4, 0.14, 3800); tone(t0, 'sine', 520, 880, 0.12, 0.035); track(0.18);
