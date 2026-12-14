@@ -198,6 +198,27 @@ const SKINS = {
   christmas: { name: 'CHRISTMAS', css: 'repeating-linear-gradient(135deg,#c41e3a 0 8px,#f4f0e6 8px 16px,#1f8a3b 16px 24px,#f4f0e6 24px 32px)' },
   gold: { name: 'GOLD', css: 'linear-gradient(135deg,#fff2a8,#ffc83d 45%,#a8741a)' },
   galaxy: { name: 'GALAXY', css: 'radial-gradient(circle at 30% 30%,#ff8af0,#6a2bd8 40%,#0b0628 80%)' },
+  // p25: plain solid colors
+  solidred: { name: 'RED', css: '#e0202a' },
+  solidorange: { name: 'ORANGE', css: '#ff8a1a' },
+  solidyellow: { name: 'YELLOW', css: '#ffd21f' },
+  solidlime: { name: 'LIME', css: '#8ee020' },
+  solidteal: { name: 'TEAL', css: '#12a89a' },
+  solidsky: { name: 'SKY BLUE', css: '#5cc8ff' },
+  solidnavy: { name: 'NAVY', css: '#1b2a6b' },
+  solidpurple: { name: 'PURPLE', css: '#8a3fd6' },
+  solidpink: { name: 'PINK', css: '#ff8ac4' },
+  solidwhite: { name: 'WHITE', css: '#f4f4f4' },
+  solidblack: { name: 'BLACK', css: '#050505' },
+  solidgray: { name: 'GRAY', css: '#8a8f96' },
+  solidgoldtan: { name: 'GOLD-TAN', css: '#c9a35a' },
+  // p25: animal prints in natural colors
+  zebra: { name: 'ZEBRA', css: 'repeating-linear-gradient(100deg,#f6f6f4 0 7px,#111 7px 11px,#f6f6f4 11px 15px,#1a1a1a 15px 18px)' },
+  cow: { name: 'COW', css: 'radial-gradient(ellipse at 30% 35%,#141414 0 22%,transparent 23%),radial-gradient(ellipse at 75% 70%,#141414 0 26%,transparent 27%),#f7f7f5' },
+  cheetah: { name: 'CHEETAH', css: 'radial-gradient(circle at 25% 30%,#111 0 9%,transparent 10%),radial-gradient(circle at 70% 55%,#111 0 8%,transparent 9%),radial-gradient(circle at 45% 85%,#111 0 9%,transparent 10%),#d9a441' },
+  // p25: animated skins
+  kaleido: { name: 'KALEIDOSCOPE', css: 'conic-gradient(from 0deg,#ff3d8a,#ffd23d,#3dffb0,#3da0ff,#b03dff,#ff3d8a)' },
+  snowfall: { name: 'SNOWFALL', css: 'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(circle at 70% 60%,#fff 0 5%,transparent 6%),radial-gradient(circle at 45% 85%,#fff 0 6%,transparent 7%),linear-gradient(160deg,#bfe6ff,#5aa6e0)' },
 };
 const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -611,7 +632,7 @@ function animSkinMat(kind, metal, rough) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkinP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkinP = position;');
-    const fn = kind === 'galaxy' ? GALAXY_GLSL : XMAS_GLSL;
+    const fn = kind === 'galaxy' ? GALAXY_GLSL : kind === 'kaleido' ? KALEIDO_GLSL : kind === 'snowfall' ? SNOW_GLSL : XMAS_GLSL;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vSkinP;\nvec3 skinEmi;\n' + fn)
       .replace('#include <color_fragment>', '#include <color_fragment>\nskinPaint(diffuseColor);')
@@ -691,10 +712,80 @@ void skinPaint(inout vec4 dc){
   }
   dc.rgb = col;
 }`;
+// p25: animated kaleidoscope - mirrored wedge pattern with slowly shifting colors
+const KALEIDO_GLSL = `
+vec3 kPal(float t){ return 0.55 + 0.45 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))); }
+void skinPaint(inout vec4 dc){
+  vec3 p = vSkinP;
+  vec2 uv = p.xy * 7.0 + vec2(p.z, -p.z) * 2.2;
+  float a = atan(uv.y, uv.x) + uTime * 0.12;
+  float r = length(uv);
+  float seg = 6.28318 / 8.0;
+  a = mod(a, seg); a = abs(a - seg * 0.5); // mirror into 8 wedges
+  vec2 q = vec2(cos(a), sin(a)) * r;
+  float w1 = sin(q.x * 5.0 + uTime * 0.7) * sin(q.y * 5.0 - uTime * 0.5);
+  float w2 = sin((q.x + q.y) * 7.0 - uTime * 0.9 + r * 2.0);
+  float rings = sin(r * 6.0 - uTime * 0.8);
+  float t = 0.5 + 0.25 * w1 + 0.15 * w2 + 0.1 * rings + uTime * 0.03;
+  vec3 col = kPal(t);
+  float edge = smoothstep(0.86, 1.0, abs(w1)) + smoothstep(0.9, 1.0, abs(w2)) * 0.6;
+  col = mix(col, vec3(1.0), clamp(edge, 0.0, 1.0) * 0.55);
+  col *= 0.85 + 0.15 * rings;
+  skinEmi = col * 0.22;
+  dc.rgb = col;
+}`;
+// p25: animated snowfall - gentle falling snowflakes over a frosty icy-blue base
+const SNOW_GLSL = `
+float snH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float snowLayer(vec2 uv, float t, float scale, float spd, float seed){
+  uv *= scale;
+  uv.y += t * spd;
+  float acc = 0.0;
+  for (int k = 0; k < 2; k++) {
+    vec2 id = floor(uv);
+    vec2 f = fract(uv) - 0.5;
+    float h = snH(id + seed);
+    if (h > 0.38) {
+      float sway = sin(t * (0.6 + h) + h * 30.0) * 0.18;
+      vec2 d = f - vec2((h - 0.5) * 0.6 + sway, (snH(id + seed + 3.1) - 0.5) * 0.5);
+      float rad = 0.15 + h * 0.11;
+      float flake = smoothstep(rad, rad * 0.35, length(d));
+      // small cross arms to suggest a snowflake shape
+      float arms = smoothstep(0.035, 0.0, min(abs(d.x), abs(d.y))) * smoothstep(rad * 2.2, rad * 0.8, length(d));
+      acc = max(acc, max(flake, arms * 0.8));
+    }
+    uv = uv * 1.0 + vec2(0.37, 0.61);
+  }
+  return acc;
+}
+void skinPaint(inout vec4 dc){
+  vec3 p = vSkinP;
+  vec2 uv = vec2(p.x + p.z * 0.5, p.y + p.z * 0.25) * 6.0;
+  float frost = 0.5 + 0.5 * sin(uv.x * 1.7 + sin(uv.y * 1.3)) * sin(uv.y * 1.5 - uv.x * 0.6);
+  vec3 col = mix(vec3(0.2, 0.46, 0.8), vec3(0.5, 0.74, 0.96), frost);
+  float sparkle = pow(snH(floor(uv * 14.0)), 12.0) * (0.5 + 0.5 * sin(uTime * 2.0 + snH(floor(uv * 14.0)) * 40.0));
+  col += sparkle * 0.35;
+  float s1 = snowLayer(uv, uTime, 1.0, 0.22, 0.0);
+  float s2 = snowLayer(uv + 5.3, uTime, 1.7, 0.34, 7.7) * 0.8;
+  float snow = max(s1, s2);
+  col = mix(col, vec3(1.0), snow);
+  skinEmi = vec3(0.05, 0.09, 0.14) + snow * 0.25 + sparkle * 0.2;
+  dc.rgb = col;
+}`;
+function mulb(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const SOLID_SKINS = {
+  solidred: { c: 0xe0202a, m: 0.25, r: 0.42 }, solidorange: { c: 0xff8a1a, m: 0.25, r: 0.42 }, solidyellow: { c: 0xffd21f, m: 0.25, r: 0.42 },
+  solidlime: { c: 0x8ee020, m: 0.25, r: 0.42 }, solidteal: { c: 0x12a89a, m: 0.3, r: 0.4 }, solidsky: { c: 0x5cc8ff, m: 0.25, r: 0.4 },
+  solidnavy: { c: 0x1b2a6b, m: 0.35, r: 0.38 }, solidpurple: { c: 0x8a3fd6, m: 0.3, r: 0.4 }, solidpink: { c: 0xff8ac4, m: 0.25, r: 0.42 },
+  solidwhite: { c: 0xf4f4f4, m: 0.15, r: 0.45 }, solidblack: { c: 0x050505, m: 0.4, r: 0.32 }, solidgray: { c: 0x8a8f96, m: 0.35, r: 0.42 },
+  solidgoldtan: { c: 0xc9a35a, m: 0.45, r: 0.38 },
+};
 function skinMat(k) {
   if (SKIN_MATS[k]) return SKIN_MATS[k];
   if (k === 'galaxy') return (SKIN_MATS[k] = animSkinMat('galaxy', 0.28, 0.32));
   if (k === 'christmas') return (SKIN_MATS[k] = animSkinMat('christmas', 0.18, 0.42));
+  if (k === 'kaleido') return (SKIN_MATS[k] = animSkinMat('kaleido', 0.25, 0.35));
+  if (k === 'snowfall') return (SKIN_MATS[k] = animSkinMat('snowfall', 0.15, 0.4));
   const m = new THREE.MeshStandardMaterial({ envMap: envTex, side: THREE.DoubleSide });
   if (k === 'gold') { m.color.set(0xffc83d); m.metalness = 1; m.roughness = 0.25; m.emissive.set(0x3a2500); }
   else if (k === 'chrome') { m.color.set(0xf4f8fc); m.metalness = 1; m.roughness = 0.1; m.emissive.set(0x1a1d22); }
@@ -730,6 +821,46 @@ function skinMat(k) {
       for (let y = 0; y < 128; y += 8) for (let x = 0; x < 128; x += 8) { g.fillStyle = cs[(x * 13 + y * 7) % 5]; g.fillRect(x, y, 8, 8); }
     });
     m.roughness = 0.86; m.metalness = 0.04;
+  } else if (SOLID_SKINS[k]) {
+    const S = SOLID_SKINS[k]; m.color.set(S.c); m.metalness = S.m; m.roughness = S.r;
+  } else if (k === 'zebra') {
+    m.map = patTex((g) => {
+      const R = mulb(7); g.fillStyle = '#f4f4f1'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#121212';
+      for (let i = 0; i < 9; i++) { // irregular vertical stripes that bend and taper
+        const x0 = i * 14.5 + R() * 4, w = 4 + R() * 3.5;
+        for (const ox of [-128, 0, 128]) {
+          g.beginPath();
+          for (let y = -4; y <= 132; y += 8) { const x = x0 + ox + Math.sin(y * 0.07 + i * 1.7) * 3.5 + Math.sin(y * 0.19 + i) * 1.5; if (y === -4) g.moveTo(x, y); else g.lineTo(x, y); }
+          for (let y = 132; y >= -4; y -= 8) { const x = x0 + ox + w * (0.7 + 0.3 * Math.sin(y * 0.11 + i)) + Math.sin(y * 0.07 + i * 1.7) * 3.5; g.lineTo(x, y); }
+          g.closePath(); g.fill();
+        }
+      }
+    });
+    m.roughness = 0.62; m.metalness = 0.04;
+  } else if (k === 'cow') {
+    m.map = patTex((g) => {
+      const R = mulb(11); g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#141414';
+      const spots = [[22, 26, 24], [84, 14, 19], [60, 66, 27], [116, 78, 21], [14, 100, 20], [96, 120, 17], [44, 124, 14], [124, 30, 12]];
+      for (const [cx, cy, r] of spots) for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) {
+        g.beginPath();
+        for (let a = 0; a <= 24; a++) { const t = a / 24 * Math.PI * 2, rr = r * (0.78 + 0.22 * Math.sin(t * 3 + cx) + 0.1 * Math.cos(t * 5 + cy)); const x = cx + ox + Math.cos(t) * rr * 1.15, y = cy + oy + Math.sin(t) * rr * 0.9; if (a === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+        g.closePath(); g.fill();
+      }
+    });
+    m.roughness = 0.6; m.metalness = 0.03;
+  } else if (k === 'cheetah') {
+    m.map = patTex((g) => {
+      const R = mulb(5); g.fillStyle = '#d9a441'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(196,138,44,.45)'; for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse(R() * 128, R() * 128, 8 + R() * 10, 5 + R() * 7, R() * 3, 0, 7); g.fill(); }
+      g.fillStyle = '#15100a';
+      for (let gy = 0; gy < 8; gy++) for (let gx = 0; gx < 8; gx++) {
+        const cx = gx * 16 + 4 + R() * 8, cy = gy * 16 + 4 + R() * 8, r = 2.2 + R() * 1.8;
+        for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) { g.beginPath(); g.ellipse(cx + ox, cy + oy, r * (0.8 + R() * 0.4), r * (0.7 + R() * 0.4), R() * 3, 0, 7); g.fill(); }
+      }
+    });
+    m.roughness = 0.66; m.metalness = 0.03;
   } else if (k === 'arctic') {
     m.map = patTex((g) => blobCamo(g, '#f4f7fb', ['#c5d0dc', '#9aafc0', '#ffffff', '#d8e4ee'], 42));
     m.roughness = 0.7; m.metalness = 0.08;
@@ -738,7 +869,11 @@ function skinMat(k) {
 }
 // Old thresholds (used only to grandfather skins already earned under the previous curve)
 const OLD_SKIN_KILLS = { camo: 25, neon: 75, chrome: 150, gold: 300, galaxy: 600 };
-const SKIN_KILLS = { none: 0, matteblack: 20, camo: 45, woodland: 90, desert: 150, urban: 220, tiger: 300, digital: 400, arctic: 520, crimson: 660, cobalt: 820, emerald: 1000, violet: 1200, neon: 1450, chrome: 1700, christmas: 2000, gold: 2300, galaxy: 2800 };
+const SKIN_KILLS = { none: 0, matteblack: 20, camo: 45, woodland: 90, desert: 150, urban: 220, tiger: 300, digital: 400, arctic: 520, crimson: 660, cobalt: 820, emerald: 1000, violet: 1200, neon: 1450, chrome: 1700, christmas: 2000, gold: 2300, galaxy: 2800,
+  // p25: new skins slot between the existing thresholds (existing thresholds unchanged)
+  solidred: 30, solidorange: 65, solidyellow: 105, solidlime: 170, solidteal: 195, solidsky: 260, solidnavy: 330, solidpurple: 370, solidpink: 440, solidwhite: 480, solidgray: 560, solidblack: 620, solidgoldtan: 760,
+  zebra: 720, cow: 900, cheetah: 1100,
+  snowfall: 3100, kaleido: 3500 };
 function isHoliday() { const d = new Date(); const m = d.getMonth(), day = d.getDate(); return m === 11 || (m === 0 && day <= 7); }
 function grantSkin(id, k) {
   if (!skinData.granted) skinData.granted = {};
