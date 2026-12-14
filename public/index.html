@@ -956,6 +956,16 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 @media (min-height:430px){#start #cpanel #hint1,#start #cpanel #hint2{display:block}#start #cpanel{gap:7px}}
 @media (max-height:345px){#start #cpanel{gap:4px;padding:7px 10px}#start #cpanel #chars button{min-height:26px}#start #cpanel #startbtn{min-height:38px;padding:6px 14px;font-size:16px}#start #cpanel #startmode{display:none}#cmode button{padding:6px 5px}}
 /* ===== p29: mounts ===== */
+/* p33: Slime Ball court picker */
+#start #vbcourt{grid-column:1/-1;margin:0}
+.vcb{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:9px;font-weight:900;line-height:1.2;font-family:inherit;letter-spacing:.08em;min-height:0;box-shadow:none;width:auto;flex:none}
+.vcb .mi{width:11px;height:11px}
+.vcb.on{background:rgba(255,255,255,.9);color:#2a1740;border-color:#fff}
+.courtrow{display:flex;justify-content:center;align-items:center;gap:6px;margin:0 0 6px}
+.courtrow.hidden{display:none}
+.courtrow small{font-size:9px;font-weight:900;letter-spacing:.12em;opacity:.85}
+.courtrow .vcb{padding:2px 12px;font-size:10px}
+#start .courtrow{margin:-2px 0 -2px}
 /* p30 */
 .wmcard .wmprev{height:74px;margin:1px 0 3px;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 90%,rgba(255,255,255,.2),transparent 65%),linear-gradient(180deg,var(--mc,#a07a58),rgba(0,0,0,.3))}
 .wmcard .wmprev img{max-width:100%;max-height:100%;object-fit:contain}
@@ -1259,6 +1269,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
   <div class="panel widepanel"><h1>SPECTATE ARENA</h1>
     <p>Watch an all-AI free-for-all. Cycle cameras with ◀ ▶ or Q / E / arrows.</p>
     <div id="speckind" class="speckind"><button type="button" class="on" data-sk="arena">ARENA</button><button type="button" data-sk="volley">SLIME BALL</button></div>
+    <div id="speccourt" class="courtrow hidden"></div>
     <div id="speclobby"></div>
     <div class="pbrow"><button id="specstart" class="btn">WATCH</button><button id="specstartvb" class="btn hidden">WATCH SLIME BALL</button></div>
   </div>
