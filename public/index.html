@@ -8,8 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tamaki">
 <meta name="theme-color" content="#101820">
-<link rel="apple-touch-icon" href="icon.png">
-<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="icon.png?v=21">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=21">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=21">
+<link rel="shortcut icon" href="favicon.ico?v=21">
+<link rel="manifest" href="manifest.json?v=21">
 <title>Tamaki : Slime Slayer</title>
 <style>
 :root{--cc:#3ddc84;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
@@ -921,6 +924,37 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 .dcard.cost .cprev img{height:100%;width:auto;display:block}
 .dcard.cost .cprev span{font-size:30px}
 @media (max-height:345px){#start #chars button small{font-size:6.5px}}
+/* ===== p21: Character Select — model gets its own clear stage on the left, info + picks live in a glass panel on the right ===== */
+#start{display:block;padding:0;text-align:left;background:linear-gradient(270deg,rgba(6,4,20,.55) 0,rgba(6,4,20,.18) 52%,rgba(6,4,20,0) 70%);overflow:hidden}
+#start .backbtn{z-index:8}
+#cspin{position:absolute;left:0;top:0;bottom:0;width:46%;touch-action:none;cursor:grab;z-index:2;-webkit-tap-highlight-color:transparent}
+#cspin:active{cursor:grabbing}
+#cspinhint{position:absolute;left:calc(14px + var(--sl));bottom:calc(52px + var(--sb));width:calc(46% - 28px);text-align:center;font-size:10px;font-weight:900;letter-spacing:.18em;opacity:.8;text-shadow:0 1px 4px #000;pointer-events:none;transition:opacity .4s;animation:cspinPulse 2s ease-in-out infinite}
+#cspinhint.gone{opacity:0;animation:none}
+@keyframes cspinPulse{50%{opacity:.4}}
+#cmode{position:absolute;left:calc(14px + var(--sl));bottom:calc(10px + var(--sb));z-index:6;display:flex;gap:0;width:min(190px,calc(46% - 28px));border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,.55);background:rgba(14,10,34,.72);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#cmode button{flex:1;padding:8px 6px;border:0;border-radius:0;background:transparent;color:#fff;font:900 11px inherit;font-family:inherit;letter-spacing:.06em;white-space:nowrap;box-shadow:none}
+#cmode button.on{background:linear-gradient(135deg,#ff4fa3,#ff7a4f);text-shadow:0 1px 0 rgba(90,0,40,.5)}
+#cpanel{position:absolute;right:calc(10px + var(--sr));top:calc(8px + var(--st));bottom:calc(8px + var(--sb));width:min(54vw,486px);z-index:4;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:5px;padding:9px 11px;border-radius:18px;background:var(--glass);border:1.5px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);overflow:hidden;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#start #cpanel h1{padding:0;margin:0;font-size:clamp(17px,5.4vh,26px);line-height:1.05;text-align:left}
+#start #cpanel #startmode{padding:0;margin:0;font-size:11px;opacity:.85;text-align:left}
+#start #cpanel #startsr{margin:0;font-size:11px;gap:6px}
+#cinfo{display:flex;align-items:baseline;gap:8px;padding:2px 0}
+#cinfo b{font-size:clamp(17px,5.2vh,24px);font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 12px var(--cc,#ff4fa3),0 2px 0 rgba(0,0,0,.5)}
+#cinfo span{font-size:10px;font-weight:800;letter-spacing:.08em;opacity:.8;color:#ffd6f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#start #cpanel #hint1,#start #cpanel #hint2{display:none;margin:0;max-width:none;font-size:10.5px}
+#start #cpanel #chars{grid-column:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:none;gap:4px;margin:0}
+#start #cpanel #chars button{min-height:30px;padding:3px 2px;font-size:10px}
+#start #cpanel #chars button small{font-size:7px}
+#start #cpanel #costpick{grid-column:auto;justify-self:stretch;margin:0}
+#start #cpanel #costrow{padding:1px 2px}
+#cpick2{display:flex;gap:8px;align-items:center}
+#start #cpanel #trailpick,#start #cpanel #petpick{grid-column:auto;flex:1 1 0;min-width:0;width:auto;margin:0;gap:5px}
+#start #cpanel #startbtn{grid-column:auto;align-self:stretch;width:100%;min-height:44px;margin:2px 0 0;padding:8px 18px;font-size:17px}
+#start #cpanel #loading{grid-column:auto;margin:0;font-size:10px;text-align:center}
+#start #cpanel #vprelineup{margin:0}
+@media (min-height:430px){#start #cpanel #hint1,#start #cpanel #hint2{display:block}#start #cpanel{gap:7px}}
+@media (max-height:345px){#start #cpanel{gap:4px;padding:7px 10px}#start #cpanel #chars button{min-height:26px}#start #cpanel #startbtn{min-height:38px;padding:6px 14px;font-size:16px}#start #cpanel #startmode{display:none}#cmode button{padding:6px 5px}}
 </style>
 </head>
 <body>
@@ -929,7 +963,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 <div id="sleeptint"></div>
 <div id="hud" class="hidden">
   <div id="top">
-    <div id="hpwrap"><div id="badge">T</div><div id="hpcol"><div id="hpname"><span id="hplbl">TAMAKI</span><span id="hptext">100</span></div><div id="shbar" class="hidden"><div id="shfill"></div></div><div id="hpbar"><div id="hpghost"></div><div id="hpfill"></div></div><div id="xprow"><span id="lvl">LV 1</span><div id="xpbar"><div id="xpfill"></div></div></div></div></div>
+    <div id="hpwrap"><div id="badge">A</div><div id="hpcol"><div id="hpname"><span id="hplbl">ANKO</span><span id="hptext">100</span></div><div id="shbar" class="hidden"><div id="shfill"></div></div><div id="hpbar"><div id="hpghost"></div><div id="hpfill"></div></div><div id="xprow"><span id="lvl">LV 1</span><div id="xpbar"><div id="xpfill"></div></div></div></div></div>
     <div id="stats">
       <div class="pill" id="scorep"><small>SCORE</small><span id="score">0</span></div>
       <div class="pill" id="wavep"><small>WAVE</small><span id="wave">1</span></div>
@@ -968,31 +1002,33 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 <div id="vwin" class="screen hidden"><h1 id="vwint">YOU WIN!</h1><h2 id="vwins">11 – 7</h2><div id="vrankres"></div><div class="pbrow"><button id="vagain" class="btn">PLAY AGAIN</button><button id="vmenu" class="btn ghost">MAIN MENU</button></div></div>
 <div id="start" class="screen hidden">
   <button class="backbtn" data-back="menu">◀ BACK</button>
-  <h1>CHOOSE YOUR FIGHTER</h1><h2 id="startmode">Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
-  <div id="startsr"></div>
-  <p id="hint1">Left thumb: drag to move · AUTO aims and fires</p>
-  <p id="hint2">Hold FIRE to shoot · SWAP guns · RELOAD or R · pause at the top</p>
-  <div id="chars">
-    <button data-char="tamaki" class="on">TAMAKI</button>
-    <button data-char="ruby">RUBY</button>
-    <button data-char="gold">GUARDIAN</button>
-    <button data-char="commander">COMMANDER</button>
-    <button data-char="dizze">DIZZE</button>
-    <button data-char="loftie">LOFTIE</button>
-    <button data-char="wuki">WUKI</button>
-    <button data-char="mamushi">MAMUSHI</button>
-    <button data-char="anko">ANKO</button>
+  <div id="cspin" aria-label="Drag to spin the character"></div>
+  <div id="cspinhint">◀ DRAG TO SPIN ▶</div>
+  <div id="cmode"><button id="cm-idle" type="button">🧍 IDLE</button><button id="cm-dance" type="button" class="on">💃 DANCE</button></div>
+  <div id="cpanel">
+    <h1>CHOOSE YOUR FIGHTER</h1><h2 id="startmode">Tamaki : Slime Slayer &nbsp;·&nbsp; スライムスレイヤー</h2>
+    <div id="startsr"></div>
+    <div id="cinfo"><b id="cname">ANKO</b><span id="cdance">♪ Cherish Pop Dance</span></div>
+    <p id="hint1">Left thumb: drag to move · AUTO aims and fires</p>
+    <p id="hint2">Hold FIRE to shoot · SWAP guns · RELOAD or R · pause at the top</p>
+    <div id="chars">
+    <button data-char="anko" class="on">ANKO</button>
     <button data-char="rin">RIN</button>
     <button data-char="zorg">ZORG</button>
     <button data-char="yumi">YUMI</button>
     <button data-char="lordc">LORD C</button>
     <button data-char="sylvur">SYLVUR</button>
+    <button data-char="commander">COMMANDER</button>
+    <button data-char="dizze">DIZZE</button>
+    <button data-char="loftie">LOFTIE</button>
+    <button data-char="mamushi">MAMUSHI</button>
+    </div>
+    <div id="costpick" class="hidden"><small>COSTUME <b id="costname">CLASSIC</b></small><div id="costrow"></div></div>
+    <div id="cpick2"><div id="trailpick"><small>TRAIL <b id="trailname">WHITE</b></small><div id="trailrow"></div></div>
+    <div id="petpick"><small>PET <b id="petname">NO PET</b></small><div id="petrow"></div></div></div>
+    <button id="startbtn" class="btn" disabled>LOADING…</button>
+    <div id="loading">0%</div>
   </div>
-  <div id="costpick" class="hidden"><small>COSTUME <b id="costname">CLASSIC</b></small><div id="costrow"></div></div>
-  <div id="trailpick"><small>TRAIL <b id="trailname">WHITE</b></small><div id="trailrow"></div></div>
-  <div id="petpick"><small>PET <b id="petname">NO PET</b></small><div id="petrow"></div></div>
-  <button id="startbtn" class="btn" disabled>LOADING…</button>
-  <div id="loading">0%</div>
 </div>
 <div id="over" class="screen hidden">
   <h1 id="overtitle">GAME OVER</h1><h2 id="oversub">Score <span id="fscore">0</span> · Wave <span id="fwave">1</span></h2>
@@ -1042,7 +1078,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
   </div>
   <section id="homeL">
     <h1 class="logo plogo"><span class="l1">TAMAKI :</span><span class="l2">SLIME SLAYER</span></h1>
-    <div class="ptag">スライムスレイヤー <span>·</span> <b id="homechar">TAMAKI</b></div>
+    <div class="ptag">スライムスレイヤー <span>·</span> <b id="homechar">ANKO</b></div>
     <button id="playbtn" class="pbtn" data-go="modes"><span>▶ PLAY</span><small>CHOOSE A MODE</small></button>
     <div id="homesub"><button class="sbtn" data-go="start"><i>🧑‍🎤</i>CHARACTERS</button><button class="sbtn shop" data-go="dshop"><i>💎</i>SHOP<em id="shoptilebal"></em></button></div>
   </section>
