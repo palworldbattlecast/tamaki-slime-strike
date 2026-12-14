@@ -7,7 +7,7 @@ import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTra
 import { PETS, PET_BY_ID, loadPets, savePets, createPetMesh, flapPet, drawPetPreview } from './pets.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit, getBotSr } from './volley.js';
 import { createStage } from './stage.js';
-import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav } from './map.js';
+import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav, groundAt, settle, climbGoal, hasSurfaces } from './map.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -1495,7 +1495,7 @@ function clearPowers() {
   for (const f of fires) scene.remove(f.mesh); fires.length = 0;
   state.chill = []; state.fireT = 0; iceGroup.visible = false;
 }
-function endLeap(e) { if (e.leap && e.leap.tele) killTele(e.leap.tele); e.leap = null; e.obj.position.y = 0; }
+function endLeap(e) { if (e.leap && e.leap.tele) killTele(e.leap.tele); e.leap = null; const o = e.obj; o.position.y = groundAt(o.position.x, o.position.z, o.position.y + 0.6); }
 function purpleLeap(e, dt, dist) {
   const o = e.obj, now = performance.now() / 1000;
   if (e.leap) {
@@ -1505,20 +1505,20 @@ function purpleLeap(e, dt, dist) {
       const ps = (e.proto || slimeProto.purple).scale;
       e.model.scale.set(ps.x * 1.25, ps.y * 0.6, ps.z * 1.25);
       setTele(L.tele, 1 - L.t / 0.7, now);
-      if (L.t <= 0) { L.stage = 1; L.u = 0; L.sx = o.position.x; L.sz = o.position.z; }
+      if (L.t <= 0) { L.stage = 1; L.u = 0; L.sx = o.position.x; L.sz = o.position.z; L.sy = o.position.y; }
       return true;
     }
     L.u += dt / L.dur;
     const u = Math.min(1, L.u);
     o.position.x = L.sx + (L.tx - L.sx) * u; o.position.z = L.sz + (L.tz - L.sz) * u;
-    o.position.y = Math.sin(Math.PI * u) * 2.4;
+    o.position.y = (L.sy || 0) + ((L.ty || 0) - (L.sy || 0)) * u + Math.sin(Math.PI * u) * 2.4;
     setTele(L.tele, 1, now);
     if (u >= 1) {
       const lx = o.position.x, lz = o.position.z;
       endLeap(e);
       burst(tmpV.set(lx, 0.3, lz), 0xb46bff, 14, 5);
       try { AU.explosion(0.7); } catch (er) {}
-      if (state.phase === 'play' && Math.hypot(player.position.x - lx, player.position.z - lz) < 1.75) {
+      if (state.phase === 'play' && Math.hypot(player.position.x - lx, player.position.z - lz) < 1.75 && Math.abs(player.position.y - o.position.y) < 1.4) {
         hurt(((SLIME.purple.atk) || 16) + state.wave);
         const dx = player.position.x - lx, dz = player.position.z - lz, dd = Math.hypot(dx, dz) || 1;
         player.position.x += (dx / dd) * 0.8; player.position.z += (dz / dd) * 0.8; constrain(player, 0.45);
@@ -1529,8 +1529,8 @@ function purpleLeap(e, dt, dist) {
   e.leapCd = (e.leapCd == null ? 2 + Math.random() * 2 : e.leapCd) - dt;
   if (e.leapCd <= 0 && dist > 3.2 && dist < 9.5) {
     const tx = player.position.x, tz = player.position.z;
-    if (segmentHit(o.position.x, o.position.z, tx, tz, 0.9)) { e.leapCd = 1; return false; }
-    e.leap = { stage: 0, t: 0.7, dur: 0.7, tx, tz, tele: makeTele(tx, tz, 1.75, 0xb46bff) };
+    if (segmentHit(o.position.x, o.position.z, tx, tz, Math.max(o.position.y, player.position.y) + 0.9)) { e.leapCd = 1; return false; }
+    e.leap = { stage: 0, t: 0.7, dur: 0.7, tx, tz, ty: player.position.y, tele: makeTele(tx, tz, 1.75, 0xb46bff) };
     e.leapCd = 4.5 + Math.random() * 1.5;
     return true;
   }
@@ -1567,7 +1567,7 @@ function tickPowers(dt, playing) {
   }
   const frozen = state.freezeT > 0;
   iceGroup.visible = frozen;
-  if (frozen) { iceGroup.position.set(player.position.x, 0, player.position.z); iceGroup.rotation.y = now * 0.4; }
+  if (frozen) { iceGroup.position.set(player.position.x, player.position.y, player.position.z); iceGroup.rotation.y = now * 0.4; }
   $('icetint').classList.toggle('on', frozen);
   $('poisontint').classList.toggle('on', state.poisonT > 0);
   for (let i = hazards.length - 1; i >= 0; i--) {
@@ -2109,7 +2109,7 @@ function tickPet(dt) {
   m.visible = on; if (!on) { pet.init = false; return; }
   if (state.phase === 'pause') return;
   pet.t += dt; const t = pet.t, yaw = player.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw);
-  const gx = player.position.x + 0.75 * c - (-0.65) * sn, gz = player.position.z - 0.75 * sn + (-0.65) * c, gy = 1.75 + Math.sin(t * 3.1) * 0.1;
+  const gx = player.position.x + 0.75 * c - (-0.65) * sn, gz = player.position.z - 0.75 * sn + (-0.65) * c, gy = player.position.y + 1.75 + Math.sin(t * 3.1) * 0.1;
   if (!pet.init || Math.hypot(m.position.x - gx, m.position.z - gz) > 14) { m.position.set(gx, gy, gz); pet.init = true; }
   let tx = gx, ty = gy, tz = gz, k = 5;
   const hunt = state.mode === 'wave' && state.phase === 'play' && !(VB && VB.active);
@@ -3142,6 +3142,7 @@ function update(dt) {
     constrain(player, 0.45);
     faceAngle = Math.atan2(vx, vz); moving = true;
   }
+  if (hasSurfaces()) settle(player, dt);
   if (playing) {
     state.charmImmune = Math.max(0, (state.charmImmune || 0) - dt);
     state.statusImmune = Math.max(0, (state.statusImmune || 0) - dt);
@@ -3151,7 +3152,7 @@ function update(dt) {
     h.visible = chOn;
     if (!chOn) return;
     const a = performance.now() / 1000 * 2.6 + i * 1.26;
-    h.position.set(player.position.x + Math.cos(a) * 0.45, 1.55 + Math.sin(a * 1.7 + i) * 0.22, player.position.z + Math.sin(a) * 0.45);
+    h.position.set(player.position.x + Math.cos(a) * 0.45, player.position.y + 1.55 + Math.sin(a * 1.7 + i) * 0.22, player.position.z + Math.sin(a) * 0.45);
     h.rotation.y += dt * 4;
   });
   const zzOn = state.sleepT > 0;
@@ -3159,7 +3160,7 @@ function update(dt) {
     z.visible = zzOn;
     if (!zzOn) return;
     const a = performance.now() / 1000 * 1.6 + i * 0.9;
-    z.position.set(player.position.x + 0.15 + i * 0.18, 1.85 + i * 0.22 + Math.sin(a) * 0.08, player.position.z + 0.1);
+    z.position.set(player.position.x + 0.15 + i * 0.18, player.position.y + 1.85 + i * 0.22 + Math.sin(a) * 0.08, player.position.z + 0.1);
     z.lookAt(camera.position);
     z.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(a * 2));
   });
@@ -3180,7 +3181,8 @@ function update(dt) {
     const dx = e.obj.position.x - player.position.x, dz = e.obj.position.z - player.position.z;
     const d2 = dx * dx + dz * dz;
     const aimY = e.obj.position.y + e.obj.scale.y * e.h * 0.5;
-    if (d2 < best && !blockedBetween(player.position.x, player.position.z, e.obj.position.x, e.obj.position.z, Math.max(0.9, aimY * 0.7))) { best = d2; target = e; }
+    const losY = (player.position.y > 0.3 || (!e.fly && e.obj.position.y > 0.3)) ? Math.max(player.position.y, aimY - 0.3) + 0.9 : Math.max(0.9, aimY * 0.7);
+    if (d2 < best && !blockedBetween(player.position.x, player.position.z, e.obj.position.x, e.obj.position.z, losY)) { best = d2; target = e; }
   }
   const wammo = state.ammo[state.equipped];
   const canShoot = alive && !asleep && reloadT <= 0 && (wammo.mag > 0 || wdef.infinite);
@@ -3199,7 +3201,7 @@ function update(dt) {
     if (!state.spectate && curChar) curChar.mixer.update(dt);
     if (state.mode === 'arena') for (const f of fighters) if (f.char) f.char.mixer.update(dt);
   }
-  if (player.userData.shadow) player.userData.shadow.position.set(player.position.x, 0.02, player.position.z);
+  if (player.userData.shadow) player.userData.shadow.position.set(player.position.x, player.position.y + 0.02, player.position.z);
   if (playing && state.shieldMax > 0) {
     state.hitT += dt;
     if (state.hitT >= 4 && state.shield < state.shieldMax) {
@@ -3215,7 +3217,7 @@ function update(dt) {
     if (auraRing.visible) {
       const R = (step.burn || step.push).r;
       auraRing.material.color.setHex(step.color);
-      auraRing.position.set(player.position.x, 0.05, player.position.z);
+      auraRing.position.set(player.position.x, player.position.y + 0.05, player.position.z);
       auraRing.scale.setScalar(R * (1 + Math.sin(performance.now() / 180) * 0.03));
       auraRing.material.opacity = step.burn ? 0.45 + Math.sin(performance.now() / 90) * 0.2 : 0.45;
     }
@@ -3238,7 +3240,7 @@ function update(dt) {
   if (pulseT > 0 && step) {
     pulseT -= dt; const k = 1 - Math.max(0, pulseT) / 0.45;
     pulseRing.visible = true; pulseRing.material.color.setHex(step.color);
-    pulseRing.position.set(player.position.x, 0.07, player.position.z);
+    pulseRing.position.set(player.position.x, player.position.y + 0.07, player.position.z);
     pulseRing.scale.setScalar(0.5 + k * step.push.r * 1.1); pulseRing.material.opacity = 0.9 * (1 - k);
   } else pulseRing.visible = false;
   if (playing && step && step.burn) {
@@ -3268,7 +3270,7 @@ function update(dt) {
     const on = state.shield > 0 && state.phase !== 'ready' && state.phase !== 'dead';
     bubble.visible = on;
     if (on) {
-      bubble.position.copy(player.position); bubble.position.y = 0.9;
+      bubble.position.copy(player.position); bubble.position.y += 0.9;
       bubble.scale.setScalar(1.05 + Math.sin(performance.now() / 250) * 0.05);
       bubble.material.opacity = 0.15 + 0.1 * (state.shield / Math.max(1, state.shieldMax));
     }
@@ -3570,7 +3572,8 @@ function update(dt) {
     if (e.falling) {
       e.vy = (e.vy || 0) - 18 * dt;
       o.position.y += e.vy * dt;
-      if (o.position.y <= 0) { o.position.y = 0; e.falling = false; e.vy = 0; e.fly = 0; }
+      const gy = groundAt(o.position.x, o.position.z, o.position.y);
+      if (o.position.y <= gy) { o.position.y = gy; e.falling = false; e.vy = 0; e.fly = 0; }
     } else if (e.fly) {
       o.position.y = e.fly + Math.sin(e.phase) * 0.28;
       e.model.position.y = sp.position.y;
@@ -3589,7 +3592,7 @@ function update(dt) {
         else if (dist > ideal + 1.0) move = e.speed * (0.4 + hop * 0.8);
         else if (dist < ideal - 1.2) move = -e.speed * 0.9;
         const sx = -dz / dist * e.speed * 0.3 * dt, sz = dx / dist * e.speed * 0.3 * dt;
-        if (!(e.wind > 0) && !segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, 0.9)) { o.position.x += sx; o.position.z += sz; }
+        if (!(e.wind > 0) && !segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, o.position.y + 0.9)) { o.position.x += sx; o.position.z += sz; }
         if (e.wind > 0) {
           e.wind -= dt;
           const t = 1 - Math.max(0, e.wind) / INK_WIND;
@@ -3599,13 +3602,13 @@ function update(dt) {
           if (e.wind <= 0) {
             e.wind = 0; tell.visible = false;
             e.atkCd = 2.8 + Math.random() * 0.8;
-            const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.72;
+            const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.72;
             spawnInkBlob(origin, player.position);
           }
         } else {
           e.atkCd -= dt;
           if (e.atkCd <= 0 && dist < 15) {
-            if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, 1.0)) e.atkCd = 0.4;
+            if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, Math.max(o.position.y, player.position.y) + 1.0)) e.atkCd = 0.4;
             else e.wind = INK_WIND;
           }
         }
@@ -3616,21 +3619,21 @@ function update(dt) {
         else move = 0;
         const strafe = 0.32;
         const sx = -dz / dist * e.speed * strafe * dt, sz = dx / dist * e.speed * strafe * dt;
-        if (!segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, 0.9)) {
+        if (!segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, o.position.y + 0.9)) {
           o.position.x += sx; o.position.z += sz;
         }
         e.atkCd -= dt;
         if (e.atkCd <= 0 && dist < (e.kind === 'white' ? 13 : 14)) {
-          if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, 1.0)) e.atkCd = 0.4;
+          if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, Math.max(o.position.y, player.position.y) + 1.0)) e.atkCd = 0.4;
           else if (e.kind === 'white') {
             e.atkCd = 2.4 + Math.random() * 0.7;
-            const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.75;
-            const dir = new THREE.Vector3(player.position.x - o.position.x, 1.0 - origin.y, player.position.z - o.position.z).normalize();
+            const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.75;
+            const dir = new THREE.Vector3(player.position.x - o.position.x, player.position.y + 1.0 - origin.y, player.position.z - o.position.z).normalize();
             spawnPuff(origin, dir);
           } else {
             e.atkCd = 1.7 + Math.random() * 0.5;
-            const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.7;
-            const dir = new THREE.Vector3(player.position.x - o.position.x, 0.9 - origin.y, player.position.z - o.position.z).normalize();
+            const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.7;
+            const dir = new THREE.Vector3(player.position.x - o.position.x, player.position.y + 0.9 - origin.y, player.position.z - o.position.z).normalize();
             spawnSpit(origin, dir, player.position);
           }
         }
@@ -3640,16 +3643,16 @@ function update(dt) {
         else if (dist < ideal - 1.0) move = -e.speed * 0.8;
         else move = 0;
         const sx = -dz / dist * e.speed * 0.3 * dt, sz = dx / dist * e.speed * 0.3 * dt;
-        if (!segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, 0.9)) {
+        if (!segmentHit(o.position.x, o.position.z, o.position.x + sx, o.position.z + sz, o.position.y + 0.9)) {
           o.position.x += sx; o.position.z += sz;
         }
         e.atkCd -= dt;
         if (e.atkCd <= 0 && dist < 12 && canApplyStatus()) {
-          if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, 1.0)) e.atkCd = 0.35;
+          if (blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, Math.max(o.position.y, player.position.y) + 1.0)) e.atkCd = 0.35;
           else {
             e.atkCd = 4.2 + Math.random() * 0.8;
-            const origin = o.position.clone(); origin.y = e.h * o.scale.y * 0.7;
-            const dir = new THREE.Vector3(player.position.x - o.position.x, 1.1 - origin.y, player.position.z - o.position.z).normalize();
+            const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.7;
+            const dir = new THREE.Vector3(player.position.x - o.position.x, player.position.y + 1.1 - origin.y, player.position.z - o.position.z).normalize();
             spawnKiss(origin, dir, e);
           }
         }
@@ -3668,8 +3671,12 @@ function update(dt) {
         }
       } else {
         if (dist > e.r + 0.35) move = e.speed * (0.4 + hop * (e.tank ? 0.35 : 0.9));
+        // raised ground (Circus): head for the stairs/ramp of whatever the player is standing on
+        if (!e.fly && hasSurfaces()) { e.cg = climbGoal(o.position.x, o.position.z, o.position.y, player.position.x, player.position.z, player.position.y); if (e.cg) move = Math.max(move, e.speed * (0.4 + hop * 0.9)); }
       }
-      const seek = e.fly ? { x: dx / dist, z: dz / dist } : steerSeek(o.position.x, o.position.z, player.position.x, player.position.z, 2.6);
+      const gx = e.cg && !e.fly ? e.cg.x : player.position.x, gz = e.cg && !e.fly ? e.cg.z : player.position.z;
+      if (e.cg && !(e.kind !== 'ink' && e.kind !== 'green' && e.kind !== 'white' && e.kind !== 'pink' && e.kind !== 'yellow')) e.cg = null;
+      const seek = e.fly ? { x: dx / dist, z: dz / dist } : steerSeek(o.position.x, o.position.z, gx, gz, 2.6, o.position.y);
       if (dist > 22) e.rush = 1.55;
       else if (dist < 16) e.rush = 0;
       const spdMul = e.rush || 1;
@@ -3694,6 +3701,7 @@ function update(dt) {
       if (sd > 0.001 && sd < min) { o.position.x += (sx / sd) * (min - sd) * 0.65; o.position.z += (sz / sd) * (min - sd) * 0.65; }
     }
     constrain(o, e.r);
+    if (!e.fly && !e.falling && !e.leap && hasSurfaces()) settle(o, dt);
     if (playing && !e.fly && !e.falling && !e.dying) {
       const remain = enemies.filter((x) => !x.dying).length + spawnQueue.length;
       if (remain <= 4 && dist > 24) {
@@ -3708,11 +3716,11 @@ function update(dt) {
       e.lx = o.position.x; e.lz = o.position.z;
       if (e.trailD >= 0.95) { e.trailD = 0; addFire(o.position.x, o.position.z); }
     }
-    e.shadow.position.set(o.position.x, 0.02, o.position.z);
+    e.shadow.position.set(o.position.x, (e.fly || e.falling || e.leap ? groundAt(o.position.x, o.position.z, o.position.y) : o.position.y) + 0.02, o.position.z);
     const sh = (SLIME[e.kind] || SLIME.blue).shadow * o.scale.x * (e.fly ? 1.15 : (1 - hop * 0.3));
     e.shadow.scale.setScalar(sh * (e.fly ? Math.max(0.55, 1.15 - o.position.y * 0.05) : 1));
     if (!RANGED[e.kind]) e.atkCd -= dt;
-    if (playing && !e.fly && !e.falling && !RANGED[e.kind] && !e.leap && dist < e.r + 0.55 && e.atkCd <= 0) {
+    if (playing && !e.fly && !e.falling && !RANGED[e.kind] && !e.leap && dist < e.r + 0.55 && Math.abs(o.position.y - player.position.y) < 1.2 && e.atkCd <= 0) {
       e.atkCd = e.tank ? 1.05 : 0.8;
       hurt(((SLIME[e.kind] && SLIME[e.kind].atk) || 8) * (e.mini ? 0.7 : 1) + state.wave);
       if (e.kind === 'blue') addChill();
@@ -3796,7 +3804,7 @@ function update(dt) {
     const fol = (state.mode === 'arena' && state.spectate) ? followObj() : player;
     camTarget.lerp(tmpV.copy(fol.position), Math.min(1, dt * 6));
     camera.position.copy(camTarget).add(camOffset);
-    camera.lookAt(camTarget.x, 0.5, camTarget.z - 0.3);
+    camera.lookAt(camTarget.x, camTarget.y + 0.5, camTarget.z - 0.3);
     if (kickCam > 0.002) { // per-gun camera kick: heavier guns shove the view harder (foregrip lowers it)
       camera.translateZ(kickCam * 3.2); camera.position.x += (Math.random() - 0.5) * kickCam * 0.9; camera.rotateZ((Math.random() - 0.5) * kickCam * 0.35);
     }
@@ -4473,15 +4481,15 @@ function botNudgeNav(bot) {
   if (bot.goalX != null) botSetPath(bot, bot.goalX, bot.goalZ);
 }
 function moveAlong(obj, tx, tz, speed, dt, rad) {
-  let st = steerSeek(obj.position.x, obj.position.z, tx, tz, 2.5);
+  let st = steerSeek(obj.position.x, obj.position.z, tx, tz, 2.5, obj.position.y);
   const look = 1.35;
-  const hit = segmentHit(obj.position.x, obj.position.z, obj.position.x + st.x * look, obj.position.z + st.z * look, 0.9);
+  const hit = segmentHit(obj.position.x, obj.position.z, obj.position.x + st.x * look, obj.position.z + st.z * look, obj.position.y + 0.9);
   if (hit) {
     const ax = -hit.nz, az = hit.nx;
     const wantX = tx - obj.position.x, wantZ = tz - obj.position.z;
     const sign = (ax * wantX + az * wantZ) >= 0 ? 1 : -1;
     let sx = ax * sign, sz = az * sign;
-    if (segmentHit(obj.position.x, obj.position.z, obj.position.x + sx * look, obj.position.z + sz * look, 0.9)) {
+    if (segmentHit(obj.position.x, obj.position.z, obj.position.x + sx * look, obj.position.z + sz * look, obj.position.y + 0.9)) {
       sx = -sx; sz = -sz;
     }
     st = { x: sx, z: sz };
@@ -4490,6 +4498,7 @@ function moveAlong(obj, tx, tz, speed, dt, rad) {
   obj.position.x += (st.x / len) * speed * dt;
   obj.position.z += (st.z / len) * speed * dt;
   constrain(obj, rad);
+  if (hasSurfaces()) settle(obj, dt);
 }
 function botFollowPath(bot, speed, dt) {
   if (!bot.path || bot.pathI >= bot.path.length) {
@@ -4705,7 +4714,7 @@ function tickBot(bot, dt) {
     if (bot.shoveT > 0) { bot.shoveT -= dt; dx += bot.shoveX * dt; dz += bot.shoveZ * dt; }
     const k = Math.min(1, dt * 9);
     bot.svx = (bot.svx || 0) + (dx / dt - (bot.svx || 0)) * k; bot.svz = (bot.svz || 0) + (dz / dt - (bot.svz || 0)) * k;
-    bp.x = ox + bot.svx * dt; bp.z = oz + bot.svz * dt; constrain(bot.obj, 0.45);
+    bp.x = ox + bot.svx * dt; bp.z = oz + bot.svz * dt; constrain(bot.obj, 0.45); if (hasSurfaces()) settle(bot.obj, dt);
   } else { bot.svx = 0; bot.svz = 0; }
   const ran = Math.hypot(bp.x - ox, bp.z - oz) > 0.002;
   bot.moveNow = ran;
@@ -4713,7 +4722,7 @@ function tickBot(bot, dt) {
   if (!hold && !ran) { bot.idleT += dt; if (bot.idleT > 1.1) { bot.idleT = 0; bot.strafeSign = -(bot.strafeSign || 1); bot.wander = roamNode(bp.x, bp.z); if (bot.wander) botSetPath(bot, bot.wander.x, bot.wander.z); } }
   else bot.idleT = 0;
   bot.obj.rotation.y = bot.yaw;
-  if (bot.shadow) bot.shadow.position.set(bot.obj.position.x, 0.02, bot.obj.position.z);
+  if (bot.shadow) bot.shadow.position.set(bot.obj.position.x, bot.obj.position.y + 0.02, bot.obj.position.z);
 
   bot.moveAcc = (bot.moveAcc || 0) + dt;
   if (bot.stuckX == null) { bot.stuckX = ox; bot.stuckZ = oz; }

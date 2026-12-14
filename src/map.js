@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildXmas, XC, XR } from './xmas.js';
+import { buildCircus } from './circus.js';
 
 export const TILE = 9;
 export const FILES = [
@@ -23,6 +24,67 @@ export const BOUNDS = { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.1
 export const ARENA = HALF;
 
 const obstacles = []; // { cx, cz, hx, hz, cos, sin, top }
+// Walkable solids (Circus map): flat decks/steps and ramps. A surface blocks like a wall unless its height at the
+// contact point is within STEP of the walker's feet, so ramps, stairs and low steps can be walked up.
+// { cx, cz, hx, hz, cos, sin, y0, y1, ramp, top, grp, next }  ramp: height runs y0 (local -z) -> y1 (local +z)
+const surfaces = [];
+const solids = [];   // flat surfaces, also used for line-of-sight / bullets (ramps are open underneath for sight)
+const climbs = [];   // { feet: [{x,z}], id }
+export const STEP = 0.55;
+function addSurface(cx, cz, hx, hz, rot, y0, y1, o = {}) {
+  const s = { cx, cz, hx, hz, cos: Math.cos(rot), sin: Math.sin(rot), y0, y1: y1 == null ? y0 : y1, ramp: y1 != null && y1 !== y0, grp: o.grp ?? -1, next: o.next || null, idx: surfaces.length };
+  s.top = Math.max(s.y0, s.y1);
+  surfaces.push(s); if (!s.ramp) solids.push(s);
+  return s;
+}
+function addClimb(feet) { climbs.push({ id: climbs.length, feet }); return climbs.length - 1; }
+function surfH(s, lz) { return s.ramp ? s.y0 + (Math.max(-s.hz, Math.min(s.hz, lz)) + s.hz) / (2 * s.hz) * (s.y1 - s.y0) : s.y1; }
+function surfAt(x, z, y, tol) {
+  // highest surface under (x,z) whose top is reachable from height y (within STEP), or null
+  let best = null, bh = -1;
+  for (const s of surfaces) {
+    const dx = x - s.cx, dz = z - s.cz;
+    const lx = dx * s.cos - dz * s.sin, lz = dx * s.sin + dz * s.cos;
+    if (lx < -s.hx || lx > s.hx || lz < -s.hz || lz > s.hz) continue;
+    const h = surfH(s, lz);
+    if (h <= y + (tol ?? STEP) && h > bh) { bh = h; best = s; }
+  }
+  return best ? { s: best, h: bh } : null;
+}
+export function groundAt(x, z, y = 0) { if (!surfaces.length) return 0; const r = surfAt(x, z, y); return r ? Math.max(0, r.h) : 0; }
+/** Per-frame vertical settle for a walker: step up onto surfaces, fall off edges with gravity. */
+export function settle(obj, dt) {
+  if (!surfaces.length) { if (obj.userData._vy) obj.userData._vy = 0; return 0; }
+  const p = obj.position, g = groundAt(p.x, p.z, p.y);
+  if (p.y <= g + 0.001) { p.y = g; obj.userData._vy = 0; }
+  else {
+    const vy = (obj.userData._vy || 0) - 24 * dt; obj.userData._vy = vy;
+    p.y += vy * dt; if (p.y < g) { p.y = g; obj.userData._vy = 0; }
+  }
+  return g;
+}
+export function hasSurfaces() { return surfaces.length > 0; }
+/** Where a ground walker should head to reach a target standing on raised ground (or null = go straight). */
+export function climbGoal(ex, ez, ey, tx, tz, ty) {
+  if (!surfaces.length || ty < 0.6 || ey > ty - 0.3) return null;
+  const tS = surfAt(tx, tz, ty, 0.3); if (!tS || tS.s.grp < 0) return null;
+  const g = tS.s.grp;
+  const eS = surfAt(ex, ez, ey, 0.3);
+  if (eS && eS.s.grp === g) {
+    const nx = eS.s.next;
+    if (nx) { // follow the stair/ramp chain upward; near a waypoint, look one link ahead
+      if (Math.hypot(nx.x - ex, nx.z - ez) > 1.1) return nx;
+      const at = surfAt(nx.x, nx.z, ey + 0.6, 0.9);
+      if (!at || at.s === eS.s) return null;
+      return at.s.next || null;
+    }
+    return null;                      // same structure, stepped: walk straight at the target
+  }
+  const c = climbs[g]; if (!c) return null;
+  let best = null, bd = 1e9;
+  for (const f of c.feet) { const d = Math.hypot(f.x - ex, f.z - ez); if (d < bd) { bd = d; best = f; } }
+  return best;
+}
 const circle = { on: false, x: 0, z: 0, r: 0 }; // round dome bound (Christmas map)
 let mapTicker = null;
 let mapEnvDef = null;
@@ -41,8 +103,9 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _eul = new THREE.Euler();
 
-function addObstacle(cx, cz, hx, hz, rot = 0, top = 8) {
+function addObstacle(cx, cz, hx, hz, rot = 0, top = 8, bottom) {
   obstacles.push({
+    bottom: bottom ?? null,
     cx, cz,
     hx: Math.max(0.15, hx),
     hz: Math.max(0.15, hz),
@@ -67,10 +130,31 @@ function fromBBox(obj, pad = 0.92, top) {
   addObstacle(obj.position.x, obj.position.z, hx, hz, rotY, topY);
 }
 
-export function resolvePos(x, z, r) {
+export function resolvePos(x, z, r, y = 0) {
   for (let n = 0; n < 4; n++) {
     let pushed = false;
+    for (const s of surfaces) {
+      const dx = x - s.cx, dz = z - s.cz;
+      const lx =  dx * s.cos - dz * s.sin;
+      const lz =  dx * s.sin + dz * s.cos;
+      if (lx < -s.hx - r || lx > s.hx + r || lz < -s.hz - r || lz > s.hz + r) continue;
+      const qx = Math.max(-s.hx, Math.min(s.hx, lx));
+      const qz = Math.max(-s.hz, Math.min(s.hz, lz));
+      if (surfH(s, qz) <= y + STEP) continue;
+      const ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
+      let nx, nz, push;
+      if (d < 1e-6) {
+        const gapX = s.hx - Math.abs(lx), gapZ = s.hz - Math.abs(lz);
+        if (gapX < gapZ) { nx = lx >= 0 ? 1 : -1; nz = 0; push = gapX + r; }
+        else { nx = 0; nz = lz >= 0 ? 1 : -1; push = gapZ + r; }
+      } else if (d < r) { nx = ex / d; nz = ez / d; push = r - d; }
+      else continue;
+      x += (nx * s.cos + nz * s.sin) * push;
+      z += (-nx * s.sin + nz * s.cos) * push;
+      pushed = true;
+    }
     for (const o of obstacles) {
+      if (o.bottom != null && y + 1.0 < o.bottom) continue; // raised rail: only for walkers up on that level
       const dx = x - o.cx, dz = z - o.cz;
       const lx =  dx * o.cos - dz * o.sin;
       const lz =  dx * o.sin + dz * o.cos;
@@ -102,16 +186,18 @@ export function resolvePos(x, z, r) {
 }
 
 export function constrain(obj, r) {
-  const p = resolvePos(obj.position.x, obj.position.z, r);
+  const p = resolvePos(obj.position.x, obj.position.z, r, obj.position.y);
   obj.position.x = p.x; obj.position.z = p.z;
 }
 
 /** First hit of an XZ segment against map colliders. t in [0,1]. */
-export function segmentHit(ax, az, bx, bz, y = 0.9) {
+export function segmentHit(ax, az, bx, bz, y = 0.9, ySolid) {
   const dx = bx - ax, dz = bz - az;
   let bestT = 1.0001, hit = null;
-  for (const o of obstacles) {
-    if (y > o.top + 0.05) continue;
+  const ys = ySolid ?? y;
+  for (const o of (solids.length ? obstacles.concat(solids) : obstacles)) {
+    if ((o.y1 != null ? ys : y) > o.top + 0.05) continue;
+    if (o.bottom != null && y < o.bottom - 0.1) continue;
     const lx = (ax - o.cx) * o.cos - (az - o.cz) * o.sin;
     const lz = (ax - o.cx) * o.sin + (az - o.cz) * o.cos;
     const dxl =  dx * o.cos - dz * o.sin;
@@ -190,22 +276,26 @@ export function spawnAroundPlayer(px, pz, minR = 14, maxR = 26, r = 0.65) {
 }
 
 /** Steering direction toward a target that slides around blockers instead of hugging them. */
-export function steerSeek(x, z, tx, tz, look = 2.5) {
+export function steerSeek(x, z, tx, tz, look = 2.5, y0 = 0) {
   let dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1;
   dx /= d; dz /= d;
-  const hit = segmentHit(x, z, x + dx * look, z + dz * look, 0.9);
+  // raised-ground maps: don't steer around walls that lie beyond the target, and treat solids you can
+  // walk onto (via a stair/ramp, up to ~1.6 m above) as open
+  const ysol = surfaces.length ? y0 + 1.6 : undefined;
+  if (surfaces.length) look = Math.min(look, d + 0.3);
+  const hit = segmentHit(x, z, x + dx * look, z + dz * look, y0 + 0.9, ysol);
   if (!hit) return { x: dx, z: dz };
   const options = [];
   const wx = -hit.nz, wz = hit.nx;
   for (const sign of [1, -1]) {
     const sx = wx * sign, sz = wz * sign;
-    if (!segmentHit(x, z, x + sx * look, z + sz * look, 0.9))
+    if (!segmentHit(x, z, x + sx * look, z + sz * look, y0 + 0.9, ysol))
       options.push({ x: sx, z: sz, pref: dx * sx + dz * sz + 0.15 });
   }
   for (const ang of [0.6, -0.6, 1.15, -1.15, 1.7, -1.7]) {
     const c = Math.cos(ang), s = Math.sin(ang);
     const sx = dx * c - dz * s, sz = dx * s + dz * c;
-    if (!segmentHit(x, z, x + sx * look, z + sz * look, 0.9))
+    if (!segmentHit(x, z, x + sx * look, z + sz * look, y0 + 0.9, ysol))
       options.push({ x: sx, z: sz, pref: 1 - Math.abs(ang) * 0.28 });
   }
   options.sort((a, b) => b.pref - a.pref);
@@ -841,10 +931,31 @@ async function loadXmasMap(loadFn, scene) {
   return true;
 }
 
+async function loadCircusMap(loadFn, scene) {
+  obstacles.length = 0; spawns.length = 0; cars.length = 0;
+  circle.on = false;
+  Object.assign(BOUNDS, { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.15, maxZ: HALF - 0.15 });
+  // same outer wall as the City fence line
+  addObstacle(0, -HALF, HALF + 0.2, 0.22, 0, 1.35);
+  addObstacle(0,  HALF, HALF + 0.2, 0.22, 0, 1.35);
+  addObstacle( HALF, 0, 0.22, HALF + 0.2, 0, 1.35);
+  addObstacle(-HALF, 0, 0.22, HALF + 0.2, 0, 1.35);
+  const built = buildCircus(scene, { addObstacle, addRound, addSurface, addClimb, HALF });
+  mapTicker = built.tick;
+  mapEnvDef = built.env;
+  playerSpawnPt = { x: 0, z: 0 };
+  buildGridNav(0, 0, HALF * 1.45, 3.4);
+  // spawns: open ground nodes away from the centre (City spawns stay >= 16 from the origin too)
+  navNodes.forEach((nd, i) => { if (Math.hypot(nd.x, nd.z) > 16 && (nd.ix + nd.iz) % 2 === 0) spawns.push({ x: nd.x, z: nd.z }); });
+  window.__map = { ARENA, TILE, BOUNDS, HALF, obstacles, surfaces, spawns, cars, resolvePos, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, navNodes, getNavNodes, nearestNav, navPath, snapToNav, currentMapId, MAPS, groundAt, climbGoal, stats: built.stats };
+  return true;
+}
+
 // Map registry so later themes can register without rewriting callers.
 export const MAPS = {
   city: { id: 'city', name: 'City', files: FILES, load: loadCityMap },
   xmas: { id: 'xmas', name: 'Christmas Dome', files: [], load: loadXmasMap },
+  circus: { id: 'circus', name: 'Circus', files: [], load: loadCircusMap },
 };
 export let currentMapId = 'city';
 export function mapEnv() { return mapEnvDef; }
@@ -855,7 +966,9 @@ export async function loadMap(loadFn, scene, id) {
   // reset shared state and clear the previous map's objects
   for (let i = scene.children.length - 1; i >= 0; i--) scene.remove(scene.children[i]);
   obstacles.length = 0; spawns.length = 0; cars.length = 0; navNodes.length = 0;
+  surfaces.length = 0; solids.length = 0; climbs.length = 0;
   circle.on = false; mapTicker = null;
+  Object.assign(BOUNDS, { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.15, maxZ: HALF - 0.15 });
   currentMapId = def.id;
   return def.load(loadFn, scene);
 }
