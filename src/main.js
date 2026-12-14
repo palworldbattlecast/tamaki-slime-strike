@@ -24,8 +24,12 @@ const CHAR_DEFS = {
   mamushi: { name: 'MAMUSHI', file: 'models/mamushi.glb', dance: 'Arm_Circle_Shuffle' },
   anko: { name: 'ANKO', file: 'models/anko.glb', dance: 'Cherish_Pop_Dance' },
   rin: { name: 'RIN', file: 'models/rin.glb', dance: 'You_Groove' },
+  zorg: { name: 'ZORG', file: 'models/zorg.glb', dance: 'Bass_Beats', scale: 1.12 },
+  yumi: { name: 'YUMI', file: 'models/yumi.glb', dance: 'Bubble_Dance' },
+  lordc: { name: 'LORD C', file: 'models/lordc.glb', dance: 'Hip_Hop_Dance_2' },
+  sylvur: { name: 'SYLVUR', file: 'models/sylvur.glb', dance: 'Arm_Circle_Shuffle' },
 };
-const CHAR_COLOR = { tamaki: '#3ddc84', ruby: '#ff3b5c', gold: '#ffc83d', commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', wuki: '#ffe03d', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4' };
+const CHAR_COLOR = { tamaki: '#3ddc84', ruby: '#ff3b5c', gold: '#ffc83d', commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', wuki: '#ffe03d', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4', zorg: '#a8744f', yumi: '#ff8fd0', lordc: '#e8503a', sylvur: '#dfe3f0' };
 const MAX_SLOTS = 4;
 const SND = { m9: 'pistol', glock: 'pistol', deagle: 'magnum', python: 'magnum', mp5: 'smg', type100: 'smg', ak47: 'ar', sig552: 'ar', aug: 'ar', high_power_ar: 'ar', rifle: 'plasma', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'launcher', javelin: 'launcher', m202: 'launcher', uzi: 'smg', draco: 'ar', rpd: 'lmg', mg42: 'lmg', glitter: 'glitter', laser_pistol: 'laser', laser_rifle: 'laserR' };
 const CHAR_ALIAS = { beats: 'wuki', pop: 'dizze', break: 'commander', hiphop: 'loftie' };
@@ -156,6 +160,28 @@ const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
+// p18: Guardian costumes (Shop → COSTUMES; picker on character select). Persisted in tamakiCostumes {owned, equipped}.
+const COSTUMES = [
+  { id: 'anko:classic', char: 'anko', name: 'CLASSIC', file: 'models/anko.glb', price: 0, c: '#a455ff' },
+  { id: 'anko:noir', char: 'anko', name: 'NOIR', file: 'models/anko_noir.glb', price: 400, c: '#2a2a3a' },
+  { id: 'anko:valentine', char: 'anko', name: 'VALENTINE', file: 'models/anko_valentine.glb', price: 400, c: '#d0283c' },
+];
+const COST_BY_ID = Object.fromEntries(COSTUMES.map((c) => [c.id, c]));
+function loadCostumes() {
+  const d = LS.get('tamakiCostumes', {}) || {};
+  const owned = Array.isArray(d.owned) ? d.owned.filter((id) => COST_BY_ID[id]) : [];
+  const equipped = {};
+  for (const [ch, id] of Object.entries(d.equipped || {})) if (COST_BY_ID[id] && COST_BY_ID[id].char === ch && (owned.includes(id) || !COST_BY_ID[id].price)) equipped[ch] = id;
+  return { owned, equipped };
+}
+const costData = loadCostumes();
+function saveCostumes() { LS.set('tamakiCostumes', costData); }
+const costOwned = (id) => !COST_BY_ID[id].price || costData.owned.includes(id);
+const costEquipped = (ch) => costData.equipped[ch] || COSTUMES.find((c) => c.char === ch && !c.price).id;
+CHAR_DEFS.anko.file = COST_BY_ID[costEquipped('anko')].file;
+const costPrep = {};
+let costBusy = false;
+
 const skinData = LS.get('tamakiSkins', { owned: ['none'], eq: {} });
 if (!skinData.owned.includes('none')) skinData.owned.push('none');
 const wKills = LS.get('tamakiWKills', {});
@@ -429,7 +455,7 @@ function prepareChar(id, gltf) {
   if (idle) { idle.play(); mixer.update(0); model.updateMatrixWorld(true); }
   const box = new THREE.Box3().setFromObject(model, true);
   const h = box.max.y - box.min.y || 1.7;
-  const s = 1.7 / h;
+  const s = 1.7 * ((CHAR_DEFS[id] && CHAR_DEFS[id].scale) || 1) / h;
   model.scale.multiplyScalar(s);
   model.position.y -= box.min.y * s;
   if (idle) idle.stop();
@@ -479,6 +505,7 @@ function setCharacter(id, dancing) {
   $('badge').textContent = CHAR_DEFS[id].name[0];
   document.documentElement.style.setProperty('--cc', CHAR_COLOR[id] || '#3ddc84');
   document.querySelectorAll('#chars button').forEach((b) => b.classList.toggle('on', b.dataset.char === id));
+  renderCostPick();
   if (state.mode === 'volley' && VB && VB.previewLineup) refreshStartScreen();
 }
 const origMats = new WeakMap();
@@ -716,7 +743,8 @@ async function init() {
   applyMapEnv();
   setCharacter(state.char, true);
   weaponHold = weaponMeshes[state.equipped];
-  renderThumbs(); renderSlimeIcon(); renderPortraits();
+  costPrep[costEquipped('anko')] = charCache.anko;
+  renderThumbs(); renderSlimeIcon(); renderPortraits(); renderCostPick();
   state.phase = 'ready';
   $('startbtn').disabled = false; $('startbtn').textContent = 'START'; $('loading').textContent = '';
   $('tload').textContent = 'Ready!';
@@ -768,7 +796,8 @@ function renderSlimeIcon() {
   r.setSize(prevW, prevH, false); r.setClearColor(0x3a4554, 1);
 }
 const portraits = {};
-function renderPortraits() {
+function renderPortraits(entries) {
+  entries = entries || Object.keys(CHAR_DEFS).map((id) => [id, charCache[id]]);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   r.setPixelRatio(dpr); r.setSize(144, 176);
@@ -793,12 +822,12 @@ function renderPortraits() {
     // Mixamo: left→right × up pointed at their back, so flip it (up × right = forward)
     return fwd.subVectors(rv, lv).cross(lv.set(0, 1, 0)).multiplyScalar(-1).normalize();
   };
-  for (const id of Object.keys(CHAR_DEFS)) {
-    const src = charCache[id] && charCache[id].model; if (!src) continue;
+  for (const [id, cc] of entries) {
+    const src = cc && cc.model; if (!src) continue;
     const g = SkeletonUtils.clone(src);
     g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = true;
     try {
-      const clip = (charCache[id].actions.Idle_9 && charCache[id].actions.Idle_9.getClip()) || (charCache[id].gltf && charCache[id].gltf.animations[0]);
+      const clip = (cc.actions.Idle_9 && cc.actions.Idle_9.getClip()) || (cc.gltf && cc.gltf.animations[0]);
       if (clip) { const mx = new THREE.AnimationMixer(g); const a = mx.clipAction(clip); a.play(); a.paused = true; a.time = Math.min(0.4, clip.duration * 0.2); mx.update(0); }
     } catch (e) {}
     sc.add(g); g.updateMatrixWorld(true);
@@ -1780,7 +1809,75 @@ function renderPetPick() {
   row.querySelectorAll('[data-pet]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipPet(b.dataset.pet); }));
   const nm = $('petname'); if (nm) nm.textContent = PET_BY_ID[petData.equipped].name;
 }
-let dsTab = 'trails', petPend = null;
+let dsTab = 'trails', petPend = null, costPend = null;
+async function getCostume(id) {
+  if (costPrep[id]) return costPrep[id];
+  const c = COST_BY_ID[id];
+  const g = await loadP(c.file);
+  costPrep[id] = prepareChar(c.char, g);
+  return costPrep[id];
+}
+async function equipCostume(id) {
+  const c = COST_BY_ID[id]; if (!c || !costOwned(id) || costBusy) return;
+  costData.equipped[c.char] = id; saveCostumes(); renderCostPick(); if (dsTab === 'costumes') renderCostShop();
+  costBusy = true;
+  try {
+    const ch = await getCostume(id);
+    if (costEquipped(c.char) !== id) return;
+    const old = charCache[c.char];
+    if (old !== ch) {
+      if (!portraits['cos:' + id]) renderPortraits([['cos:' + id, ch]]);
+      charCache[c.char] = ch;
+      if (portraits['cos:' + id]) portraits[c.char] = portraits['cos:' + id];
+      if (curChar === old) { if (old.model.parent) old.model.parent.remove(old.model); old.mixer.stopAllAction(); curChar = null; setCharacter(c.char, curScreen === 'menu' || curScreen === 'start' || curScreen === 'modes'); }
+    }
+  } catch (e) { console.warn('costume', e); }
+  finally { costBusy = false; renderCostPick(); if (dsTab === 'costumes') renderCostShop(); }
+}
+function renderCostPick() {
+  const wrap = $('costpick'); if (!wrap) return;
+  const ch = state.char, list = COSTUMES.filter((c) => c.char === ch);
+  wrap.classList.toggle('hidden', list.length < 2);
+  if (list.length < 2) return;
+  const eq = costEquipped(ch);
+  $('costrow').innerHTML = list.map((c) => {
+    const own = costOwned(c.id);
+    return `<button class="tsw${c.id === eq ? ' on' : ''}${own ? '' : ' lock'}" data-cost="${c.id}" title="${c.name}" style="background:radial-gradient(circle at 35% 30%,#fff 0,${c.c} 60%)">${own ? '' : '🔒'}</button>`;
+  }).join('');
+  $('costname').textContent = COST_BY_ID[eq].name;
+  $('costrow').querySelectorAll('[data-cost]').forEach((b) => b.addEventListener('click', () => {
+    AU.uiTap(); const id = b.dataset.cost;
+    if (costOwned(id)) equipCostume(id); else { showScreen('dshop'); setShopTab('costumes'); }
+  }));
+}
+function renderCostShop() {
+  const g = $('dshgrid'); if (!g) return; paintDiamonds();
+  shopCvs = [];
+  g.innerHTML = COSTUMES.map((c) => {
+    const owned = costOwned(c.id), eq = costEquipped(c.char) === c.id, short = !owned && diaBank < c.price;
+    const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
+      : owned ? `<button class="dbtn own" data-ceq="${c.id}">EQUIP</button>`
+      : costPend === c.id ? `<button class="dbtn conf" data-cbuy="${c.id}">CONFIRM? 💎${c.price}</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-cbuy="${c.id}" ${short ? 'disabled' : ''}>💎 ${c.price}</button>`;
+    const img = portraits['cos:' + c.id] || (eq ? portraits[c.char] : '');
+    return `<div class="dcard cost${eq ? ' on' : ''}"><div class="cprev" style="--c:${c.c}">${img ? `<img alt="" src="${img}">` : '<span>👗</span>'}</div><b>${CHAR_DEFS[c.char].name} · ${c.name}</b>${btn}</div>`;
+  }).join('');
+  g.querySelectorAll('[data-ceq]').forEach((b) => b.addEventListener('click', () => { AU.uiTap(); equipCostume(b.dataset.ceq); }));
+  g.querySelectorAll('[data-cbuy]').forEach((b) => b.addEventListener('click', () => {
+    const c = COST_BY_ID[b.dataset.cbuy]; if (!c || costOwned(c.id)) return;
+    if (costPend !== c.id) { costPend = c.id; AU.uiTap(); renderCostShop(); setTimeout(() => { if (costPend === c.id) { costPend = null; if (dsTab === 'costumes') renderCostShop(); } }, 3000); return; }
+    costPend = null;
+    if (diaBank < c.price) { renderCostShop(); return; }
+    diaBank -= c.price; LS.set('tamakiDiamonds', diaBank); costData.owned.push(c.id); saveCostumes();
+    AU.chime(); toast(`<span style="color:#4deaff">💎</span> ${CHAR_DEFS[c.char].name} ${c.name} UNLOCKED`); paintDiamonds();
+    equipCostume(c.id);
+  }));
+  // lazy-load previews for costumes not yet rendered
+  for (const c of COSTUMES) if (!portraits['cos:' + c.id] && !costPrep[c.id + ':loading']) {
+    costPrep[c.id + ':loading'] = true;
+    getCostume(c.id).then((ch) => { renderPortraits([['cos:' + c.id, ch]]); if (dsTab === 'costumes' && curScreen === 'dshop') renderCostShop(); }).catch(() => {});
+  }
+}
 function renderPetShop() {
   const g = $('dshgrid'); if (!g) return; paintDiamonds();
   g.innerHTML = PETS.filter((p) => p.c).map((p) => {
@@ -1803,12 +1900,13 @@ function renderPetShop() {
   }));
 }
 function setShopTab(t) {
-  dsTab = t; trailPend = null; petPend = null;
-  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets');
+  dsTab = t; trailPend = null; petPend = null; costPend = null;
+  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets'); $('dtabC').classList.toggle('on', t === 'costumes');
   renderTrailShop();
 }
 $('dtabT').addEventListener('click', () => { AU.uiTap(); setShopTab('trails'); });
 $('dtabP').addEventListener('click', () => { AU.uiTap(); setShopTab('pets'); });
+$('dtabC').addEventListener('click', () => { AU.uiTap(); setShopTab('costumes'); });
 setPet(petData.equipped);
 function equipTrail(id) { if (!trailData.owned.includes(id) || !TRAIL_BY_ID[id]) return; trailData.equipped = id; saveTrails(trailData); trailSys.setTrail(id); renderTrailPick(); renderTrailShop(); }
 function renderTrailPick() {
@@ -1820,6 +1918,7 @@ function renderTrailPick() {
 let trailPend = null, trailPendT = 0, shopCvs = [], shopRaf = 0;
 function renderTrailShop() {
   if (dsTab === 'pets') return renderPetShop();
+  if (dsTab === 'costumes') return renderCostShop();
   const g = $('dshgrid'); if (!g) return;
   paintDiamonds();
   g.innerHTML = TRAILS.map((t) => {
@@ -1847,7 +1946,7 @@ function shopLoop(now) {
   for (const s of shopCvs) { if (s.pet) drawPetPreview(s.g, s.d, t, 168, 76); else drawTrailPreview(s.g, s.d, t, 168, 76); }
   shopRaf = requestAnimationFrame(shopLoop);
 }
-function openTrailShop() { trailPend = null; petPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
+function openTrailShop() { trailPend = null; petPend = null; costPend = null; renderTrailShop(); if (!shopRaf) shopRaf = requestAnimationFrame(shopLoop); }
 function clearDrops() { for (const d of drops) { scene.remove(d.mesh); scene.remove(d.glow); } drops.length = 0; for (const d of diamonds) scene.remove(d.mesh); diamonds.length = 0; }
 window.__drop = (kind) => { const a = Math.random() * 6.28; spawnDrop({ x: player.position.x + Math.cos(a) * 2.2, z: player.position.z + Math.sin(a) * 2.2 }, kind); };
 
