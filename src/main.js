@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { createMounts, MOUNTS, MOUNT_BY_ID } from './mounts.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as AU from './audio.js';
 import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTrailPreview } from './trails.js';
@@ -2186,10 +2187,12 @@ let modalItem = null;
 function itemInfo(kind, id) {
   if (kind === 'trail') { const t = TRAIL_BY_ID[id]; return t && { kind, id, name: t.name + ' TRAIL', sub: t.premium ? 'Premium trail' : 'Trail', price: t.price, owned: trailData.owned.includes(id), d: t }; }
   if (kind === 'pet') { const p = PET_BY_ID[id]; return p && { kind, id, name: p.name + ' PET', sub: 'Companion pet', price: p.price, owned: petData.owned.includes(id), d: p }; }
+  if (kind === 'mount') { const m = MOUNT_BY_ID[id]; return m && { kind, id, name: m.name + ' MOUNT', sub: `Wave mount · HP ${m.hp} · SPEED ×${m.speed} · ARMOR ${Math.round(m.dr * 100)}%`, price: m.price, owned: MT.data.owned.includes(id), d: m }; }
   const c = COST_BY_ID[id]; return c && { kind, id, name: `${CHAR_DEFS[c.char].name} · ${c.name}`, sub: 'Costume', price: c.price, owned: costOwned(id), d: c };
 }
 function previewInto(el, it) {
   el.innerHTML = '';
+  if (it.kind === 'mount') { const src = MT.thumbs[it.id]; el.innerHTML = src ? `<img alt="" src="${src}">` : HORSE_SVG; return null; }
   if (it.kind === 'cost') { const src = portraits['cos:' + it.id]; if (src) el.innerHTML = `<img alt="" src="${src}">`; else getCostume(it.id).then((ch) => { renderPortraits([['cos:' + it.id, ch]]); if (portraits['cos:' + it.id]) el.innerHTML = `<img alt="" src="${portraits['cos:' + it.id]}">`; }).catch(() => {}); return null; }
   const cv = document.createElement('canvas'); cv.width = 260; cv.height = 130; el.appendChild(cv);
   return { c: cv, g: cv.getContext('2d'), d: it.d, pet: it.kind === 'pet' };
@@ -2214,11 +2217,14 @@ function confirmBuyModal() {
   closeBuyModal();
   if (it.kind === 'trail') { trailPend = it.id; const b = document.querySelector(`#dshgrid [data-buy="${it.id}"]`); if (b) b.click(); else { trailPend = null; } }
   else if (it.kind === 'pet') { petPend = it.id; const b = document.querySelector(`#dshgrid [data-pbuy="${it.id}"]`); if (b) b.click(); else petPend = null; }
+  else if (it.kind === 'mount') buyMount(it.id);
   else { costPend = it.id; const b = document.querySelector(`#dshgrid [data-cbuy="${it.id}"]`); if (b) b.click(); else costPend = null; }
   if (heroBuilt) buildHero();
 }
 // capture-phase: a buy tap opens the confirm modal instead of the old two-tap confirm
 document.addEventListener('click', (e) => {
+  const mb = e.target.closest && e.target.closest('#dshgrid [data-mbuy]');
+  if (mb) { e.stopImmediatePropagation(); e.preventDefault(); if (!mb.disabled) { AU.uiTap(); openBuyModal('mount', mb.dataset.mbuy); } return; }
   const b = e.target.closest && e.target.closest('#dshgrid [data-buy],#dshgrid [data-pbuy],#dshgrid [data-cbuy]');
   if (!b || b.disabled) return;
   const kind = b.dataset.buy ? 'trail' : b.dataset.pbuy ? 'pet' : 'cost';
@@ -2330,6 +2336,39 @@ function renderCostShop() {
     getCostume(c.id).then((ch) => { renderPortraits([['cos:' + c.id, ch]]); if (dsTab === 'costumes' && curScreen === 'dshop') renderCostShop(); }).catch(() => {});
   }
 }
+function buyMount(id) {
+  const m = MOUNT_BY_ID[id]; if (!m || MT.data.owned.includes(id) || diaBank < m.price) return;
+  diaBank -= m.price; LS.set('tamakiDiamonds', diaBank); MT.buy(id);
+  AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> ${m.name} MOUNT UNLOCKED`); paintDiamonds(); shopCelebrate();
+  if (dsTab === 'mounts') renderMountShop(); renderMountPick();
+}
+function equipMount(id) { MT.equip(id); AU.uiTap(); if (dsTab === 'mounts' && curScreen === 'dshop') renderMountShop(); renderMountPick(); }
+function renderMountShop() {
+  const g = $('dshgrid'); if (!g) return; paintDiamonds(); shopCvs = [];
+  const stat = (lab, pct, val) => `<span>${lab}</span><i><s style="width:${pct}%"></s></i><em>${val}</em>`;
+  g.innerHTML = MOUNTS.map((m) => {
+    const owned = MT.data.owned.includes(m.id), eq = MT.data.equipped === m.id, short = !owned && diaBank < m.price;
+    const btn = eq ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>'
+      : owned ? `<button class="dbtn own" data-meq="${m.id}">EQUIP</button>`
+      : `<button class="dbtn buy${short ? ' short' : ''}" data-mbuy="${m.id}" ${short ? 'disabled' : ''}>${DIA_SVG} ${m.price}</button>`;
+    const img = MT.thumbs[m.id];
+    return `<div class="dcard mount${eq ? ' on' : ''} ${rarCls(m.price)}" data-rar="${rarName(m.price)}">${rarTag(m.price)}${ownBadge(owned, eq)}<div class="mprev" style="--c:${m.c}">${img ? `<img alt="" src="${img}">` : HORSE_SVG}</div><b>${m.name}</b><small class="msub">${m.sub}</small>`
+      + `<div class="mstats">${stat('HP', MT.statPct(m, 'hp'), m.hp)}${stat('SPEED', MT.statPct(m, 'speed'), '×' + m.speed)}${stat('ARMOR', MT.statPct(m, 'dr'), Math.round(m.dr * 100) + '%')}</div>${btn}</div>`;
+  }).join('') + `<div class="dcard mount r-common"><div class="mprev" style="--c:#3a3446">${HORSE_SVG}</div><b>NO MOUNT</b><small class="msub">Mount up in Wave with the MOUNT button</small>${MT.data.equipped === 'none' ? '<button class="dbtn eq" disabled>✓ EQUIPPED</button>' : '<button class="dbtn own" data-meq="none">EQUIP</button>'}</div>`;
+  g.querySelectorAll('[data-meq]').forEach((b) => b.addEventListener('click', () => equipMount(b.dataset.meq)));
+  if (MOUNTS.some((m) => !MT.thumbs[m.id])) MT.renderThumbs(MOUNTS.map((m) => m.id)).then(() => { if (dsTab === 'mounts' && curScreen === 'dshop') renderMountShop(); }).catch(() => {});
+}
+function renderMountPick() {
+  const row = $('mountrow'), wrap = $('mountpick'); if (!row) return;
+  if (wrap) wrap.classList.toggle('hidden', state.mode !== 'wave');
+  row.innerHTML = `<button class="tsw${MT.data.equipped === 'none' ? ' on' : ''}" data-mount="none" title="No mount" style="background:${TRAIL_BY_ID.none.css}">⊘</button>`
+    + MOUNTS.map((m) => { const own = MT.data.owned.includes(m.id); return `<button class="tsw${m.id === MT.data.equipped ? ' on' : ''}${own ? '' : ' lock'}" data-mount="${m.id}" title="${m.name}" style="background:radial-gradient(circle at 35% 30%,#fff 0,${m.c} 60%)">${own ? '' : LOCK_SVG}</button>`; }).join('');
+  row.querySelectorAll('[data-mount]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.mount; AU.uiTap();
+    if (id === 'none' || MT.data.owned.includes(id)) equipMount(id); else { showScreen('dshop'); setShopTab('mounts'); }
+  }));
+  const nm = $('mountname'); if (nm) nm.textContent = MT.equipped() ? MT.equipped().name : 'NONE';
+}
 function renderPetShop() {
   const g = $('dshgrid'); if (!g) return; paintDiamonds();
   g.innerHTML = PETS.filter((p) => p.c).map((p) => {
@@ -2353,13 +2392,54 @@ function renderPetShop() {
 }
 function setShopTab(t) {
   dsTab = t; trailPend = null; petPend = null; costPend = null;
-  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets'); $('dtabC').classList.toggle('on', t === 'costumes');
+  $('dtabT').classList.toggle('on', t === 'trails'); $('dtabP').classList.toggle('on', t === 'pets'); $('dtabC').classList.toggle('on', t === 'costumes'); if ($('dtabM')) $('dtabM').classList.toggle('on', t === 'mounts');
   renderTrailShop();
 }
 $('dtabT').addEventListener('click', () => { AU.uiTap(); setShopTab('trails'); });
 $('dtabP').addEventListener('click', () => { AU.uiTap(); setShopTab('pets'); });
 $('dtabC').addEventListener('click', () => { AU.uiTap(); setShopTab('costumes'); });
+if ($('dtabM')) $('dtabM').addEventListener('click', () => { AU.uiTap(); setShopTab('mounts'); });
 setPet(petData.equipped);
+// ---------- MOUNTS (Wave only) ----------
+const MT = createMounts({ scene, loadP, getPlayer: () => player, getCurChar: () => curChar, blob });
+if (MT.equipped()) MT.load(MT.data.equipped);
+const isWaveMode = () => state.mode === 'wave' && !(STG && STG.active) && !(VB && VB.active);
+function toggleMount() {
+  if (!isWaveMode() || state.phase !== 'play' || rideActive()) return;
+  if (MT.mounted()) { MT.dismount(); AU.uiTap(); }
+  else if (MT.down()) toast('Your mount is resting until the next wave');
+  else if (!MT.equipped()) { toast('Buy a mount in the Shop'); }
+  else MT.mount().then((ok) => { if (ok) { try { AU.pop(); } catch (e) {} } });
+  mountUi(true);
+}
+const HORSE_SVG = '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20l1.6-6.5C5.4 12.6 5 11 5.6 9.4 6.5 7 9 6 11.5 6.3L14 4l1 2.3 3.6 2.2c.9.6 1.4 1.6 1.4 2.6v.4c0 .7-.6 1.2-1.3 1l-2.4-.6-.6 2.7L17 20M9 20l.6-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let _mtUi = null;
+function mountUi(force) {
+  if (!_mtUi) {
+    const st = document.createElement('style');
+    st.textContent = '#mountbtn{position:fixed;left:calc(34px + var(--sl,0px));bottom:calc(198px + var(--sb,0px));min-width:64px;padding:7px 11px;border-radius:14px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.7);color:#fff;font-weight:900;font-size:12px;letter-spacing:.04em;display:flex;align-items:center;gap:5px;pointer-events:auto;touch-action:none;z-index:6;-webkit-user-select:none;user-select:none}'
+      + '#mountbtn .mi{width:18px;height:18px}#mountbtn.on{background:rgba(255,190,80,.55);border-color:#ffe08a}#mountbtn.off{opacity:.45}'
+      + '#mtrow{display:flex;align-items:center;gap:5px;margin-top:3px}#mtrow .mi{width:14px;height:14px;color:#ffd36a;flex:none}#mtbar{position:relative;flex:1;height:8px;border-radius:5px;background:rgba(0,0,0,.55);border:1.5px solid rgba(255,255,255,.85);overflow:hidden}#mtfill{position:absolute;inset:0;width:100%;background:linear-gradient(90deg,#ffb13d,#ffe14a);transition:width .15s}#mttxt{font-size:9px;font-weight:900;min-width:44px;text-align:right}#mtrow.down #mtfill{background:#777}#mtrow.down #mttxt{color:#ff8a8a}'
+      + 'body.inmenu #mountbtn{display:none!important}';
+    document.head.appendChild(st);
+    const b = document.createElement('div'); b.id = 'mountbtn'; b.className = 'hidden'; document.body.appendChild(b);
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); toggleMount(); });
+    const row = document.createElement('div'); row.id = 'mtrow'; row.className = 'hidden'; row.innerHTML = HORSE_SVG + '<div id="mtbar"><div id="mtfill"></div></div><span id="mttxt"></span>';
+    const col = $('hpcol'); if (col) col.appendChild(row);
+    _mtUi = { b, row, fill: row.querySelector('#mtfill'), txt: row.querySelector('#mttxt'), key: '' };
+  }
+  const def = MT.equipped(), show = !!def && isWaveMode() && (state.phase === 'play' || state.phase === 'pause' || state.phase === 'shop');
+  const on = MT.mounted(), down = MT.down(), hp = Math.ceil(MT.hp()), mx = MT.maxHp();
+  const busy = rideActive(), key = [show, on, down, hp, mx, state.phase, busy].join('|');
+  if (!force && key === _mtUi.key) return; _mtUi.key = key;
+  _mtUi.b.classList.toggle('hidden', !show || state.phase !== 'play'); _mtUi.row.classList.toggle('hidden', !show);
+  if (!show) return;
+  _mtUi.b.className = (on ? 'on' : (down || busy) ? 'off' : '') + (state.phase !== 'play' ? ' hidden' : '');
+  _mtUi.b.innerHTML = HORSE_SVG + (on ? 'DISMOUNT' : down ? 'RESTING' : 'MOUNT');
+  _mtUi.row.classList.toggle('down', down);
+  _mtUi.fill.style.width = (100 * Math.max(0, hp) / Math.max(1, mx)).toFixed(1) + '%';
+  _mtUi.txt.textContent = down ? 'DOWN' : `${hp}/${mx}`;
+}
 function equipTrail(id) { if (!trailData.owned.includes(id) || !TRAIL_BY_ID[id]) return; trailData.equipped = id; saveTrails(trailData); trailSys.setTrail(id); renderTrailPick(); renderTrailShop(); }
 function renderTrailPick() {
   const row = $('trailrow'); if (!row) return;
@@ -2371,6 +2451,7 @@ let trailPend = null, trailPendT = 0, shopCvs = [], shopRaf = 0;
 function renderTrailShop() {
   if (dsTab === 'pets') return renderPetShop();
   if (dsTab === 'costumes') return renderCostShop();
+  if (dsTab === 'mounts') return renderMountShop();
   const g = $('dshgrid'); if (!g) return;
   paintDiamonds();
   g.innerHTML = TRAILS.map((t) => {
@@ -2466,6 +2547,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && state.phase === 'play' && !wheel.open) openWheel(null); }
   if (e.code === 'KeyG') doEmote();
+  if (e.code === 'KeyM' && !e.repeat) toggleMount();
   if (e.code === 'KeyR' && !e.repeat) requestReload();
 });
 
@@ -2516,7 +2598,7 @@ function startGame() {
   state.upg = {}; state.slots = ['m9']; state.equipped = 'm9'; state.pending = null; state.shield = 0; state.shieldMax = 0; state.hitT = 99; state.emoting = false;
   clearStatuses(true); state.charmImmune = 0; state.statusImmune = 0;
   resetAmmo();
-  player.position.set(0, 0, 0); player.rotation.y = 0; rideReset();
+  player.position.set(0, 0, 0); player.rotation.y = 0; rideReset(); MT.resetRun();
   setCharacter(state.char, false);
   equipWeapon('m9');
   ['start', 'over', 'paused', 'shop'].forEach((id) => $(id).classList.add('hidden'));
@@ -2611,6 +2693,13 @@ function hurt(amt, opts = {}) {
   if (state.phase !== 'play' || state.downT > 0) return;
   state.hitT = 0;
   if (state.mode !== 'arena') amt *= 1 - 0.06 * bt('red');
+  if (MT.mounted() && !opts.soft && amt > 0) { // the mount's HP bar takes the hit first
+    const r = MT.absorb(amt);
+    if (!opts.soft) { $('flash').style.opacity = 0.6; setTimeout(() => ($('flash').style.opacity = 0), 100); }
+    if (r < 0) { toast(`${HORSE_SVG} ${MT.equipped().name} IS DOWN · back next wave`); try { AU.explosion(0.35); } catch (e) {} burst(tmpV2.set(player.position.x, 0.8, player.position.z), 0xffd36a, 12, 4); }
+    mountUi(true);
+    return;
+  }
   if (state.shield > 0) {
     const ab = Math.min(state.shield, amt);
     state.shield -= ab; amt -= ab;
@@ -2678,6 +2767,7 @@ function nextWave() {
     equipWeapon('m9');
   }
   state.wave++;
+  MT.newWave(); mountUi(true); // mounts return at full HP every wave
   const plan = wavePlan(state.wave);
   for (const w of [5, 10, 15, 20]) if (state.wave >= w) ach('wave' + w);
   spawnQueue = [];
@@ -3121,7 +3211,7 @@ function update(dt) {
     if (state.shopT <= 0) closeShop();
   }
 
-  let mx = input.mx, my = input.my;
+  let mx = input.mx, my = input.my, mvx = 0, mvz = 0;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
   if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1;
   const mag = Math.min(1, Math.hypot(mx, my));
@@ -3155,16 +3245,20 @@ function update(dt) {
     faceAngle = Math.atan2(mx, my); // riding: the stick only turns/aims, the car or slide moves you
   } else if (alive && mag > 0.12) {
     const n = Math.hypot(mx, my); const vx = (mx / n) * mag, vz = (my / n) * mag;
-    const speed = (mag > 0.6 ? 5.2 : 2.4) * (1 + 0.08 * bt('spd')) * ((WEAPON_DEFS[state.equipped] || {}).moveMult || 1);
+    const speed = (mag > 0.6 ? 5.2 : 2.4) * (1 + 0.08 * bt('spd')) * ((WEAPON_DEFS[state.equipped] || {}).moveMult || 1) * MT.speedMult();
     player.position.x += vx * speed * dt; player.position.z += vz * speed * dt;
-    constrain(player, 0.45);
+    constrain(player, MT.mounted() ? 0.6 : 0.45);
+    mvx = vx * speed; mvz = vz * speed;
     faceAngle = Math.atan2(vx, vz); moving = true;
   }
   // Circus rides (coaster / water slide): they own the player's position while riding
   const rideWas = rideActive();
   const ride = rideStep(state.phase === 'pause' ? 0 : dt, player, { canBoard: alive && !asleep && state.charmT <= 0 && state.mode !== 'arena', dead: state.phase === 'dead', end: state.phase !== 'play' && state.phase !== 'pause' && state.phase !== 'dead' });
-  if (ride) { if (!(alive && mag > 0.12)) faceAngle = ride.heading; if (!rideWas) { state.emoting = false; $('emote').classList.remove('on'); } }
+  if (ride) { if (!(alive && mag > 0.12)) faceAngle = ride.heading; if (!rideWas) { state.emoting = false; $('emote').classList.remove('on'); } if (MT.mounted()) MT.dismount(); } // mounts can't board rides
   else if (hasSurfaces()) settle(player, dt);
+  if (MT.mounted() && (!isWaveMode() || state.phase === 'ready' || state.phase === 'dead')) MT.dismount();
+  if (MT.mounted() && state.phase !== 'pause') MT.update(dt, mvx, mvz);
+  mountUi();
   { const el = rideHudEl(); const tx = state.phase === 'play' || ride ? rideHud(player) : null; if (tx !== el._t) { el._t = tx; el.textContent = tx || ''; el.style.display = tx ? 'block' : 'none'; el.classList.toggle('go', !!tx && /^BOARD/.test(tx)); } }
   if (playing) {
     state.charmImmune = Math.max(0, (state.charmImmune || 0) - dt);
@@ -3215,13 +3309,14 @@ function update(dt) {
 
   if (alive) {
     if (shooting || moving) { state.emoting = false; $('emote').classList.remove('on'); }
+    if (state.emoting && MT.mounted()) state.emoting = false;
     if (state.emoting) playAction(curChar, danceName(state.char));
     else if (shooting) playAction(curChar, 'Run_and_Shoot');
-    else playAction(curChar, moving ? (mag > 0.6 ? 'Running' : 'Walking') : 'Idle_9');
+    else playAction(curChar, moving && !MT.mounted() ? (mag > 0.6 ? 'Running' : 'Walking') : 'Idle_9');
   }
 
   if (state.phase !== 'pause') {
-    if (!state.spectate && curChar) curChar.mixer.update(dt);
+    if (!state.spectate && curChar) { curChar.mixer.update(dt); MT.seat(); }
     if (state.mode === 'arena') for (const f of fighters) if (f.char) f.char.mixer.update(dt);
   }
   if (player.userData.shadow) player.userData.shadow.position.set(player.position.x, player.position.y + 0.02, player.position.z);
@@ -5151,6 +5246,7 @@ function renderSpecLobby() {
   }).join('');
 }
 function refreshStartScreen() {
+  try { renderMountPick(); } catch (e) {}
   const mode = state.mode === 'arena' ? 'ARENA' : state.mode === 'volley' ? 'SLIME BALL' : 'WAVE MODE';
   const sm = $('startmode'); if (sm) sm.textContent = mode + '  ·  Tamaki : Slime Slayer';
   const vb = state.mode === 'volley', h1 = $('hint1'), h2 = $('hint2');
@@ -5276,7 +5372,7 @@ function showScreen(name) {
   if (name === 'modes') { renderArenaRecord(); paintVolleyRank(); paintModes(); }
   if (name === 'start') { const bb = document.querySelector('#start .backbtn'); if (bb) bb.dataset.back = prevScreen === 'modes' ? 'modes' : 'menu'; }
   if (name === 'dshop') openTrailShop();
-  if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); renderPetPick(); }
+  if (name === 'start') { state.spectate = false; refreshStartScreen(); renderTrailPick(); renderPetPick(); renderMountPick(); }
   if (name === 'profile') renderProfile();
   if (name === 'spectate') renderSpecLobby();
 }
@@ -5503,7 +5599,7 @@ function goMenu() {
   ['over', 'paused', 'shop'].forEach((id) => $(id).classList.add('hidden'));
   playControls(false); laser.visible = false; marker.visible = false;
   state.phase = 'ready'; state.shield = 0; state.shStep = -1; bubble.visible = false;
-  player.position.set(0, 0, 0); player.rotation.y = 0; faceAngle = 0; rideReset();
+  player.position.set(0, 0, 0); player.rotation.y = 0; faceAngle = 0; rideReset(); MT.resetRun();
   setCharacter(state.char, true);
   if (weaponHold) weaponHold.visible = false;
   AU.pauseMusic(false);
