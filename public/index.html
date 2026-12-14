@@ -813,6 +813,100 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 #start #loading{font-size:11px;margin-top:2px}
 @media (max-height:420px){#start #hint1,#start #hint2{display:none}#start #chars button{min-height:26px;padding:2px 3px}#start #startmode{font-size:13px}}
 @media (max-height:345px){#start h1{font-size:21px}#start #chars{gap:3px;margin-top:2px}#start #chars button{min-height:23px}#start #chars button small{font-size:7px}#start .tsw{width:21px;height:21px}#start #startbtn{min-height:40px;padding:7px 18px;font-size:16px}}
+/* ===== p15: premium design system ===== */
+:root{--acc:#ff4fa3;--acc2:#4de8ff;--gold:#ffd36a;--glass:linear-gradient(180deg,rgba(40,26,78,.84),rgba(16,12,34,.9));--line:rgba(255,255,255,.16)}
+.menuscreen{background:radial-gradient(ellipse at 78% 8%,#47227f 0,#1d1342 44%,#0b0a1c 100%)}
+.menuscreen:not(.hidden),.screen:not(.hidden){animation:scrIn .22s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes scrIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+.menuscreen button,.screen button{transition:transform .12s ease,filter .12s ease,box-shadow .12s ease}
+.menuscreen button:not(:disabled):active,.screen button:not(:disabled):active{transform:scale(.95);filter:brightness(1.15)}
+@media (hover:hover) and (pointer:fine){.menuscreen button:not(:disabled):hover,.screen button:not(:disabled):hover{filter:brightness(1.12)}}
+.panel{background:var(--glass);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12)}
+.panel h1,.screen h1,.mshead h1{text-shadow:0 2px 0 rgba(0,0,0,.4),0 0 18px rgba(255,79,163,.45)}
+.btn{border-radius:14px;background:linear-gradient(135deg,#ff4fa3,#ff7a4f);border:1.5px solid rgba(255,255,255,.45);box-shadow:0 6px 18px rgba(255,79,163,.35),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.backbtn{background:rgba(18,12,40,.78);border:1.5px solid rgba(255,255,255,.4);border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.bigbtn{border:1.5px solid rgba(255,255,255,.55);border-radius:18px;background:linear-gradient(135deg,#ff4fa3,#ff7a4f);box-shadow:0 8px 26px rgba(255,79,163,.5),inset 0 1px 0 rgba(255,255,255,.45);text-shadow:0 2px 0 rgba(120,10,60,.5)}
+.bigbtn:active{transform:scale(.95);box-shadow:0 4px 14px rgba(255,79,163,.5)}
+#title .sub{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#ffd6ec}
+/* logo treatment (title + home) */
+.plogo{animation:logoFloat 4.5s ease-in-out infinite;overflow:hidden;padding:2px 6px}
+.plogo .l1,.plogo .l2{background:linear-gradient(180deg,#ffffff 0%,#ffe6f4 28%,#ff6fb5 60%,#b65cff 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 3px 0 #2a0838) drop-shadow(0 0 16px rgba(255,79,163,.55));letter-spacing:.04em}
+.plogo .l2{background:linear-gradient(180deg,#e8fff6 0%,#8affc8 40%,#4de8ff 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 3px 0 #082a38) drop-shadow(0 0 16px rgba(77,232,255,.5))}
+.plogo::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(105deg,transparent 0,rgba(255,255,255,.35) 50%,transparent 100%);mix-blend-mode:soft-light;animation:sheen 5s ease-in-out infinite;pointer-events:none}
+@keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes sheen{0%,55%{transform:translateX(0)}100%{transform:translateX(420%)}}
+/* ===== home ===== */
+#menu.menuscreen{display:block;padding:0;background:linear-gradient(90deg,rgba(8,6,22,.92) 0%,rgba(8,6,22,.66) 34%,rgba(8,6,22,.1) 60%,rgba(8,6,22,0) 72%)}
+#menu::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 68% 48%,rgba(0,0,0,0) 38%,rgba(6,4,16,.6) 100%);z-index:0}
+#homefx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+#homefx span{position:absolute;bottom:-20px;animation:hfloat linear infinite;opacity:0;will-change:transform,opacity}
+#homefx .spk{color:#ffe6f4;font-size:calc(12px * var(--s));text-shadow:0 0 8px #ff6fb5}
+#homefx .bub{width:calc(14px * var(--s));height:calc(14px * var(--s));border-radius:50%;border:1.5px solid rgba(138,255,200,.7);background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.55),rgba(77,232,255,.08) 60%)}
+@keyframes hfloat{0%{transform:translateY(0);opacity:0}12%{opacity:.85}85%{opacity:.6}100%{transform:translateY(-104vh) translateX(18px);opacity:0}}
+#hometop{position:absolute;z-index:3;top:calc(8px + var(--st));left:calc(14px + var(--sl));right:calc(14px + var(--sr));display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hchip{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:22px;background:rgba(14,10,32,.72);border:1.5px solid var(--line);color:#fff;font-family:inherit;text-align:left}
+.hchip i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;background:var(--cc);color:#101;box-shadow:0 0 10px var(--cc)}
+.hchip b{display:block;font-size:12px;letter-spacing:.08em}
+.hchip small{display:block;font-size:8.5px;opacity:.75;letter-spacing:.08em;font-weight:800}
+.hstats{display:flex;gap:6px;align-items:center}
+.hpill{display:flex;align-items:center;gap:5px;padding:3px 10px 3px 4px;border-radius:18px;background:rgba(14,10,32,.72);border:1.5px solid var(--line);font-weight:900;font-size:11px;white-space:nowrap}
+.hpill small{display:block;font-size:7.5px;opacity:.7;letter-spacing:.1em;line-height:1}
+.hpill .emb{width:20px;height:20px;font-size:10px}
+.hpill.dia{padding:6px 12px;color:#8ff3ff;border-color:rgba(77,232,255,.45);box-shadow:0 0 12px rgba(77,232,255,.2);font-size:13px}
+#homeL{position:absolute;z-index:3;left:calc(26px + var(--sl));top:calc(52px + var(--st));bottom:calc(10px + var(--sb));width:min(44vw,400px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(5px,1.8vh,12px);text-align:left}
+#homeL .plogo{text-align:left;line-height:.95}
+#homeL .plogo .l1{font-size:clamp(30px,11.5vh,60px)}
+#homeL .plogo .l2{font-size:clamp(24px,9.4vh,48px)}
+.ptag{font-size:10px;font-weight:800;letter-spacing:.2em;opacity:.85;margin-top:-2px}
+.ptag b{color:var(--cc);text-shadow:0 0 8px var(--cc)}
+.pbtn{position:relative;width:min(100%,330px);min-height:clamp(48px,15vh,64px);border-radius:16px;border:1.5px solid rgba(255,255,255,.55);background:linear-gradient(135deg,#ff4fa3 0%,#ff7a4f 100%);color:#fff;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 8px 26px rgba(255,79,163,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+.pbtn span{font-size:clamp(20px,6.6vh,28px);font-weight:900;letter-spacing:.16em;text-shadow:0 2px 0 rgba(120,10,60,.45)}
+.pbtn small{font-size:8.5px;font-weight:900;letter-spacing:.22em;opacity:.9}
+.pbtn::before{content:"";position:absolute;inset:-4px;border-radius:19px;box-shadow:0 0 22px 4px rgba(255,79,163,.55);opacity:.35;animation:pglow 1.8s ease-in-out infinite;pointer-events:none}
+@keyframes pglow{50%{opacity:1}}
+#homesub{display:flex;gap:8px;width:min(100%,330px)}
+.sbtn{flex:1;min-height:clamp(34px,10.5vh,44px);display:flex;align-items:center;justify-content:center;gap:6px;border-radius:13px;border:1.5px solid var(--line);background:rgba(20,14,44,.78);color:#fff;font-family:inherit;font-weight:900;font-size:12px;letter-spacing:.1em;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.sbtn i{font-style:normal;font-size:15px}
+.sbtn.shop{border-color:rgba(77,232,255,.5);color:#bff8ff;box-shadow:0 0 14px rgba(77,232,255,.18),inset 0 1px 0 rgba(255,255,255,.1)}
+.sbtn em{display:none}
+#homedock{position:absolute;z-index:3;right:calc(14px + var(--sr));bottom:calc(10px + var(--sb));display:flex;gap:4px;padding:5px;border-radius:16px;background:rgba(14,10,32,.74);border:1.5px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.dk{width:clamp(46px,7vw,58px);height:clamp(42px,13vh,52px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:11px;border:0;background:transparent;color:#fff;font-family:inherit}
+.dk:active,.dk:hover{background:rgba(255,79,163,.18)}
+.dk i{font-style:normal;font-size:clamp(15px,5vh,20px);line-height:1}
+.dk b{font-size:7.5px;letter-spacing:.06em;font-weight:900;opacity:.85}
+/* ===== mode select ===== */
+#mode-screen{justify-content:flex-start;gap:8px;padding-top:calc(8px + var(--st))}
+.mshead{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding-left:108px}
+.mshead h1{margin:0;font-size:clamp(18px,6vh,26px);letter-spacing:.16em;white-space:nowrap}
+#mode-screen #menumeta{display:flex;align-items:center;gap:8px;margin:0}
+#mode-screen #arenarecord{font-size:9px;opacity:.75;letter-spacing:.08em;font-weight:800}
+#modecards{width:100%;flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-height:calc(var(--vvh,100dvh) - 60px - var(--st) - var(--sb))}
+.mcard{position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:left;min-height:0;overflow:hidden;padding:0 0 9px;border-radius:16px;border:1.5px solid var(--line);background:var(--glass);color:#fff;font-family:inherit;box-shadow:0 10px 26px rgba(0,0,0,.4)}
+.mcard .mart{position:relative;flex:1 1 auto;min-height:48px;display:grid;place-items:center;overflow:hidden}
+.mcard .mart i{font-style:normal;font-size:clamp(28px,11vh,56px);filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));animation:logoFloat 3.6s ease-in-out infinite}
+.mcard .mart s{position:absolute;width:120%;aspect-ratio:1;border-radius:50%;bottom:-70%;left:-10%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 60%)}
+.mcard b{display:block;padding:7px 10px 1px;font-size:clamp(12px,4.4vh,16px);letter-spacing:.12em}
+.mcard p{margin:0;padding:0 10px;font-size:9.5px;line-height:1.3;opacity:.78;font-weight:700;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mcard em{align-self:flex-start;margin:6px 10px 0;padding:3px 8px;border-radius:10px;font-style:normal;font-size:9px;font-weight:900;letter-spacing:.06em;background:rgba(255,211,106,.14);border:1px solid rgba(255,211,106,.5);color:var(--gold);display:flex;align-items:center;gap:4px;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden}
+.mcard em .emb{width:14px;height:14px;font-size:7px;border-width:1px}
+.mcard em .vrank{font-size:9px}
+.m-wave .mart{background:linear-gradient(160deg,#ffd36a,#ff7a4f 55%,#c2185b)}
+.m-arena .mart{background:linear-gradient(160deg,#ff6a6a,#b0174a 60%,#3a0a2a)}
+.m-vball .mart{background:linear-gradient(160deg,#7ef0ff,#ff8ac6 55%,#8a4aff)}
+.m-stage .mart{background:linear-gradient(160deg,#ff9be6,#7a3cff 60%,#1a1060)}
+.m-spec .mart{background:linear-gradient(160deg,#9ff7c8,#2fb4ff 55%,#123a8a)}
+.mcard:not(:disabled):active{box-shadow:0 0 0 2px var(--acc),0 0 22px rgba(255,79,163,.5)}
+@media (max-height:345px){.mcard p{-webkit-line-clamp:2}.mcard b{padding-top:5px}#homeL{top:calc(46px + var(--st))}.hchip i{width:26px;height:26px}}
+/* character select: glass chips (sizes unchanged) */
+#start #chars button{background:rgba(16,12,36,.62);border-color:rgba(255,255,255,.32)}
+#start #chars button.on{background:linear-gradient(135deg,rgba(255,79,163,.85),rgba(255,122,79,.8));border-color:#fff;box-shadow:0 0 14px rgba(255,79,163,.55)}
+.mshead{box-sizing:border-box;flex-wrap:nowrap}
+#mode-screen #menumeta{flex:0 1 auto;min-width:0}
+#mode-screen #mappick{background:rgba(14,10,32,.72);border:1.5px solid var(--line);border-radius:14px}
+#mode-screen #mappick button{border-radius:10px;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);box-shadow:none}
+#mode-screen #mappick button.on{background:linear-gradient(135deg,#ff4fa3,#ff7a4f);border-color:#fff}
+@media (max-width:900px){#mode-screen #arenarecord{display:none}}
 </style>
 </head>
 <body>
@@ -916,33 +1010,42 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 <div class="hm" id="hm0"></div><div class="hm" id="hm1"></div><div class="hm" id="hm2"></div><div class="hm" id="hm3"></div>
 <div id="title" class="menuscreen">
   <div id="fx"></div>
-  <h1 class="logo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span><span class="hrt" style="left:-8%;top:4%">💖</span><span class="hrt" style="right:-6%;top:40%;animation-delay:.5s">✨</span><span class="hrt" style="left:6%;bottom:-14%;animation-delay:.9s">💚</span><span class="hrt" style="right:10%;top:-12%;animation-delay:.3s">💛</span></h1>
+  <h1 class="logo plogo"><span class="l1">TAMAKI :</span><span class="l2">SLIME SLAYER</span><span class="hrt" style="left:-8%;top:4%">💖</span><span class="hrt" style="right:-6%;top:40%;animation-delay:.5s">✨</span><span class="hrt" style="left:6%;bottom:-14%;animation-delay:.9s">💚</span><span class="hrt" style="right:10%;top:-12%;animation-delay:.3s">💛</span></h1>
   <div class="sub">♡ スライムスレイヤー ♡</div>
   <button id="enterbtn" class="bigbtn">ENTER</button>
   <div id="tload">Loading 0%</div>
 </div>
 <div id="menu" class="menuscreen hidden">
-  <div id="homewrap">
-    <section id="homeL">
-      <h1 class="logo mlogo"><span class="l1">Tamaki :</span><span class="l2">Slime Slayer</span></h1>
-      <div class="msec">PLAY</div>
-      <div id="moderow"><button class="mbtn play" data-mode="wave" data-go="start"><span class="mi">▶</span><span class="ml">WAVE</span></button><button class="mbtn play arena" data-mode="arena" data-go="start"><span class="mi">⚔</span><span class="ml">ARENA</span></button><button class="mbtn play vball" data-mode="volley" data-go="start"><span class="mi">🏐</span><span class="ml">SLIME BALL</span><span id="vrankbtn" class="vrank">LITTLE SLIME</span></button></div>
-      <div id="menumeta"><div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 XMAS</button></div><div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div></div>
-    </section>
-    <section id="homeR">
-      <div class="msec">HUB<span id="homedia">💎 0</span></div>
-      <div id="hubgrid">
-        <button class="htile spec" data-go="spectate"><i>👁</i><b>SPECTATE</b></button>
-        <button class="htile prof" data-go="profile"><i>👤</i><b>PROFILE</b></button>
-        <button class="htile" data-go="start"><i>🧑‍🎤</i><b>CHARACTERS</b></button>
-        <button class="htile" data-go="armory"><i>🔫</i><b>ARMORY</b></button>
-        <button class="htile" data-go="stats"><i>📊</i><b>STATS</b></button>
-        <button class="htile" data-go="achievements"><i>🏆</i><b>ACHIEVEMENTS</b></button>
-        <button class="htile stage" data-go="stage"><i>🪩</i><b>STAGE</b></button>
-        <button class="htile" data-go="settings"><i>⚙️</i><b>SETTINGS</b></button>
-        <button class="htile shop" data-go="dshop"><i>💎</i><b>SHOP</b><em id="shoptilebal"></em></button>
-      </div>
-    </section>
+  <div id="homefx" aria-hidden="true"></div>
+  <div id="hometop">
+    <button id="homeprof" class="hchip" data-go="profile"><i id="homeav">T</i><span><b id="homename">PLAYER</b><small id="homelv">BEST WAVE —</small></span></button>
+    <div class="hstats"><span class="hpill" id="homesr"></span><span class="hpill" id="homevb"></span><span class="hpill dia" id="homedia">💎 0</span></div>
+  </div>
+  <section id="homeL">
+    <h1 class="logo plogo"><span class="l1">TAMAKI :</span><span class="l2">SLIME SLAYER</span></h1>
+    <div class="ptag">スライムスレイヤー <span>·</span> <b id="homechar">TAMAKI</b></div>
+    <button id="playbtn" class="pbtn" data-go="modes"><span>▶ PLAY</span><small>CHOOSE A MODE</small></button>
+    <div id="homesub"><button class="sbtn" data-go="start"><i>🧑‍🎤</i>CHARACTERS</button><button class="sbtn shop" data-go="dshop"><i>💎</i>SHOP<em id="shoptilebal"></em></button></div>
+  </section>
+  <nav id="homedock">
+    <button class="dk" data-go="armory"><i>🔫</i><b>ARMORY</b></button>
+    <button class="dk" data-go="stage"><i>🪩</i><b>STAGE</b></button>
+    <button class="dk" data-go="stats"><i>📊</i><b>STATS</b></button>
+    <button class="dk" data-go="achievements"><i>🏆</i><b>AWARDS</b></button>
+    <button class="dk" data-go="spectate"><i>👁</i><b>SPECTATE</b></button>
+    <button class="dk" data-go="profile"><i>👤</i><b>PROFILE</b></button>
+    <button class="dk" data-go="settings"><i>⚙️</i><b>SETTINGS</b></button>
+  </nav>
+</div>
+<div id="mode-screen" class="menuscreen hidden">
+  <button class="backbtn" data-back="menu">◀ BACK</button>
+  <div class="mshead"><h1>SELECT MODE</h1><div id="menumeta"><div id="mappick"><span>MAP</span><button data-map="city">🏙 CITY</button><button data-map="xmas">🎄 XMAS</button></div><div id="arenarecord">SEASON 0W · 0M · 0 KILLS</div></div></div>
+  <div id="modecards">
+    <button class="mcard m-wave" data-mode="wave" data-go="start"><div class="mart"><i>🌊</i><s></s></div><b>WAVE</b><p>Hold the streets against endless slime waves. Level up, shop &amp; upgrade.</p><em id="mc-wave">BEST WAVE —</em></button>
+    <button class="mcard m-arena" data-mode="arena" data-go="start"><div class="mart"><i>⚔️</i><s></s></div><b>ARENA</b><p>10-player free-for-all. Grab guns from pads, top the board.</p><em id="mc-arena">—</em></button>
+    <button class="mcard m-vball" data-mode="volley" data-go="start"><div class="mart"><i>🏐</i><s></s></div><b>SLIME BALL</b><p>2v2 beach volley. Climb the Slime ranks.</p><em><span id="vrankbtn" class="vrank">LITTLE SLIME</span></em></button>
+    <button class="mcard m-stage" data-go="stage"><div class="mart"><i>🪩</i><s></s></div><b>STAGE</b><p>Pose and dance with every Guardian under the lights.</p><em>SHOWCASE</em></button>
+    <button class="mcard m-spec" data-go="spectate"><div class="mart"><i>👁</i><s></s></div><b>SPECTATE</b><p>Watch a live all-AI Arena match.</p><em>LIVE AI</em></button>
   </div>
 </div>
 <div id="dshop-screen" class="menuscreen hidden">
