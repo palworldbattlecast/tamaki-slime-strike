@@ -14,13 +14,9 @@ const $ = (id) => document.getElementById(id);
 const WEAPON_FLIP = !Q.has('noflip');
 
 const CHAR_DEFS = {
-  tamaki: { name: 'TAMAKI', file: 'models/tamaki.glb', dance: 'All_Night_Dance' },
-  ruby: { name: 'RUBY', file: 'models/ruby.glb', dance: 'FunnyDancing_01' },
-  gold: { name: 'GUARDIAN', file: 'models/gold.glb', dance: 'Hip_Hop_Dance' },
   commander: { name: 'COMMANDER', file: 'models/commander.glb', dance: 'Breakdance_1990' },
   dizze: { name: 'DIZZE', file: 'models/dizze.glb', dance: 'Pop_Dance_LSA2' },
   loftie: { name: 'LOFTIE', file: 'models/loftie.glb', dance: 'Hip_Hop_Dance_2' },
-  wuki: { name: 'WUKI', file: 'models/wuki.glb', dance: 'Bass_Beats' },
   mamushi: { name: 'MAMUSHI', file: 'models/mamushi.glb', dance: 'Arm_Circle_Shuffle' },
   anko: { name: 'ANKO', file: 'models/anko.glb', dance: 'Cherish_Pop_Dance' },
   rin: { name: 'RIN', file: 'models/rin.glb', dance: 'You_Groove' },
@@ -29,11 +25,13 @@ const CHAR_DEFS = {
   lordc: { name: 'LORD C', file: 'models/lordc.glb', dance: 'Hip_Hop_Dance_2' },
   sylvur: { name: 'SYLVUR', file: 'models/sylvur.glb', dance: 'Arm_Circle_Shuffle' },
 };
-const CHAR_COLOR = { tamaki: '#3ddc84', ruby: '#ff3b5c', gold: '#ffc83d', commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', wuki: '#ffe03d', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4', zorg: '#a8744f', yumi: '#ff8fd0', lordc: '#e8503a', sylvur: '#dfe3f0' };
+const CHAR_COLOR = { commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4', zorg: '#a8744f', yumi: '#ff8fd0', lordc: '#e8503a', sylvur: '#dfe3f0' };
 const MAX_SLOTS = 4;
 const SND = { m9: 'pistol', glock: 'pistol', deagle: 'magnum', python: 'magnum', mp5: 'smg', type100: 'smg', ak47: 'ar', sig552: 'ar', aug: 'ar', high_power_ar: 'ar', rifle: 'plasma', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'launcher', javelin: 'launcher', m202: 'launcher', uzi: 'smg', draco: 'ar', rpd: 'lmg', mg42: 'lmg', glitter: 'glitter', laser_pistol: 'laser', laser_rifle: 'laserR', benelli: 'pistol', mark_v1: 'pistol', duley_boy: 'magnum', mp40: 'smg', scorpion: 'smg', p100: 'smg', m16: 'ar', phantom: 'ar', scar_s: 'ar', g6: 'ar', m80: 'shotgun', m10: 'shotgun', bulldog: 'shotgun', pulverizer: 'shotgun', s99: 'sniper', l87: 'sniper', spec_ops: 'sniper', a4: 'launcher', sound_blaster: 'sonic' };
-const CHAR_ALIAS = { beats: 'wuki', pop: 'dizze', break: 'commander', hiphop: 'loftie' };
-function resolveChar(id) { id = CHAR_ALIAS[id] || id; return CHAR_DEFS[id] ? id : 'tamaki'; }
+// p21: the cast is 10 Guardians; Anko is the main character. The old four ids resolve to Anko so saved data / links keep working.
+const REMOVED_CHARS = ['tamaki', 'ruby', 'gold', 'wuki'];
+const CHAR_ALIAS = { beats: 'anko', pop: 'dizze', break: 'commander', hiphop: 'loftie', tamaki: 'anko', ruby: 'anko', gold: 'anko', wuki: 'anko' };
+function resolveChar(id) { id = CHAR_ALIAS[id] || id; return CHAR_DEFS[id] ? id : 'anko'; }
 const WEAPON_DEFS = {
   m9: { name: 'BERETTA', file: 'models/m9.glb', dmg: 1, rate: 0.2, pellets: 1, spread: 0.025, mag: 15, reload: 0.8, recoil: 0.15, range: 8.5, splash: 0, infinite: false, price: 0, ammoPrice: 8, ammoPack: 45, length: 0.34, startReserve: 45 },
   deagle: { name: 'DEAGLE', file: 'models/deagle.glb', dmg: 3, rate: 0.45, pellets: 1, spread: 0.015, mag: 7, reload: 1.1, recoil: 0.5, range: 10, splash: 0, infinite: false, price: 60, ammoPrice: 20, ammoPack: 21, length: 0.36, startReserve: 21 },
@@ -417,7 +415,7 @@ const loadP = (u) => new Promise((res, rej) => loader.load(u, res, (e) => {
 const state = {
   phase: 'loading', score: 0, wave: 0, hp: 100, maxHp: 100,
   best: +(localStorage.getItem('tamakiBest') || 0),
-  shots: 0, kills: 0, coins: 0, char: resolveChar(Q.get('char') || 'tamaki'),
+  shots: 0, kills: 0, coins: 0, char: resolveChar(Q.get('char') || 'anko'),
   slots: ['m9'], equipped: 'm9', ammo: {}, upg: {}, shopT: 0, pending: null, shield: 0, shieldMax: 0, hitT: 99, emoting: false,
   boost: {}, shStep: -1, waveBonus: 0,
   charmT: 0, charmFrom: null, charmImmune: 0, sleepT: 0, statusImmune: 0,
@@ -525,9 +523,23 @@ function playAction(ch, name, fade = 0.18, once = false, slot) {
   if (curLoco && curLoco !== a) curLoco.fadeOut(fade);
   curLoco = a;
 }
+const spin = { yaw: 0.45, vel: 0, drag: null, lx: 0, lt: 0, dance: true, off: 0, offOn: false };
+function setPreviewAnim(dance) {
+  spin.dance = dance;
+  const a = $('cm-idle'), b = $('cm-dance'); if (a) a.classList.toggle('on', !dance); if (b) b.classList.toggle('on', dance);
+  if (curChar && state.phase === 'ready' && curScreen === 'start') playAction(curChar, dance ? danceName(state.char) : 'Idle_9', 0.25);
+}
+function startViewOffset(on) { // slide the 3D view so the character sits in the clear area left of the glass panel
+  const W = innerWidth, H = innerHeight;
+  if (on) {
+    const pn = $('cpanel'); const pl = pn ? pn.getBoundingClientRect().left : W * 0.45;
+    const cx = Math.max(60, pl / 2); spin.off = W / 2 - cx;
+    camera.setViewOffset(W, H, spin.off, 0, W, H); spin.offOn = true;
+  } else if (spin.offOn) { camera.clearViewOffset(); spin.offOn = false; }
+}
 function setCharacter(id, dancing) {
   id = resolveChar(id);
-  if (!charCache[id]) id = 'tamaki';
+  if (!charCache[id]) id = 'anko';
   state.char = id;
   if (curChar && curChar !== charCache[id]) {
     player.remove(curChar.model);
@@ -539,6 +551,8 @@ function setCharacter(id, dancing) {
   curChar.mixer.stopAllAction();
   if (dancing) playAction(curChar, danceName(id), 0.01);
   else playAction(curChar, 'Idle_9', 0.01);
+  curChar.model.rotation.y = 0;
+  const cn = $('cname'); if (cn) cn.textContent = CHAR_DEFS[id].name; const cd2 = $('cdance'); if (cd2) cd2.textContent = '♪ ' + String(CHAR_DEFS[id].dance).replace(/_/g, ' ');
   $('hplbl').textContent = CHAR_DEFS[id].name;
   $('badge').textContent = CHAR_DEFS[id].name[0];
   document.documentElement.style.setProperty('--cc', CHAR_COLOR[id] || '#3ddc84');
@@ -2169,6 +2183,7 @@ function playControls(on) {
 }
 
 function startGame() {
+  startViewOffset(false); if (curChar) curChar.model.rotation.y = 0;
   if (state.mode === 'volley' && VB) {
     clearArena(true);
     for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
@@ -2220,8 +2235,22 @@ $('skip').addEventListener('click', closeShop);
 document.querySelectorAll('#shoptabs button').forEach((b) => {
   b.addEventListener('click', () => { shopTab = b.dataset.tab; confirmId = null; AU.uiTap(); renderShop(true); });
 });
+$('cm-idle').addEventListener('click', () => { AU.uiTap(); setPreviewAnim(false); });
+$('cm-dance').addEventListener('click', () => { AU.uiTap(); setPreviewAnim(true); });
+(function () { // drag / swipe the model to spin it (touch + mouse) with gentle inertia
+  const z = $('cspin'); if (!z) return;
+  z.addEventListener('pointerdown', (e) => { spin.drag = e.pointerId; spin.lx = e.clientX; spin.lt = performance.now(); spin.vel = 0; try { z.setPointerCapture(e.pointerId); } catch (er) {} e.preventDefault(); const h = $('cspinhint'); if (h) h.classList.add('gone'); });
+  z.addEventListener('pointermove', (e) => {
+    if (spin.drag !== e.pointerId) return;
+    const now = performance.now(), dx = e.clientX - spin.lx, dt = Math.max(8, now - spin.lt) / 1000;
+    spin.yaw += dx * 0.012; spin.vel = Math.max(-9, Math.min(9, 0.6 * spin.vel + 0.4 * (dx * 0.012 / dt))); spin.lx = e.clientX; spin.lt = now;
+  });
+  const up = (e) => { if (spin.drag !== e.pointerId) return; spin.drag = null; if (performance.now() - spin.lt > 90) spin.vel = 0; };
+  z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+  z.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+})();
 document.querySelectorAll('#chars button').forEach((b) => {
-  b.addEventListener('click', () => { if (state.phase === 'ready' || state.phase === 'loading') setCharacter(b.dataset.char, true); });
+  b.addEventListener('click', () => { if (state.phase === 'ready' || state.phase === 'loading') { setCharacter(b.dataset.char, spin.dance); spin.vel = 0; } });
 });
 
 function togglePause() {
@@ -3454,7 +3483,12 @@ function update(dt) {
 
   if (state.phase === 'ready') {
     if (curScreen === 'menu') { const ct = performance.now() / 1000; camera.position.set(-1.25 + Math.sin(ct * 0.17) * 0.28, 1.5 + Math.sin(ct * 0.23) * 0.07, 4.6 + Math.sin(ct * 0.12) * 0.3); camera.lookAt(-1.55, 1.0, 0); }
-    else { camera.position.set(-1.0, 1.45, 4.2); camera.lookAt(-1.35, 0.95, 0); }
+    else if (curScreen === 'start') {
+      camera.position.set(0, 1.15, 3.9); camera.lookAt(0, 0.92, 0);
+      if (!spin.offOn) startViewOffset(true);
+      if (spin.drag == null && Math.abs(spin.vel) > 0.01) { spin.yaw += spin.vel * dt; spin.vel *= Math.exp(-dt * 2.6); } else if (spin.drag == null) spin.vel = 0;
+      if (curChar) curChar.model.rotation.y = spin.yaw;
+    } else { camera.position.set(-1.0, 1.45, 4.2); camera.lookAt(-1.35, 0.95, 0); }
     if (weaponHold) weaponHold.visible = false;
   } else if (Q.has('cam')) {
     const [cx, cy, cz, ly] = Q.get('cam').split(',').map(Number);
@@ -3539,7 +3573,7 @@ function emblemHtml(sr, cls) {
 }
 function loadProfile() {
   const d = LS.get('tamakiProfile', {}) || {};
-  const fav = CHAR_DEFS[d.favorite] ? d.favorite : 'tamaki';
+  const fav = CHAR_DEFS[d.favorite] ? d.favorite : 'anko';
   const showcase = Array.isArray(d.showcase) ? d.showcase.filter((id) => WEAPON_DEFS[id]).slice(0, 3) : ['m9'];
   const card = NAME_CARDS.some((c) => c.id === d.card) ? d.card : 'rookie';
   return { name: sanitizeName(d.name || 'PLAYER'), favorite: fav, showcase, card };
@@ -3574,6 +3608,22 @@ function loadCareer() {
   return out;
 }
 let career = loadCareer();
+(function migrateRemovedChars() { // Tamaki's SR / match record move to Anko; the other removed ids are dropped from saved data
+  let dirty = false;
+  const t = srData.tamaki;
+  if (t != null && +t > getSR('anko')) { srData.anko = +t; dirty = true; }
+  for (const k of REMOVED_CHARS) if (k in srData) { delete srData[k]; dirty = true; }
+  if (dirty) saveSR();
+  let cd = false;
+  for (const m of [career.volley.byChar, career.arena.byChar]) {
+    const t2 = m.tamaki;
+    if (t2) { const a = m.anko || { m: 0, w: 0, l: 0 }; a.m += t2.m || 0; a.w += t2.w || 0; a.l += t2.l || 0; m.anko = a; }
+    for (const k of REMOVED_CHARS) if (k in m) { delete m[k]; cd = true; }
+  }
+  if (cd) saveCareer();
+  const pf = LS.get('tamakiProfile', null);
+  if (pf && REMOVED_CHARS.includes(pf.favorite)) { pf.favorite = 'anko'; LS.set('tamakiProfile', pf); }
+})();
 function saveCareer() { LS.set('tamakiCareer', career); }
 function bumpChar(map, id, won) {
   const r = map[id] || { m: 0, w: 0, l: 0 };
@@ -4696,7 +4746,7 @@ function slimeCardHtml() {
   const sr = getSR('player'), tier = srTier(sr);
   const card = NAME_CARDS.find((c) => c.id === profile.card) || NAME_CARDS[0];
   const gold = tier.id === 'slayer' ? ' tier-slayer' : '';
-  const favId = CHAR_DEFS[profile.favorite] ? profile.favorite : 'tamaki';
+  const favId = CHAR_DEFS[profile.favorite] ? profile.favorite : 'anko';
   const fav = CHAR_DEFS[favId].name;
   const guns = (profile.showcase || []).map((id) => {
     if (!WEAPON_DEFS[id]) return '';
@@ -4870,6 +4920,8 @@ function paintModes() {
 function showScreen(name) {
   if (name && name !== curScreen && name !== 'title' && curScreen !== null) { try { AU.uiSwish(); } catch (e) {} }
   prevScreen = curScreen;
+  if (name !== 'start') { startViewOffset(false); if (prevScreen === 'start' && curChar) curChar.model.rotation.y = 0; }
+  else { spin.yaw = 0.45; spin.vel = 0; setPreviewAnim(true); }
   for (const k in SCREENS) $(SCREENS[k]).classList.toggle('hidden', k !== name);
   curScreen = name;
   document.body.classList.toggle('inmenu', !!name);
@@ -5258,6 +5310,7 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = w > h ? 42 : 60; camera.updateProjectionMatrix();
+  if (spin.offOn) startViewOffset(true);
 }
 window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 resize();

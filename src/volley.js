@@ -310,7 +310,7 @@ export function createVolley(D) {
   // ---------- match state ----------
   const B = { p: new THREE.Vector3(), v: new THREE.Vector3(), live: false, touches: [0, 0], lastTeam: null, last: null, lock: 0, squash: 0, faceT: 0, netHit: false, spike: false };
   const M = { score: [0, 0], serving: 0, sIdx: [0, 0], phase: 'serve', t: 0, server: null, served: false, aimZ: 0, over: false };
-  let matchSt = { points: 0, assists: 0, spikes: 0, aces: 0, char: 'tamaki' }, rally = [];
+  let matchSt = { points: 0, assists: 0, spikes: 0, aces: 0, char: 'anko' }, rally = [];
   let hitBuf = 0, jumpBuf = 0;
   const sgn = (t) => (t === 0 ? -1 : 1);
 
