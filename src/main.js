@@ -7,7 +7,7 @@ import { TRAILS, TRAIL_BY_ID, loadTrails, saveTrails, createTrailSystem, drawTra
 import { PETS, PET_BY_ID, loadPets, savePets, createPetMesh, flapPet, drawPetPreview } from './pets.js';
 import { createVolley, paintVolleyRank, loadVolleyRec, volleyRankAt, setRankKit, getBotSr } from './volley.js';
 import { createStage } from './stage.js';
-import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav, groundAt, settle, climbGoal, hasSurfaces } from './map.js';
+import { FILES as MAP_FILES, loadMap, mapEnv, tickMap, MAPS, constrain, spawnEnemyPos, spawnAroundPlayer, steerSeek, segmentHit, blockedBetween, streetPads, getNavNodes, nearestNav, navPath, snapToNav, groundAt, settle, climbGoal, hasSurfaces, rideStep, rideActive, rideHud, rideVel, rideReset } from './map.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -1115,13 +1115,21 @@ const inkBlobRimMat = new THREE.MeshBasicMaterial({ color: 0x7a52ff, transparent
 const inkBlobGeo = new THREE.SphereGeometry(0.34, 12, 9);
 const inkTrailGeo = new THREE.SphereGeometry(0.1, 6, 5);
 const inkTrailMat = new THREE.MeshBasicMaterial({ color: 0x2a1a55, transparent: true, opacity: 0.55, depthWrite: false });
+// aim point for slime projectiles: the player, or where a moving coaster/slide rider will be when it arrives
+const _lead = new THREE.Vector3();
+function leadPt(origin, speed) {
+  const v = rideVel(); _lead.copy(player.position);
+  if (!v) return _lead;
+  const t = Math.min(2.5, _lead.distanceTo(origin) / speed);
+  return _lead.addScaledVector(v, t * 0.9);
+}
 function spawnInkBlob(origin, target) {
   const m = new THREE.Mesh(inkBlobGeo, inkBlobMat);
   const rim = new THREE.Mesh(inkBlobGeo, inkBlobRimMat); rim.scale.setScalar(1.16); m.add(rim);
   m.position.copy(origin); scene.add(m);
   const trail = [0, 1].map(() => { const t = new THREE.Mesh(inkTrailGeo, inkTrailMat); t.position.copy(origin); scene.add(t); return t; });
   // aim at where the player is now (no homing) -> strafe to dodge
-  const dir = new THREE.Vector3(target.x - origin.x, 0.9 - origin.y, target.z - origin.z).normalize();
+  const dir = new THREE.Vector3(target.x - origin.x, (target.y || 0) + 0.9 - origin.y, target.z - origin.z).normalize();
   eBullets.push({ mesh: m, v: dir.multiplyScalar(6.2), life: 3.4, ink: { trail, hist: [], t: 0 } });
 }
 // ---- wind-up tell: pulsing violet ring under the slime ----
@@ -1518,7 +1526,7 @@ function purpleLeap(e, dt, dist) {
       endLeap(e);
       burst(tmpV.set(lx, 0.3, lz), 0xb46bff, 14, 5);
       try { AU.explosion(0.7); } catch (er) {}
-      if (state.phase === 'play' && Math.hypot(player.position.x - lx, player.position.z - lz) < 1.75 && Math.abs(player.position.y - o.position.y) < 1.4) {
+      if (state.phase === 'play' && !rideActive() && Math.hypot(player.position.x - lx, player.position.z - lz) < 1.75 && Math.abs(player.position.y - o.position.y) < 1.4) {
         hurt(((SLIME.purple.atk) || 16) + state.wave);
         const dx = player.position.x - lx, dz = player.position.z - lz, dd = Math.hypot(dx, dz) || 1;
         player.position.x += (dx / dd) * 0.8; player.position.z += (dz / dd) * 0.8; constrain(player, 0.45);
@@ -1597,7 +1605,7 @@ function tickPowers(dt, playing) {
     f.mesh.scale.set(s, 1, s);
     if (f.life <= 0) { scene.remove(f.mesh); fires.splice(i, 1); }
   }
-  if (playing && fires.length) {
+  if (playing && fires.length && !rideActive()) {
     state.fireT -= dt;
     if (state.fireT <= 0) {
       for (const f of fires) {
@@ -2508,7 +2516,7 @@ function startGame() {
   state.upg = {}; state.slots = ['m9']; state.equipped = 'm9'; state.pending = null; state.shield = 0; state.shieldMax = 0; state.hitT = 99; state.emoting = false;
   clearStatuses(true); state.charmImmune = 0; state.statusImmune = 0;
   resetAmmo();
-  player.position.set(0, 0, 0); player.rotation.y = 0;
+  player.position.set(0, 0, 0); player.rotation.y = 0; rideReset();
   setCharacter(state.char, false);
   equipWeapon('m9');
   ['start', 'over', 'paused', 'shop'].forEach((id) => $(id).classList.add('hidden'));
@@ -3089,6 +3097,14 @@ function requestReload() {
 }
 
 
+let _rideHud = null;
+function rideHudEl() {
+  if (_rideHud) return _rideHud;
+  const el = document.createElement('div'); el.id = 'ridehud';
+  el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:30;display:none;pointer-events:none;padding:6px 16px;border-radius:999px;background:rgba(26,16,48,.82);border:2px solid #ffc61a;color:#ffe14a;font:900 15px/1.2 "Arial Black",Impact,sans-serif;letter-spacing:.04em;white-space:nowrap;text-shadow:0 2px 0 #5a0010';
+  const st = document.createElement('style'); st.textContent = '#ridehud.go{border-color:#b6ff7a;color:#b6ff7a;animation:rhp .6s ease-in-out infinite alternate}@keyframes rhp{to{transform:translateX(-50%) scale(1.08)}}';
+  document.head.appendChild(st); document.body.appendChild(el); el._t = null; return (_rideHud = el);
+}
 function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 
 function update(dt) {
@@ -3117,7 +3133,7 @@ function update(dt) {
   } else if (playing && state.sleepT > 0) {
     state.sleepT -= dt;
     if (state.sleepT <= 0) { state.sleepT = 0.0001; clearSleep(); }
-  } else if (playing && state.charmT > 0) {
+  } else if (playing && state.charmT > 0 && !rideActive()) {
     state.charmT -= dt;
     const src = state.charmFrom;
     if (!src || src.dying) { clearCharm(); }
@@ -3135,6 +3151,8 @@ function update(dt) {
       faceAngle = Math.atan2(cx, cz); moving = true;
     }
     if (state.charmT <= 0) { state.charmT = 0.0001; clearCharm(); }
+  } else if (alive && mag > 0.12 && rideActive()) {
+    faceAngle = Math.atan2(mx, my); // riding: the stick only turns/aims, the car or slide moves you
   } else if (alive && mag > 0.12) {
     const n = Math.hypot(mx, my); const vx = (mx / n) * mag, vz = (my / n) * mag;
     const speed = (mag > 0.6 ? 5.2 : 2.4) * (1 + 0.08 * bt('spd')) * ((WEAPON_DEFS[state.equipped] || {}).moveMult || 1);
@@ -3142,7 +3160,12 @@ function update(dt) {
     constrain(player, 0.45);
     faceAngle = Math.atan2(vx, vz); moving = true;
   }
-  if (hasSurfaces()) settle(player, dt);
+  // Circus rides (coaster / water slide): they own the player's position while riding
+  const rideWas = rideActive();
+  const ride = rideStep(state.phase === 'pause' ? 0 : dt, player, { canBoard: alive && !asleep && state.charmT <= 0 && state.mode !== 'arena', dead: state.phase === 'dead', end: state.phase !== 'play' && state.phase !== 'pause' && state.phase !== 'dead' });
+  if (ride) { if (!(alive && mag > 0.12)) faceAngle = ride.heading; if (!rideWas) { state.emoting = false; $('emote').classList.remove('on'); } }
+  else if (hasSurfaces()) settle(player, dt);
+  { const el = rideHudEl(); const tx = state.phase === 'play' || ride ? rideHud(player) : null; if (tx !== el._t) { el._t = tx; el.textContent = tx || ''; el.style.display = tx ? 'block' : 'none'; el.classList.toggle('go', !!tx && /^BOARD/.test(tx)); } }
   if (playing) {
     state.charmImmune = Math.max(0, (state.charmImmune || 0) - dt);
     state.statusImmune = Math.max(0, (state.statusImmune || 0) - dt);
@@ -3501,7 +3524,7 @@ function update(dt) {
         killSpit(b, true); eBullets.splice(i, 1);
         continue;
       }
-      const dx = b.mesh.position.x - player.position.x, dz = b.mesh.position.z - player.position.z, dy = b.mesh.position.y - 0.9;
+      const dx = b.mesh.position.x - player.position.x, dz = b.mesh.position.z - player.position.z, dy = b.mesh.position.y - (player.position.y + 0.9);
       const hitR = b.puff ? 1.15 : b.kiss ? 1.05 : 0.7;
       if (playing && dx * dx + dz * dz + dy * dy < hitR * hitR) {
         if (b.kiss) { setCharm(b.kiss.from, 2); killSpit(b, true); }
@@ -3603,7 +3626,7 @@ function update(dt) {
             e.wind = 0; tell.visible = false;
             e.atkCd = 2.8 + Math.random() * 0.8;
             const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.72;
-            spawnInkBlob(origin, player.position);
+            spawnInkBlob(origin, leadPt(origin, 6.2));
           }
         } else {
           e.atkCd -= dt;
@@ -3628,13 +3651,13 @@ function update(dt) {
           else if (e.kind === 'white') {
             e.atkCd = 2.4 + Math.random() * 0.7;
             const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.75;
-            const dir = new THREE.Vector3(player.position.x - o.position.x, player.position.y + 1.0 - origin.y, player.position.z - o.position.z).normalize();
+            const lp = leadPt(origin, 2.55), dir = new THREE.Vector3(lp.x - o.position.x, lp.y + 1.0 - origin.y, lp.z - o.position.z).normalize();
             spawnPuff(origin, dir);
           } else {
             e.atkCd = 1.7 + Math.random() * 0.5;
             const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.7;
-            const dir = new THREE.Vector3(player.position.x - o.position.x, player.position.y + 0.9 - origin.y, player.position.z - o.position.z).normalize();
-            spawnSpit(origin, dir, player.position);
+            const lp = leadPt(origin, 4.4), dir = new THREE.Vector3(lp.x - o.position.x, lp.y + 0.9 - origin.y, lp.z - o.position.z).normalize();
+            spawnSpit(origin, dir, lp);
           }
         }
       } else if (e.kind === 'pink') {
@@ -3652,7 +3675,7 @@ function update(dt) {
           else {
             e.atkCd = 4.2 + Math.random() * 0.8;
             const origin = o.position.clone(); origin.y += e.h * o.scale.y * 0.7;
-            const dir = new THREE.Vector3(player.position.x - o.position.x, player.position.y + 1.1 - origin.y, player.position.z - o.position.z).normalize();
+            const lp = leadPt(origin, 5.2), dir = new THREE.Vector3(lp.x - o.position.x, lp.y + 1.1 - origin.y, lp.z - o.position.z).normalize();
             spawnKiss(origin, dir, e);
           }
         }
@@ -3720,7 +3743,7 @@ function update(dt) {
     const sh = (SLIME[e.kind] || SLIME.blue).shadow * o.scale.x * (e.fly ? 1.15 : (1 - hop * 0.3));
     e.shadow.scale.setScalar(sh * (e.fly ? Math.max(0.55, 1.15 - o.position.y * 0.05) : 1));
     if (!RANGED[e.kind]) e.atkCd -= dt;
-    if (playing && !e.fly && !e.falling && !RANGED[e.kind] && !e.leap && dist < e.r + 0.55 && Math.abs(o.position.y - player.position.y) < 1.2 && e.atkCd <= 0) {
+    if (playing && !e.fly && !e.falling && !RANGED[e.kind] && !e.leap && !rideActive() && dist < e.r + 0.55 && Math.abs(o.position.y - player.position.y) < 1.2 && e.atkCd <= 0) {
       e.atkCd = e.tank ? 1.05 : 0.8;
       hurt(((SLIME[e.kind] && SLIME[e.kind].atk) || 8) * (e.mini ? 0.7 : 1) + state.wave);
       if (e.kind === 'blue') addChill();
@@ -3802,7 +3825,7 @@ function update(dt) {
     camera.position.set(player.position.x + cx, cy, player.position.z + cz); camera.lookAt(player.position.x, Number.isFinite(ly) ? ly : 1.1, player.position.z);
   } else {
     const fol = (state.mode === 'arena' && state.spectate) ? followObj() : player;
-    camTarget.lerp(tmpV.copy(fol.position), Math.min(1, dt * 6));
+    camTarget.lerp(tmpV.copy(fol.position), Math.min(1, dt * (rideActive() && fol === player ? 14 : 6)));
     camera.position.copy(camTarget).add(camOffset);
     camera.lookAt(camTarget.x, camTarget.y + 0.5, camTarget.z - 0.3);
     if (kickCam > 0.002) { // per-gun camera kick: heavier guns shove the view harder (foregrip lowers it)
@@ -5480,7 +5503,7 @@ function goMenu() {
   ['over', 'paused', 'shop'].forEach((id) => $(id).classList.add('hidden'));
   playControls(false); laser.visible = false; marker.visible = false;
   state.phase = 'ready'; state.shield = 0; state.shStep = -1; bubble.visible = false;
-  player.position.set(0, 0, 0); player.rotation.y = 0; faceAngle = 0;
+  player.position.set(0, 0, 0); player.rotation.y = 0; faceAngle = 0; rideReset();
   setCharacter(state.char, true);
   if (weaponHold) weaponHold.visible = false;
   AU.pauseMusic(false);

@@ -3,6 +3,7 @@
 // Raised ground uses the map's walkable surfaces (decks, stairs, ramps) so walkers step up and slimes follow.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildRides } from './rides.js';
 
 export const LANE = { inner: 35.3, outer: 40.3, mid: 37.8 };          // clear outer ring for the Part B coaster
 export const STATION = { x: 13, z: 37.8, hx: 7, hz: 2.3 };            // coaster loading bay (south side)
@@ -360,7 +361,13 @@ export function buildCircus(root, api) {
     fader(CX + 0.6, CZ, 4.8, [tCore, tStep, tSide, tRail, tDeck], 0.3, 2.8);
     // the slide tube (ride comes in Part B); supports where it is low enough to matter
     slideCurve = new THREE.CatmullRomCurve3([[29.8, 6.15, 13.2], [32.6, 5.6, 12.9], [33.7, 4.6, 16.5], [33.2, 3.8, 21], [30.2, 3.0, 25], [25.5, 2.0, 26.8], [21.6, 0.95, 27.1], [18.6, 0.35, 27.1]].map((p) => new THREE.Vector3(...p)));
-    const tube = new THREE.TubeGeometry(slideCurve, 120, 0.6, 12, false);
+    // open half-pipe (Part B: rideable, so the rider stays visible from the top-down camera)
+    const tube = (() => { const n = 140, seg = 10, R = 0.6, a0 = Math.PI - 0.45, a1 = 2 * Math.PI + 0.45, pos = [], nor = [], uv = [], idx = [], Y = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i <= n; i++) { const u = i / n, c = slideCurve.getPointAt(u), t = slideCurve.getTangentAt(u), sd = new THREE.Vector3().crossVectors(Y, t).normalize(), up = new THREE.Vector3().crossVectors(t, sd).normalize();
+        for (let j = 0; j <= seg; j++) { const an = a0 + (a1 - a0) * j / seg, nx = sd.x * Math.cos(an) + up.x * Math.sin(an), ny = sd.y * Math.cos(an) + up.y * Math.sin(an), nz = sd.z * Math.cos(an) + up.z * Math.sin(an);
+          pos.push(c.x + nx * R, c.y + ny * R, c.z + nz * R); nor.push(-nx, -ny, -nz); uv.push(j / seg, u * 8); } }
+      for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; })();
     M(tube, lam(0xffc61a, { side: THREE.DoubleSide }), 0, 0, 0);
     const supM = lam(0xf4f8fb);
     for (const u of [0.18, 0.34, 0.5, 0.64, 0.77]) { const p = slideCurve.getPointAt(u); M(cyl(0.12, 0.12, p.y - 0.4, 6), supM, p.x, (p.y - 0.4) / 2, p.z); addRound(p.x, p.z, 0.2, p.y); }
@@ -540,6 +547,9 @@ export function buildCircus(root, api) {
     return G;
   }
 
+  // ---------- Part B rides: roller coaster on the outer ring + rideable water slide ----------
+  const rides = buildRides(root, { STATION, LANE, slideCurve, addObstacle });
+
   // ---------- merge static geometry per material ----------
   root.updateMatrixWorld(true);
   const buckets = new Map(), kill = [];
@@ -575,6 +585,6 @@ export function buildCircus(root, api) {
     tick(dt, t, cam) { for (const f of tickers) f(dt, t, cam); },
     env: { sky: 0x6a7fd0, fogNear: 80, fogFar: 210, hemiSky: 0xfff1de, hemiGround: 0x7d6e8e, hemi: 2.05, sun: 1.75, sunColor: 0xffe0b8, exposure: 1.12 },
     stats: { bulbs: bulbs.length, flags: flags.length, merged: buckets.size, drawables: calls },
-    slideCurve, station: STATION, lane: LANE,
+    slideCurve, station: STATION, lane: LANE, rides,
   };
 }

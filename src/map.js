@@ -87,6 +87,12 @@ export function climbGoal(ex, ez, ey, tx, tz, ty) {
 }
 const circle = { on: false, x: 0, z: 0, r: 0 }; // round dome bound (Christmas map)
 let mapTicker = null;
+let mapRides = null; // Circus Part B: coaster + water slide controller (null on other maps)
+export function rideStep(dt, p, ctx) { return mapRides ? mapRides.update(dt, p, ctx) : null; }
+export function rideActive() { return !!(mapRides && mapRides.active()); }
+export function rideHud(p) { return mapRides ? mapRides.hud(p) : null; }
+export function rideVel() { return mapRides && mapRides.active() ? mapRides.vel() : null; }
+export function rideReset() { if (mapRides) mapRides.reset(); }
 let mapEnvDef = null;
 let playerSpawnPt = { x: 0, z: 0 };
 function addRound(x, z, r, top = 8) { addObstacle(x, z, r * 0.9, r * 0.9, 0, top); addObstacle(x, z, r * 0.9, r * 0.9, Math.PI / 4, top); }
@@ -941,7 +947,7 @@ async function loadCircusMap(loadFn, scene) {
   addObstacle( HALF, 0, 0.22, HALF + 0.2, 0, 1.35);
   addObstacle(-HALF, 0, 0.22, HALF + 0.2, 0, 1.35);
   const built = buildCircus(scene, { addObstacle, addRound, addSurface, addClimb, HALF });
-  mapTicker = built.tick;
+  mapTicker = built.tick; mapRides = built.rides;
   mapEnvDef = built.env;
   playerSpawnPt = { x: 0, z: 0 };
   buildGridNav(0, 0, HALF * 1.45, 3.4);
@@ -967,7 +973,7 @@ export async function loadMap(loadFn, scene, id) {
   for (let i = scene.children.length - 1; i >= 0; i--) scene.remove(scene.children[i]);
   obstacles.length = 0; spawns.length = 0; cars.length = 0; navNodes.length = 0;
   surfaces.length = 0; solids.length = 0; climbs.length = 0;
-  circle.on = false; mapTicker = null;
+  circle.on = false; mapTicker = null; mapRides = null;
   Object.assign(BOUNDS, { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.15, maxZ: HALF - 0.15 });
   currentMapId = def.id;
   return def.load(loadFn, scene);
