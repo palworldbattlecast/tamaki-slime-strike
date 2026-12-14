@@ -38,7 +38,14 @@ function ensureCtx() {
 }
 // Menu playlist: menu.mp3 always first, then the other songs shuffled (never the same song twice in a row).
 // One <audio> element swaps src, so only the song that is playing gets downloaded and iOS keeps its unlock.
-const MENU_FILES = ['menu.mp3', 'menu2.mp3', 'menu3.mp3', 'menu4.mp3', 'menu5.mp3'];
+const MENU_FILES = ['menu.mp3', 'menu2.mp3', 'menu3.mp3', 'menu4.mp3', 'menu5.mp3',
+  'song_fallenstar.mp3', 'song_mylove.mp3', 'song_ichibun.mp3', 'song_kieteyuku.mp3', // vocal tracks: main menu + Stage only
+  'inst_nebula.mp3', 'inst_dreaming.mp3']; // instrumentals: Stage (+ battle rotation)
+const MENU_TITLES = ['MENU THEME', 'MENU JAM 2', 'MENU JAM 3', 'MENU JAM 4', 'MENU JAM 5', 'Fallen Star', 'My Love', '100万分の一の可能性', '消えてゆく白', 'Nebula Voyage', 'Dreaming of You'];
+// playlists: menu rotation = menu songs + vocals (indices 0..8); Stage = those + the two instrumentals (0..10)
+let stageList = false;
+const listRest = () => { const a = [1, 2, 3, 4, 5, 6, 7, 8]; if (stageList) a.push(9, 10); return a; };
+const inList = (i) => i >= 0 && i < (stageList ? 11 : 9);
 let menuBase = 'audio/', menuQ = [0], menuI = 0, menuLast = 0;
 function shuf(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function menuSet(idx) {
@@ -47,18 +54,27 @@ function menuSet(idx) {
   if (!el.src.endsWith('/' + MENU_FILES[idx])) el.src = menuBase + MENU_FILES[idx];
   try { el.currentTime = 0; } catch (e) {}
 }
-function menuReset() { menuQ = [0, ...shuf([1, 2, 3, 4])]; menuI = 0; menuUserPaused = false; menuHist = []; menuSet(0); }
-const MENU_TITLES = ['MENU THEME', 'MENU JAM 2', 'MENU JAM 3', 'MENU JAM 4', 'MENU JAM 5'];
+function menuReset() { stageList = false; menuQ = [0, ...shuf(listRest())]; menuI = 0; menuUserPaused = false; menuHist = []; menuSet(0); }
 let menuHist = [], menuUserPaused = false;
 function nextMenu(fromUser) {
   menuHist.push(menuLast); if (menuHist.length > 12) menuHist.shift();
   menuI++;
-  if (menuI >= menuQ.length) { let q; do { q = shuf([1, 2, 3, 4]); } while (q[0] === menuLast); menuQ = q; menuI = 0; }
+  if (menuI >= menuQ.length) { let q; do { q = shuf(listRest()); } while (q[0] === menuLast); menuQ = q; menuI = 0; }
   menuSet(menuQ[menuI]);
   if (ctx) fadeTo(menu, MENU_LEVEL, 0.8);
   if (!menuUserPaused) playEl(menu);
 }
 // mini-player controls (Stage screen)
+// Stage playlist adds the instrumentals; leaving Stage drops them (and skips an instrumental that is playing).
+export function menuStageList(on) {
+  on = !!on; if (on === stageList) return;
+  stageList = on;
+  menuQ = menuQ.filter((i) => inList(i));
+  if (menuI >= menuQ.length) menuI = Math.max(0, menuQ.length - 1);
+  if (on) { const add = [9, 10].filter((i) => i !== menuLast && !menuQ.slice(menuI + 1).includes(i)); menuQ = [...menuQ.slice(0, menuI + 1), ...shuf([...menuQ.slice(menuI + 1), ...add])]; }
+  if (!on && !inList(menuLast)) { menuHist = menuHist.filter(inList); nextMenu(); }
+}
+
 export function menuNext() { if (mode !== 'menu') return; menuUserPaused = false; nextMenu(true); }
 export function menuPrev() {
   if (mode !== 'menu') return;
@@ -86,7 +102,7 @@ export function initAudio(base = 'audio/') {
   menuBase = base;
   menu = mkEl(base + 'menu.mp3', false); menu.el.preload = 'auto';
   menu.el.addEventListener('ended', () => { if (mode === 'menu') nextMenu(); });
-  battle = [1, 2, 3].map((i) => mkEl(base + 'battle' + i + '.mp3', false));
+  battle = ['battle1.mp3', 'battle2.mp3', 'battle3.mp3', 'inst_nebula.mp3', 'inst_dreaming.mp3'].map((f) => mkEl(base + f, false));
   battle.forEach((t, i) => t.el.addEventListener('ended', () => { if (mode === 'battle' && cur === i) nextBattle(); }));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { pauseEls(); if (ctx) ctx.suspend().catch(() => {}); }

@@ -1044,6 +1044,8 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
 .vld{font-style:normal;font-weight:900;font-size:10px;margin-left:4px}
 .vld.neg{color:#ff5a6a}.vld.pos{color:#7dff9a}
 #specbar small{opacity:.75;font-size:.8em;letter-spacing:.08em}
+#spvocals{display:block;font-style:normal;font-size:10px;letter-spacing:.12em;color:#ffd6f8;opacity:.9;white-space:nowrap}
+#spvocals:empty{display:none}
 </style>
 </head>
 <body>
@@ -1272,7 +1274,7 @@ body:has(#vwin:not(.hidden)) #toast,body:has(#dshop-screen:not(.hidden)) #toast{
   <button class="backbtn" data-back="menu">◀ BACK</button>
   <div id="stagehint">DRAG TO LOOK AROUND</div>
   <div id="stageplayer">
-    <div id="spinfo"><span id="spteq"><i></i><i></i><i></i><i></i></span><div id="spmeta"><b id="sptitle">MENU THEME</b><small><span id="sptime">0:00</span> · TRACK <span id="spnum">1/5</span></small></div></div>
+    <div id="spinfo"><span id="spteq"><i></i><i></i><i></i><i></i></span><div id="spmeta"><b id="sptitle">MENU THEME</b><em id="spvocals"></em><small><span id="sptime">0:00</span> · TRACK <span id="spnum">1/5</span></small></div></div>
     <div id="spbtns"><button id="spprev" aria-label="Previous song">◀◀</button><button id="spplay" aria-label="Play or pause">❚❚</button><button id="spnext" aria-label="Next song">▶▶</button></div>
     <div id="spbarwrap"><i id="spbar"></i></div>
   </div>
