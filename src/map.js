@@ -958,13 +958,14 @@ async function loadCircusMap(loadFn, scene) {
   return true;
 }
 
+const SHIP_IN = 38.0;
 async function loadShipMap(loadFn, scene) {
   obstacles.length = 0; spawns.length = 0; cars.length = 0;
   circle.on = false;
   Object.assign(BOUNDS, { minX: -HALF + 0.15, maxX: HALF - 0.15, minZ: -HALF + 0.15, maxZ: HALF - 0.15 });
-  addObstacle(0, -HALF, HALF + 0.2, 0.22, 0, 1.35); addObstacle(0, HALF, HALF + 0.2, 0.22, 0, 1.35);
-  addObstacle(HALF, 0, 0.22, HALF + 0.2, 0, 1.35); addObstacle(-HALF, 0, 0.22, HALF + 0.2, 0, 1.35);
-  const built = buildShip(scene, { addObstacle, addRound, addSurface, addClimb, HALF });
+  // p36: invisible hull boundary - the play area ends at the inner face of the hull (38.0), not at the outer fence (40.5)
+  Object.assign(BOUNDS, { minX: -SHIP_IN, maxX: SHIP_IN, minZ: -SHIP_IN, maxZ: SHIP_IN });
+  const built = buildShip(scene, { addObstacle, addRound, addSurface, addClimb, HALF, obstacles });
   mapTicker = built.tick;
   mapEnvDef = built.env;
   playerSpawnPt = { x: built.spawn.x, z: built.spawn.z };

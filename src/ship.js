@@ -24,7 +24,7 @@ const SEC = { lobby: 0x4de8ff, mess: 0xffa23a, quarters: 0xb06bff, bridge: 0x4d8
 const H = 38.25, A = 15.9, L = 11.3, DOOR = 3.6, WT = 0.5, WH = 2.2;
 
 export function buildShip(root, api) {
-  const { addObstacle, addRound, addSurface, addClimb } = api;
+  const { addObstacle, addRound, addSurface, addClimb, obstacles } = api;
   const st = new THREE.Group(), dyn = new THREE.Group(); root.add(st, dyn);
   const tickers = [], blinkers = [], faders = [], VC = [], EM = [], signs = [], spinners = [];
   const col = new THREE.Color(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
@@ -38,6 +38,8 @@ export function buildShip(root, api) {
   }
   const bx = (x, y0, z, w, h, d, c, ry = 0, list = VC) => P(list, new THREE.BoxGeometry(w, h, d), c, x, y0 + h / 2, z, ry);
   const ex = (x, y0, z, w, h, d, c, ry = 0) => bx(x, y0, z, w, h, d, c, ry, EM);
+  const DR = []; // p36: door headers, dimmed separately so they no longer glare
+  const dx = (x, y0, z, w, h, d, c) => bx(x, y0, z, w, h, d, c, 0, DR);
   const cyl = (x, y0, z, r, h, c, n = 12, rt = r, list = VC) => P(list, new THREE.CylinderGeometry(rt, r, h, n), c, x, y0 + h / 2, z);
   const ball = (x, y, z, r, c, list = VC) => P(list, new THREE.SphereGeometry(r, 10, 8), c, x, y, z);
   const OB = (x, z, w, d, top, ry = 0) => addObstacle(x, z, w / 2, d / 2, ry, top);
@@ -97,7 +99,7 @@ export function buildShip(root, api) {
     for (const g of gaps) {
       const X = axis === 'x', x = X ? g : fixed, z = X ? fixed : g, o = DOOR / 2 + 0.2;
       for (const sgn of [-1, 1]) bx(X ? g + sgn * o : fixed, 0, X ? fixed : g + sgn * o, X ? 0.4 : 0.8, WH + 0.3, X ? 0.8 : 0.4, 0x2c3342);
-      ex(x, WH + 0.25, z, X ? DOOR + 0.8 : 0.7, 0.1, X ? 0.7 : DOOR + 0.8, c); ex(x, 0.0, z, X ? DOOR : 0.14, 0.03, X ? 0.14 : DOOR, 0xe8f6ff);
+      dx(x, WH + 0.25, z, X ? DOOR + 0.8 : 0.7, 0.1, X ? 0.7 : DOOR + 0.8, c); ex(x, 0.0, z, X ? DOOR : 0.14, 0.03, X ? 0.14 : DOOR, 0xe8f6ff);
       for (const sgn of [-1, 1]) blink(X ? g + sgn * (DOOR / 2 - 0.3) : fixed + sgn * 0.45, WH + 0.12, X ? fixed + sgn * 0.45 : g + sgn * (DOOR / 2 - 0.3), sgn > 0 ? 0x44ff88 : 0xffb030, 0.5);
     }
   }
@@ -167,9 +169,11 @@ export function buildShip(root, api) {
     for (const sx of [-1, 1]) { cyl(sx * 9.3, 0, 9.3, 0.8, 0.55, 0x59627a, 14); ball(sx * 9.3, 1.1, 9.3, 0.7, 0x2fa65a); ball(sx * 9.3 + 0.3, 1.5, 9.4, 0.45, 0x3ec27a); addRound(sx * 9.3, 9.3, 0.8, 1.4); }
     // mezzanine over the north wall with two stair flights (climbable like Circus)
     const g = addClimb([{ x: -5, z: -2.8 }, { x: 5, z: -2.8 }]);
-    platform(0, -9.425, 6.5, 1.575, 2.4, g, mezMat, mezTop, c); fader(0, -9.4, 7.5, [mezMat, mezTop], 0.3, 2.0);
+    for (const sx of [-1, 1]) platform(sx * 4.35, -9.425, 2.15, 1.575, 2.4, g, mezMat, mezTop, c); // p36: 4.4 m gap in line with the north door
+    fader(0, -9.4, 7.5, [mezMat, mezTop], 0.3, 2.0);
     stairs(-5, -5.6, 1.2, 2.25, Math.PI, 0, 2.4, { grp: g, next: { x: -5, z: -8.6 }, c }); stairs(5, -5.6, 1.2, 2.25, Math.PI, 0, 2.4, { grp: g, next: { x: 5, z: -8.6 }, c });
-    for (const sx of [-4, 0, 4]) { prop(sx, -10.4, 1.4, 0.7, 0.75, 0x3a4260, 0, 2.4); ex(sx, 3.15, -10.4, 1.2, 0.05, 0.5, 0x4de8ff); blink(sx, 3.25, -10.2, 0xff5a5a, 1.1); }
+    for (const sx of [-4.6, 4.6]) { prop(sx, -10.4, 1.4, 0.7, 0.75, 0x3a4260, 0, 2.4); obstacles[obstacles.length - 1].bottom = 2.4; // p36: standing on the mezzanine only
+      ex(sx, 3.15, -10.4, 1.2, 0.05, 0.5, 0x4de8ff); blink(sx, 3.25, -10.2, 0xff5a5a, 1.1); }
     holo('ATRIUM', 'LOBBY / MAIN DECK', c, 0, 3.2, 10.0);
   }
   // =============== MESS HALL (west) ===============
@@ -238,9 +242,10 @@ export function buildShip(root, api) {
     fader(27, -27, 9.5, [baseMat, gratMat], 0.3, 2.0);
     stairs(19, -31.8, 1.1, 2.0, Math.PI / 2, 0, Y, { grp: g, next: { x: 22.2, z: -31.0 }, c }); stairs(35, -22.0, 1.1, 2.0, -Math.PI / 2, 0, Y, { grp: g, next: { x: 31.8, z: -23.0 }, c });
     // pipes + tanks + panels
-    for (const [x, z, w, d] of [[27, -16.9, 20, 0.8], [17.1, -27, 0.8, 18]]) { prop(x, z, w, d, 1.1, 0x4a5368); }
-    for (const y of [1.3, 1.65, 2.0]) { P(VC, new THREE.CylinderGeometry(0.11, 0.11, 20, 8), [0xff8a2a, 0x7fc8ff, 0xc8d2e6][((y * 10) | 0) % 3], 27, y, -16.9, 0, 0, Math.PI / 2); }
-    for (const x of [19, 23, 27, 31, 35]) { cyl(x, 1.1, -16.9, 0.1, 1.0, 0x6a7388, 6); blink(x, 1.35, -17.35, 0x44ff88, 0.9); P(EM, new THREE.TorusGeometry(0.22, 0.04, 6, 14), 0xff5a3a, x, 1.9, -17.4, 0, 0, 0); }
+    for (const [x, z, w, d] of [[27, -19.3, 20, 0.8], [16.55, -33.0, 0.8, 8.4]]) { prop(x, z, w, d, 1.1, 0x4a5368); } // p36: clear of the engine doors
+    for (const y of [1.3, 1.65, 2.0]) { P(VC, new THREE.CylinderGeometry(0.11, 0.11, 20, 8), [0xff8a2a, 0x7fc8ff, 0xc8d2e6][((y * 10) | 0) % 3], 27, y, -19.3, 0, 0, Math.PI / 2); }
+    for (const xo of [-0.25, 0, 0.25]) { P(VC, new THREE.CylinderGeometry(0.11, 0.11, 8.4, 8), [0xff8a2a, 0x7fc8ff, 0xc8d2e6][xo === 0 ? 1 : xo < 0 ? 0 : 2], 16.55 + xo, 1.65, -33.0, 0, Math.PI / 2, 0); }
+    for (const x of [19, 23, 27, 31, 35]) { cyl(x, 1.1, -19.3, 0.1, 1.0, 0x6a7388, 6); blink(x, 1.35, -19.75, 0x44ff88, 0.9); P(EM, new THREE.TorusGeometry(0.22, 0.04, 6, 14), 0xff5a3a, x, 1.9, -19.8, 0, 0, 0); }
     for (const [x, z] of [[35.4, -35.6], [31.6, -36.2]]) { cyl(x, 0, z, 1.0, 3.2, 0x59627a, 16); ex(x, 0.6, z, 0.4, 2.4, 2.02, 0x6affc0); cyl(x, 3.2, z, 0.9, 0.2, 0x39415a, 16); addRound(x, z, 1.0, 3.2); }
     for (const x of [18.6, 21.2]) { prop(x, -36.7, 1.8, 0.8, 1.7, 0x2c3652); ex(x, 0.9, -36.28, 1.4, 0.7, 0.03, 0x3fa8ff); for (let k = 0; k < 4; k++) blink(x - 0.6 + k * 0.4, 1.55, -36.27, [0xff5a5a, 0x44ff88, 0xffd23a][k % 3], 1 + k * 0.4); }
     holo('ENGINE ROOM', 'REACTOR CORE · DECK 3', c, 27, 3.4, -36.8);
@@ -279,7 +284,7 @@ export function buildShip(root, api) {
     const sr = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.035, 6, 28), holoMat(0xffffff, 0.7)); sr.position.set(27, 1.9, 0); sr.rotation.x = 1.0; dyn.add(sr); spinners.push([sr, 0.8, 'z']);
     for (let k = 0; k < 7; k++) { const a = k * 0.9, rr = 0.5 + (k % 3) * 0.28; ball(27 + Math.cos(a) * rr, 1.5 + (k % 4) * 0.2, Math.sin(a) * rr, 0.06, 0xffffff, EM); }
     glowFlat(27, 0, 3.4, c, 0.3);
-    prop(26.5, -10.3, 6.0, 0.9, 1.0, 0x59627a); ex(26.5, 1.0, -10.3, 6.0, 0.04, 0.9, 0xffe2b0); for (const sx of [-1, 1]) { cyl(18.4, 0, sx * 9.6, 0.5, 0.45, 0x59627a, 12); ball(18.4, 0.95, sx * 9.6, 0.55, 0x3ec27a); addRound(18.4, sx * 9.6, 0.55, 1.2); }
+    prop(20.4, -10.3, 6.0, 0.9, 1.0, 0x59627a); ex(20.4, 1.0, -10.3, 6.0, 0.04, 0.9, 0xffe2b0); // p36: moved aside so the north door leads straight in for (const sx of [-1, 1]) { cyl(18.4, 0, sx * 9.6, 0.5, 0.45, 0x59627a, 12); ball(18.4, 0.95, sx * 9.6, 0.55, 0x3ec27a); addRound(18.4, sx * 9.6, 0.55, 1.2); }
     holo('OBSERVATION', 'STAR LOUNGE', c, 27.0, 3.0, -10.4);
   }
 
@@ -297,6 +302,7 @@ export function buildShip(root, api) {
   for (const o of kill) o.parent && o.parent.remove(o);
   for (const { mat, list } of buckets.values()) { const mg = mergeGeometries(list, false); if (!mg) continue; const m = new THREE.Mesh(mg, mat); m.matrixAutoUpdate = false; st.add(m); }
   flush(VC, vcMat); flush(EM, emMat);
+  { const gm = basic(0x5c5c5c, { vertexColors: true }); flush(DR, gm); }
 
   // ---------- blinking console / door lights (one instanced mesh) ----------
   const bl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.08, 0.13), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), blinkers.length);
