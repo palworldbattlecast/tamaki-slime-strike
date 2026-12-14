@@ -165,7 +165,7 @@ const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) * [1.5
 // ---------- XP / levels (wave mode; resets every run) ----------
 const MAX_LEVEL = 12;
 const XP_AT = [0, 15, 40, 75, 120, 175, 240, 315, 400, 495, 600, 715]; // cumulative XP to reach level n+1
-const XP_VAL = { blue: 1, green: 1, red: 2, pink: 2, yellow: 2, purple: 4, white: 2, ink: 2 };
+const XP_VAL = { zgun: 5, reaper: 35, blue: 1, green: 1, red: 2, pink: 2, yellow: 2, purple: 4, white: 2, ink: 2 };
 const GUN_LV = { m9: 1, glock: 1, rifle: 1, deagle: 2, mp5: 2, python: 3, ak47: 3, mossberg: 3, type100: 4, sig552: 5, spas: 5, aug: 6, tac_sniper: 7, high_power_ar: 8, rpg7: 8, aa12: 9, javelin: 10, barrett: 11, m202: 12, uzi: 3, draco: 6, rpd: 7, mg42: 10, glitter: 8, laser_pistol: 9, laser_rifle: 11, scar_h: 10, m249: 11, pkm: 12, benelli: 2, mark_v1: 4, duley_boy: 6, mp40: 2, scorpion: 4, p100: 5, m16: 4, phantom: 6, scar_s: 8, g6: 9, m80: 2, m10: 4, bulldog: 7, pulverizer: 10, s99: 6, l87: 7, spec_ops: 11, a4: 7, sound_blaster: 8 };
 const gunLv = (id) => GUN_LV[id] || 1;
 const upgLv = (id, i) => Math.min(MAX_LEVEL, Math.max([2, 5, 8][i], gunLv(id) + [0, 1, 2][i]));
@@ -400,6 +400,9 @@ const SLIME = {
   purple: { h: 1.85, hp: (w) => 14 + Math.floor(w * 2.2), spd: 0.85, spdW: 0.06, gold: [16, 22], score: 32, shadow: 2.3, sc: 1.5, atk: 16, color: 0x9a4dff, tank: true, face: 0 },
   white:  { h: 1.30, hp: (w) => 3 + Math.floor(w * 0.7), spd: 1.35, spdW: 0.11, gold: [6, 10], score: 16, shadow: 1.35, sc: 0.95, atk: 0, color: 0xf2f0ea, face: 0 },
   // Black Ink Slime: the blue slime model, recolored glossy black at runtime (no new model file)
+  // p37: armed humanoids built from the Zorg / Lord C models (no slime proto)
+  zgun:   { h: 1.7, hp: (w) => 10 + Math.floor(w * 2.3), spd: 3.2, spdW: 0.05, gold: [18, 26], score: 45, shadow: 1.25, sc: 1, atk: 0, color: 0xff5a4a, face: 0 },
+  reaper: { h: 1.7, hp: (w) => 1800 + 220 * w, spd: 2.5, spdW: 0.01, gold: [50, 60], score: 1500, shadow: 2.1, sc: 1.5, atk: 0, color: 0xa01030, face: 0 },
   ink:    { h: 1.30, hp: (w) => 4 + Math.floor(w * 0.8), spd: 1.5, spdW: 0.12, gold: [8, 12], score: 22, shadow: 1.35, sc: 0.95, atk: 0, color: 0x3a2a66, face: 0 },
 };
 const SLIME_IDS = Object.keys(SLIME_FILES);
@@ -558,7 +561,7 @@ function prepareChar(id, gltf) {
   model.position.y -= box.min.y * s;
   if (idle) idle.stop();
   mixer.stopAllAction();
-  const out = { gltf, model, mixer, actions, hand, id };
+  const out = { gltf, model, mixer, actions, hand, id, baseY: model.position.y };
   const dance = CHAR_DEFS[id] && CHAR_DEFS[id].dance;
   if (dance && actions[dance]) addFloorGuard(out, dance);
   return out;
@@ -2045,7 +2048,7 @@ function paintDiamonds() {
   const h = $('homedia'); if (h) h.innerHTML = DIA_SVG + ' ' + diaBank;
   const b = $('dshbal'); if (b) b.innerHTML = DIA_SVG + ' ' + diaBank;
 }
-const DIA_RATE = { blue: 0.03, green: 0.035, pink: 0.035, white: 0.04, red: 0.04, yellow: 0.05, ink: 0.06, purple: 1 };
+const DIA_RATE = { zgun: 0.07, blue: 0.03, green: 0.035, pink: 0.035, white: 0.04, red: 0.04, yellow: 0.05, ink: 0.06, purple: 1 };
 const diamonds = [];
 const diaGeo = new THREE.OctahedronGeometry(0.27, 0).scale(1, 1.4, 1);
 const diaMat = new THREE.MeshPhongMaterial({ color: 0x0fb8ff, emissive: 0x0a8fd0, emissiveIntensity: 1.1, specular: 0xbff6ff, shininess: 160, flatShading: true });
@@ -2578,7 +2581,7 @@ function startGame() {
   startViewOffset(false); if (curChar) curChar.model.rotation.y = 0;
   if (state.mode === 'volley' && VB) {
     clearArena(true);
-    for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
+    for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0; purgeHumans();
     for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
     clearOrbs(); clearPowers(); clearDrops(); clearStatuses(true);
     ['start', 'over', 'paused', 'shop'].forEach((id) => $(id).classList.add('hidden'));
@@ -2589,7 +2592,7 @@ function startGame() {
     return;
   }
   clearArena(true);
-  for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
+  for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0; purgeHumans();
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
   clearInkSplat();
@@ -2799,7 +2802,8 @@ function wavePlan(w) {
   if (w >= 5) counts.yellow = Math.min(1 + Math.floor((w - 5) * 0.4), 2);
   if (w >= 6) counts.purple = Math.min(1 + Math.floor((w - 6) * 0.35), 2);
   if (w >= 5) counts.ink = Math.min(1 + Math.floor((w - 5) * 0.5), 4); // Black Ink Slime from wave 5: 1, 1, 2, 2, 3, 3, 4 ...
-  const used = counts.green + counts.red + counts.pink + counts.yellow + counts.purple + counts.white + (counts.ink || 0);
+  if (w >= 12) counts.zgun = Math.min(2 + Math.floor((w - 12) * 0.6), 9);
+  const used = (counts.zgun || 0) + counts.green + counts.red + counts.pink + counts.yellow + counts.purple + counts.white + (counts.ink || 0);
   counts.blue = Math.max(0, total - used);
   return counts;
 }
@@ -2823,11 +2827,210 @@ function nextWave() {
   spawnQueue = [];
   for (const k of Object.keys(plan)) for (let i = 0; i < (plan[k] || 0); i++) spawnQueue.push(k);
   for (let i = spawnQueue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spawnQueue[i], spawnQueue[j]] = [spawnQueue[j], spawnQueue[i]]; }
+  if (state.wave >= 30 && (state.wave - 30) % 3 === 0) spawnQueue.push('reaper'); // Lord C: wave 30 and every 3rd wave after (popped first)
   spawnTimer = 0.8;
   const b = $('wavebanner'); b.textContent = 'WAVE ' + state.wave; b.style.opacity = 1; setTimeout(() => (b.style.opacity = 0), 1400);
   updateHud();
 }
+// ---------- p37: armed Zorg gunmen (Wave 12+) and Lord C, the Reaper boss (Wave 30+) ----------
+const HUM_GUN = {
+  laser_pistol: { snd: 'laser', ideal: [5.8, 9.5], range: 15, speed: 27, rate: 0.46, burst: 1, pause: [0, 0], dmg: (w) => 3.4 + w * 0.28, spread: 0.035, pellets: 1, flash: 0xff2a55, big: 0.6 },
+  rifle: { snd: 'plasma', ideal: [8.5, 13], range: 20, speed: 31, rate: 0.13, burst: 4, pause: [0.95, 1.5], dmg: (w) => 4.2 + w * 0.36, spread: 0.04, pellets: 1, flash: 0x66ff77, big: 0.8 },
+  pulverizer: { snd: 'shotgun', ideal: [2.8, 6.0], range: 9.5, speed: 25, rate: 1.55, burst: 1, pause: [0, 0.5], dmg: (w) => 1.9 + w * 0.17, spread: 0.17, pellets: 8, flash: 0xffd890, big: 1.2 },
+  ak47: { snd: 'ar', ideal: [4.5, 7.5], range: 22, speed: 29, rate: 0.12, burst: 5, pause: [0.9, 1.3], dmg: (w) => 6 + w * 0.3, spread: 0.045, pellets: 1, flash: 0xffd890, big: 0.95 },
+};
+const humanGuns = new Set();
+const HUM_RED = new THREE.Color(0x601414), HUM_REAPER = new THREE.Color(0x2a0008);
+function purgeHumans() {
+  for (const g of humanGuns) scene.remove(g); humanGuns.clear();
+  if (reaperUi) { reaperUi.bar.classList.remove('on'); reaperUi.tint.classList.remove('on', 'low'); reaperUi.banner.classList.remove('on'); }
+}
+const SKULL_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2C6.9 2 3.5 5.6 3.5 10.2c0 2.6 1.1 4.5 2.9 5.7V19c0 .6.4 1 1 1H9v1.4c0 .3.3.6.6.6h.8c.3 0 .6-.3.6-.6V20h2v1.4c0 .3.3.6.6.6h.8c.3 0 .6-.3.6-.6V20h1.6c.6 0 1-.4 1-1v-3.1c1.8-1.2 2.9-3.1 2.9-5.7C20.5 5.6 17.1 2 12 2zM8.2 13.3c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm7.6 0c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM12 14l1.3 2.4h-2.6z" fill="#ff5a5a"/></svg>';
+let reaperUi = null;
+function reaperUiInit() {
+  if (reaperUi) return reaperUi;
+  const st = document.createElement('style');
+  st.textContent = '#reaperbar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(52vw,460px);z-index:30;pointer-events:none;opacity:0;transition:opacity .35s;text-align:center}#reaperbar.on{opacity:1}'
+    + '#reaperbar .rb-name{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:900;letter-spacing:.22em;font-size:15px;color:#ffd0d0;text-shadow:0 2px 8px #000,0 0 14px #c01030}'
+    + '#reaperbar .rb-track{position:relative;height:15px;margin-top:3px;border-radius:8px;background:rgba(8,0,10,.78);border:2px solid #7a1020;box-shadow:0 0 14px rgba(255,40,70,.45);overflow:hidden}'
+    + '#reaperbar .rb-ghost{position:absolute;left:0;top:0;bottom:0;background:#ffb0b0;opacity:.55;transition:width .6s}#reaperbar .rb-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#8d0f26,#ff3b52);transition:width .12s}'
+    + '#reaperbar .rb-hp{font-size:11px;font-weight:800;color:#ffb8b8;text-shadow:0 1px 4px #000;margin-top:1px}'
+    + '#reapertint{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at center,rgba(20,0,30,.35) 0%,rgba(8,0,14,.9) 100%)}#reapertint.on{opacity:1}#reapertint.low{opacity:.2}'
+    + '#reaperbanner{position:fixed;left:0;right:0;top:30%;z-index:31;pointer-events:none;text-align:center;font-weight:900;font-size:38px;letter-spacing:.14em;color:#ff3b4c;text-shadow:0 0 18px #b0001c,0 4px 12px #000;opacity:0;transform:scale(1.25);transition:opacity .45s,transform .9s}#reaperbanner.on{opacity:1;transform:scale(1)}';
+  document.head.appendChild(st);
+  const bar = document.createElement('div'); bar.id = 'reaperbar';
+  bar.innerHTML = '<div class="rb-name">' + SKULL_SVG + '<span>LORD C</span>' + SKULL_SVG + '</div><div class="rb-track"><div class="rb-ghost"></div><div class="rb-fill"></div></div><div class="rb-hp"></div>';
+  const tint = document.createElement('div'); tint.id = 'reapertint';
+  const banner = document.createElement('div'); banner.id = 'reaperbanner'; banner.textContent = 'THE REAPER HAS COME';
+  document.body.append(tint, bar, banner);
+  reaperUi = { bar, tint, banner, fill: bar.querySelector('.rb-fill'), ghost: bar.querySelector('.rb-ghost'), hp: bar.querySelector('.rb-hp') };
+  return reaperUi;
+}
+function reaperIntro() {
+  const u = reaperUiInit();
+  u.tint.classList.remove('low'); u.tint.classList.add('on'); u.banner.classList.add('on'); u.bar.classList.add('on');
+  try { AU.reaper(); } catch (er) {}
+  setTimeout(() => { u.banner.classList.remove('on'); }, 2700);
+  setTimeout(() => { u.tint.classList.remove('on'); if (enemies.some((x) => x.kind === 'reaper' && !x.dying)) u.tint.classList.add('low'); }, 2300);
+}
+function pickHumanGun() {
+  const w = state.wave, pw = [Math.max(20, 70 - (w - 12) * 6), 25 + Math.min(15, (w - 12)), Math.min(42, 15 + (w - 12) * 3)];
+  let r = Math.random() * (pw[0] + pw[1] + pw[2]);
+  if ((r -= pw[0]) < 0) return 'laser_pistol';
+  return (r - pw[1]) < 0 ? 'rifle' : 'pulverizer';
+}
+let humAnchor = null;
+function spawnHuman(kind, at) {
+  const boss = kind === 'reaper', ch = charCache[boss ? 'lordc' : 'zorg'];
+  if (!ch) return spawnEnemy('blue', at);
+  const def = SLIME[kind], w = Math.max(1, state.wave);
+  let p = at;
+  if (!p) {
+    if (!boss && humAnchor && humAnchor.wave === state.wave && Math.random() < 0.6 && enemies.some((x) => x.kind === 'zgun' && !x.dying)) p = resolvePosPub(humAnchor.x + (Math.random() - 0.5) * 5, humAnchor.z + (Math.random() - 0.5) * 5, 0.6);
+    else p = spawnAroundPlayer(player.position.x, player.position.z, boss ? 15 : 14, boss ? 20 : 26, 0.7);
+    if (!boss) humAnchor = { x: p.x, z: p.z, wave: state.wave };
+  }
+  const obj = new THREE.Group(), g = SkeletonUtils.clone(ch.model);
+  g.position.set(0, ch.baseY != null ? ch.baseY : 0, 0); g.rotation.set(0, 0, 0); g.visible = true;
+  const mats = [];
+  g.traverse((m) => { if (m.isMesh && m.material) { m.frustumCulled = false; const mm = m.material; const cl = Array.isArray(mm) ? mm.map((x) => x.clone()) : mm.clone(); m.material = cl; for (const x of (Array.isArray(cl) ? cl : [cl])) { if (x.emissive) { x.emissive.copy(boss ? HUM_REAPER : HUM_RED); x.userData.eb = x.emissive.clone(); if (boss && x.color) x.color.multiplyScalar(0.5); mats.push(x); } } } });
+  let hand = null; g.traverse((o) => { if (o.isBone && /RightHand$/.test(o.name)) hand = o; });
+  const mixer = new THREE.AnimationMixer(g), actions = {};
+  for (const c of ch.gltf.animations) actions[c.name] = mixer.clipAction(c);
+  obj.add(g);
+  const base = boss ? 1.5 : 1;
+  obj.scale.setScalar(base);
+  obj.position.set(p.x, at && at.y != null ? at.y : 0, p.z);
+  scene.add(obj);
+  const gid = boss ? 'ak47' : pickHumanGun(), gg = HUM_GUN[gid];
+  const gun = cloneGun(gid); gun.visible = true; if (boss) gun.scale.setScalar(1.35); humanGuns.add(gun);
+  const hp = boss ? Math.round(1800 + 220 * w) : Math.round(def.hp(w));
+  const e = {
+    obj, model: g, kind, hum: true, hp, maxHp: hp, speed: boss ? 2.5 + Math.min(w * 0.01, 0.4) : 3.2 + Math.min(w * 0.05, 1.2), tank: boss, fly: 0,
+    phase: Math.random() * 6, hitT: 0, r: boss ? 0.85 : 0.5, h: 1.7, shadow: blob(boss ? 2.1 : 1.25), dying: 0, atkCd: 0, falling: false, yaw: null, rush: 0,
+    char: { actions, mixer, hand }, gun, gid, g: gg, mats, base, kick: 0, shootT: 0, sd: Math.random() < 0.5 ? 1 : -1, sdT: 1 + Math.random() * 2, fireCd: boss ? 2.2 : 0.7 + Math.random() * 0.9, burstLeft: gg.burst, intro: boss ? 1.6 : 0.6,
+  };
+  playAction(e.char, 'Idle_9', 0.01, false, e);
+  enemies.push(e);
+  if (boss) reaperIntro();
+  return e;
+}
+function resolvePosPub(x, z, r) { const tmp = { position: { x, z, y: 0 } }; constrain(tmp, r); return { x: tmp.position.x, z: tmp.position.z }; }
+function humanFire(e, dist) {
+  const g = e.g, boss = e.kind === 'reaper';
+  e.gun.updateMatrixWorld(true);
+  const muzzle = _mz.copy(e.gun.userData.muzzle).applyMatrix4(e.gun.matrixWorld);
+  const lp = leadPt(muzzle, g.speed);
+  _bd.set(lp.x - muzzle.x, lp.y + (MT.mounted() ? 1.25 : 0.95) - muzzle.y, lp.z - muzzle.z).normalize();
+  _bd.applyAxisAngle(_Y, (Math.random() * 2 - 1) * 0.02);
+  _rt.crossVectors(_bd, _Y).normalize(); _upv.crossVectors(_rt, _bd).normalize();
+  const dmg = g.dmg(state.wave), lz = e.gid === 'laser_pistol';
+  for (let i = 0; i < g.pellets; i++) {
+    scatterDir(_dir.copy(_bd), _rt, _upv, g.spread);
+    const kind = lz ? 'laser_pistol' : e.gid === 'rifle' ? 'plasma' : 'bullet';
+    const b = getBulletMesh(kind, lz ? LASER_LEN.laser_pistol : (e.gid === 'pulverizer' ? TRACER_LEN.shotgun : TRACER_LEN.rifle), lz ? LASER_W.laser_pistol : (e.gid === 'pulverizer' ? TRACER_W.shotgun : TRACER_W.rifle));
+    b.position.copy(muzzle); b.lookAt(muzzle.x + _dir.x, muzzle.y + _dir.y, muzzle.z + _dir.z);
+    eBullets.push({ mesh: b, v: b.userData.v.copy(_dir).multiplyScalar(g.speed), life: (g.range * 1.2) / g.speed, gun: true, dmg, age: 0 });
+  }
+  if (dist < 30) AU.shot(g.snd);
+  flashFx(muzzle, g.big, g.flash, 0.06);
+  e.kick = Math.min(0.3, e.kick + 0.12 + (e.gid === 'pulverizer' ? 0.12 : 0)); e.shootT = 0.3;
+}
+function stepGunBolt(b, dt, playing) {
+  if (b.age != null) { b.age += dt; const u = b.mesh.userData; if (u && u.st) u.st.scale.z = Math.min(u.len, 0.3 + b.age * 34); }
+  const px = b.mesh.position.x, pz = b.mesh.position.z;
+  const wall = segmentHit(px - b.v.x * dt, pz - b.v.z * dt, px, pz, b.mesh.position.y);
+  if (wall) { b.mesh.position.set(wall.x, b.mesh.position.y, wall.z); impactWall(b.mesh.position, b.v.x, b.v.z); return true; }
+  if (playing && !rideActive()) {
+    const mnt = MT.mounted(), dx = px - player.position.x, dz = pz - player.position.z, dy = b.mesh.position.y - (player.position.y + (mnt ? 1.2 : 0.9)), hr = mnt ? 1.0 : 0.62;
+    if (dx * dx + dz * dz + dy * dy < hr * hr) { hurt(b.dmg); return true; }
+  }
+  return b.life <= 0 || b.mesh.position.y < 0;
+}
+function humanTick(e, dt, playing) {
+  const o = e.obj, ch = e.char;
+  ch.mixer.update(dt);
+  if (e.dying) {
+    if (!e.dead) { e.dead = true; e.dying = 1.3; playAction(ch, 'Dead', 0.08, true, e); e.gun.visible = false; humanGuns.delete(e.gun); scene.remove(e.gun); e.shadow.visible = false;
+      if (e.kind === 'reaper' && reaperUi) { reaperUi.bar.classList.remove('on'); reaperUi.tint.classList.remove('on', 'low'); } }
+    e.dying -= dt;
+    if (e.dying < 0.3) o.scale.setScalar(Math.max(0.01, e.base * e.dying / 0.3));
+    if (e.dying <= 0) { for (const m of e.mats) m.dispose(); return true; }
+    return false;
+  }
+  const dx = player.position.x - o.position.x, dz = player.position.z - o.position.z, dist = Math.hypot(dx, dz) || 0.001, g = e.g, boss = e.kind === 'reaper';
+  if (e.burn > 0 && state.phase === 'play') {
+    e.burn -= dt; e.burnT = (e.burnT || 0) - dt;
+    if (e.burnT <= 0) { e.burnT = 0.5; burst(tmpV.copy(o.position).setY(0.8), 0xff6a00, 4, 2); damageEnemy(e, (0.6 + state.wave * 0.1) * dmgMult(), e.burnBy); if (e.dying) return false; }
+  }
+  e.intro -= dt; e.shootT -= dt; e.sdT -= dt;
+  const los = !blockedBetween(o.position.x, o.position.z, player.position.x, player.position.z, Math.max(o.position.y, player.position.y) + 1.0);
+  let mx = 0, mz = 0, spd = e.speed, moving = false;
+  if (playing) {
+    const cg = hasSurfaces() ? climbGoal(o.position.x, o.position.z, o.position.y, player.position.x, player.position.z, player.position.y) : null;
+    if (cg) { const s = steerSeek(o.position.x, o.position.z, cg.x, cg.z, 2.6, o.position.y); mx = s.x; mz = s.z; moving = true; }
+    else if (!los || dist > g.ideal[1]) { const s = steerSeek(o.position.x, o.position.z, player.position.x, player.position.z, 2.6, o.position.y); mx = s.x; mz = s.z; moving = true; }
+    else if (dist < g.ideal[0] && !boss) { mx = -dx / dist; mz = -dz / dist; spd *= 0.85; moving = true; }
+    else {
+      if (e.sdT <= 0) { e.sd = -e.sd; e.sdT = 1.2 + Math.random() * 2.2; }
+      mx = -dz / dist * e.sd; mz = dx / dist * e.sd; spd *= boss ? 0.3 : 0.5; moving = true;
+    }
+    if (e.intro > 0) spd *= 0.6;
+    if (moving) {
+      const nx = o.position.x + mx * spd * dt, nz = o.position.z + mz * spd * dt;
+      if (!segmentHit(o.position.x, o.position.z, o.position.x + mx * 0.7, o.position.z + mz * 0.7, o.position.y + 0.9)) { o.position.x = nx; o.position.z = nz; }
+      else if (e.sdT > 0.4) { e.sd = -e.sd; e.sdT = 0.4; }
+    }
+    if (dist > 36 && !boss) { const np = spawnAroundPlayer(player.position.x, player.position.z, 14, 20, e.r); o.position.x = np.x; o.position.z = np.z; }
+  }
+  if (e.kv && !e.tank) { o.position.x += e.kv.x * dt; o.position.z += e.kv.z * dt; const k = Math.exp(-6 * dt); e.kv.x *= k; e.kv.z *= k; if (Math.abs(e.kv.x) + Math.abs(e.kv.z) < 0.05) e.kv = null; } else if (e.kv) e.kv = null;
+  for (const f of enemies) {
+    if (f === e || f.dying || f.fly) continue;
+    const sx = o.position.x - f.obj.position.x, sz = o.position.z - f.obj.position.z, sd = Math.hypot(sx, sz), min = e.r + f.r + 0.2;
+    if (sd > 0.001 && sd < min) { o.position.x += (sx / sd) * (min - sd) * 0.5; o.position.z += (sz / sd) * (min - sd) * 0.5; }
+  }
+  constrain(o, e.r);
+  if (hasSurfaces()) settle(o, dt);
+  const want = Math.atan2(dx, dz);
+  e.yaw = e.yaw == null ? want : angLerp(e.yaw, want, Math.min(1, dt * 8)); o.rotation.y = e.yaw;
+  // shooting: only with a clear line of sight, inside the gun's range
+  if (playing && los && e.intro <= 0 && dist < g.range && dist > 1.0 && Math.abs(o.position.y - player.position.y) < 3.2) {
+    e.fireCd -= dt;
+    if (e.fireCd <= 0) {
+      humanFire(e, dist); e.burstLeft--;
+      if (e.burstLeft <= 0) { e.burstLeft = g.burst; e.fireCd = g.rate + g.pause[0] + Math.random() * (g.pause[1] - g.pause[0]); } else e.fireCd = g.rate;
+    }
+  } else if (e.fireCd < 0.25) e.fireCd = 0.25;
+  const shooting = e.shootT > 0;
+  playAction(ch, shooting ? 'Run_and_Shoot' : (moving && spd > 0.6 ? (boss ? 'Walking' : 'Running') : 'Idle_9'), 0.14, false, e);
+  e.kick *= Math.exp(-18 * dt);
+  if (ch.hand) {
+    o.updateMatrixWorld(true);
+    ch.hand.matrixWorld.decompose(handPos, handQ, tmpS);
+    aimEuler.set(shooting ? -e.kick * 1.1 : 0.35, o.rotation.y + (shooting ? 0 : 0.15), 0, 'YXZ');
+    e.gun.quaternion.setFromEuler(aimEuler);
+    e.gun.position.copy(handPos).add(handOffP.clone().multiplyScalar(e.base).applyQuaternion(e.gun.quaternion));
+    e.gun.position.x -= Math.sin(o.rotation.y) * e.kick; e.gun.position.z -= Math.cos(o.rotation.y) * e.kick;
+    e.gun.visible = true;
+  }
+  e.shadow.position.set(o.position.x, o.position.y + 0.02, o.position.z);
+  e.hitT -= dt; const fl = e.hitT > 0;
+  if (fl !== e.fl) { e.fl = fl; for (const m of e.mats) { if (fl) m.emissive.setRGB(1, 1, 1); else m.emissive.copy(m.userData.eb); } }
+  if (boss && reaperUi) {
+    const f = Math.max(0, e.hp / e.maxHp);
+    reaperUi.fill.style.width = (f * 100) + '%'; reaperUi.ghost.style.width = (f * 100) + '%'; reaperUi.hp.textContent = Math.max(0, Math.ceil(e.hp)) + ' / ' + e.maxHp;
+  }
+  return false;
+}
+function onHumanDeath(e) {
+  if (e.kind !== 'reaper') return;
+  addDiamonds(50);
+  toast(`<span style="color:#4deaff">${DIA_SVG}</span> LORD C DEFEATED · +50 DIAMONDS`);
+  try { AU.explosion(1.35); } catch (er) {}
+  career.wave.bosses = (career.wave.bosses || 0) + 1; saveCareer();
+}
 function spawnEnemy(kind, at) {
+  if (kind === 'zgun' || kind === 'reaper') return spawnHuman(kind, at);
   const def = SLIME[kind] || SLIME.blue;
   const rp = activeMap === 'xmas' ? reinProto[kind] : null;
   const proto = rp || slimeProto[kind] || slimeProto.blue;
@@ -2892,6 +3095,7 @@ function damageEnemy(e, dmg, wid) {
     if (by && AMMO_CLASS[by] === 'sniper' && classKills('sniper') >= 50) ach('sniper');
     if (by && AMMO_CLASS[by] === 'explosive' && classKills('explosive') >= 50) ach('boom');
     burst(p, (SLIME[e.kind] || SLIME.blue).color, 16, 5); updateHud();
+    if (e.hum) onHumanDeath(e);
     onSlimeDeath(e);
   }
 }
@@ -3695,6 +3899,7 @@ function update(dt) {
 
     for (let i = eBullets.length - 1; i >= 0; i--) {
       const b = eBullets[i]; b.life -= dt; b.mesh.position.addScaledVector(b.v, dt);
+      if (b.gun) { if (stepGunBolt(b, dt, playing)) { freeBullet(b); eBullets.splice(i, 1); } continue; }
       if (b.spit) {
         const sp = b.spit; sp.t += dt;
         sp.hist.unshift(b.mesh.position.clone()); if (sp.hist.length > 9) sp.hist.length = 9;
@@ -3770,6 +3975,7 @@ function update(dt) {
           if (kind === 'purple' && live('purple') >= 2) spawnQueue.unshift('purple'), kind = 'blue';
           if (kind === 'white' && live('white') >= 3) kind = 'blue';
           if (kind === 'ink' && live('ink') >= 2) kind = 'blue';
+          if (kind === 'zgun' && live('zgun') >= 7) spawnQueue.unshift('zgun'), kind = 'blue';
           spawnEnemy(kind);
           spawnTimer = Math.max(0.18, 0.52 - state.wave * 0.025);
         }
@@ -3787,6 +3993,7 @@ function update(dt) {
   const t = performance.now() / 1000;
   if (state.phase !== 'pause' && state.mode !== 'arena') for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i], o = e.obj;
+    if (e.hum) { if (humanTick(e, dt, state.phase === 'play' && state.downT <= 0)) { scene.remove(o); scene.remove(e.shadow); enemies.splice(i, 1); } continue; }
     if (e.dying) {
       e.dying -= dt; const k = Math.max(0, e.dying / 0.35);
       o.scale.multiplyScalar(0.9); o.scale.y = Math.max(0.001, o.scale.x * k);
@@ -5757,7 +5964,7 @@ function goMenu() {
   const ot = $('overtitle'); if (ot) ot.textContent = 'GAME OVER';
   const os = $('oversub'); if (os) os.classList.remove('hidden');
   const ob = $('overboard'); if (ob) ob.classList.add('hidden'); $('over').classList.remove('ao');
-  for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0;
+  for (const e of enemies) { scene.remove(e.obj); if (e.shadow) scene.remove(e.shadow); } enemies.length = 0; purgeHumans();
   for (const b of bullets) scene.remove(b.mesh); bullets.length = 0;
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
   clearInkSplat();

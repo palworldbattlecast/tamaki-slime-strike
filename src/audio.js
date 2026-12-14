@@ -281,6 +281,15 @@ export function explosion(big = 1) {
   tone(t0, 'sine', 110, 30, 0.6 * big, 1.0); noise(t0, 0.06, 0.5, 'highpass', 2500, 0.5, 0.05);
   track(1.2 * big);
 }
+export function reaper() { // p37: Lord C entrance - a low, slow, falling drone
+  if (!ok('reaper', 1.5, 14)) return;
+  const t0 = ctx.currentTime;
+  tone(t0, 'sawtooth', 64, 36, 2.2, 0.5, 0.2);
+  tone(t0, 'sine', 42, 26, 2.8, 0.95, 0.12);
+  tone(t0 + 0.55, 'square', 96, 62, 1.4, 0.14, 0.25);
+  noise(t0, 2.2, 0.55, 'lowpass', 380, 0.8, 1.9, 80);
+  track(2.9);
+}
 export function reloadClick(done) {
   if (!ok('reload' + (done ? 1 : 0), 0.15)) return;
   const t0 = ctx.currentTime;
