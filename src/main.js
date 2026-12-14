@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const WEAPON_FLIP = !Q.has('noflip');
 
 const CHAR_DEFS = {
-  commander: { name: 'COMMANDER', file: 'models/commander.glb', dance: 'Breakdance_1990' },
+  commander: { name: 'COMMANDER', file: 'models/commander.glb', dance: 'Breakdance_1990', pad: 0.07 },
   dizze: { name: 'DIZZE', file: 'models/dizze.glb', dance: 'Pop_Dance_LSA2' },
   loftie: { name: 'LOFTIE', file: 'models/loftie.glb', dance: 'Hip_Hop_Dance_2' },
   mamushi: { name: 'MAMUSHI', file: 'models/mamushi.glb', dance: 'Arm_Circle_Shuffle' },
@@ -24,10 +24,11 @@ const CHAR_DEFS = {
   yumi: { name: 'YUMI', file: 'models/yumi.glb', dance: 'Bubble_Dance' },
   lordc: { name: 'LORD C', file: 'models/lordc.glb', dance: 'Hip_Hop_Dance_2' },
   sylvur: { name: 'SYLVUR', file: 'models/sylvur.glb', dance: 'Arm_Circle_Shuffle' },
+  evelyn: { name: 'EVELYN', file: 'models/evelyn.glb', dance: 'Hip_Hop_Dance' },
 };
-const CHAR_COLOR = { commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4', zorg: '#a8744f', yumi: '#ff8fd0', lordc: '#e8503a', sylvur: '#dfe3f0' };
+const CHAR_COLOR = { commander: '#5b8db8', dizze: '#ff6fb5', loftie: '#3ee6c4', mamushi: '#ff2d3d', anko: '#a455ff', rin: '#aab4c4', zorg: '#a8744f', yumi: '#ff8fd0', lordc: '#e8503a', sylvur: '#dfe3f0', evelyn: '#3ddc84' };
 const MAX_SLOTS = 4;
-const SND = { m9: 'pistol', glock: 'pistol', deagle: 'magnum', python: 'magnum', mp5: 'smg', type100: 'smg', ak47: 'ar', sig552: 'ar', aug: 'ar', high_power_ar: 'ar', rifle: 'plasma', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'launcher', javelin: 'launcher', m202: 'launcher', uzi: 'smg', draco: 'ar', rpd: 'lmg', mg42: 'lmg', glitter: 'glitter', laser_pistol: 'laser', laser_rifle: 'laserR', benelli: 'pistol', mark_v1: 'pistol', duley_boy: 'magnum', mp40: 'smg', scorpion: 'smg', p100: 'smg', m16: 'ar', phantom: 'ar', scar_s: 'ar', g6: 'ar', m80: 'shotgun', m10: 'shotgun', bulldog: 'shotgun', pulverizer: 'shotgun', s99: 'sniper', l87: 'sniper', spec_ops: 'sniper', a4: 'launcher', sound_blaster: 'sonic' };
+const SND = { m9: 'pistol', glock: 'pistol', deagle: 'magnum', python: 'magnum', mp5: 'smg', type100: 'smg', ak47: 'ar', sig552: 'ar', aug: 'ar', high_power_ar: 'ar', rifle: 'plasma', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'launcher', javelin: 'launcher', m202: 'launcher', uzi: 'smg', draco: 'ar', rpd: 'lmg', mg42: 'lmg', glitter: 'glitter', laser_pistol: 'laser', laser_rifle: 'laserR', benelli: 'pistol', mark_v1: 'pistol', duley_boy: 'magnum', mp40: 'smg', scorpion: 'smg', p100: 'smg', m16: 'ar', phantom: 'ar', scar_s: 'ar', g6: 'ar', m80: 'shotgun', m10: 'shotgun', bulldog: 'shotgun', pulverizer: 'shotgun', s99: 'sniper', l87: 'sniper', spec_ops: 'sniper', a4: 'launcher', sound_blaster: 'sonic', scar_h: 'ar', m249: 'lmg', pkm: 'lmg' };
 // p21: the cast is 10 Guardians; Anko is the main character. The old four ids resolve to Anko so saved data / links keep working.
 const REMOVED_CHARS = ['tamaki', 'ruby', 'gold', 'wuki'];
 const CHAR_ALIAS = { beats: 'anko', pop: 'dizze', break: 'commander', hiphop: 'loftie', tamaki: 'anko', ruby: 'anko', gold: 'anko', wuki: 'anko' };
@@ -77,9 +78,12 @@ const WEAPON_DEFS = {
   spec_ops: { name: 'SPEC OPS', file: 'models/spec_ops.glb', dmg: 8, rate: 0.9, pellets: 1, spread: 0.002, mag: 7, reload: 2.0, recoil: 0.8, range: 15, splash: 0, infinite: false, price: 620, ammoPrice: 60, ammoPack: 14, length: 1.1, startReserve: 14 },
   a4: { name: 'A4 LAUNCHER', file: 'models/a4.glb', dmg: 9, rate: 1.8, pellets: 1, spread: 0.02, mag: 1, reload: 2.0, recoil: 0.6, range: 12.5, splash: 2.4, infinite: false, price: 500, ammoPrice: 75, ammoPack: 3, length: 0.95, startReserve: 4 },
   sound_blaster: { name: 'SOUND BLASTER', file: 'models/sound_blaster.glb', dmg: 2, rate: 0.45, pellets: 1, spread: 0.02, mag: 16, reload: 1.6, recoil: 0.25, range: 6.5, splash: 0, infinite: false, price: 450, ammoPrice: 40, ammoPack: 32, length: 0.78, startReserve: 32, sonic: 1 },
+  scar_h: { name: 'SCAR-H', file: 'models/scar_h.glb', dmg: 4, rate: 0.17, pellets: 1, spread: 0.03, mag: 20, reload: 1.5, recoil: 0.45, range: 11.5, splash: 0, infinite: false, price: 450, ammoPrice: 42, ammoPack: 40, length: 0.84, startReserve: 60 },
+  m249: { name: 'M249', file: 'models/m249.glb', dmg: 2, rate: 0.065, pellets: 1, spread: 0.06, mag: 150, reload: 4.0, recoil: 0.3, range: 10.5, splash: 0, infinite: false, price: 560, ammoPrice: 60, ammoPack: 150, length: 0.95, startReserve: 300, moveMult: 0.83 },
+  pkm: { name: 'PKM', file: 'models/pkm.glb', dmg: 3, rate: 0.095, pellets: 1, spread: 0.055, mag: 100, reload: 3.8, recoil: 0.4, range: 11.5, splash: 0, infinite: false, price: 650, ammoPrice: 65, ammoPack: 100, length: 1.0, startReserve: 200, moveMult: 0.8 },
   laser_rifle: { name: 'LASER RIFLE', file: 'models/laser_rifle.glb', dmg: 8, rate: 0.5, pellets: 1, spread: 0.008, mag: 10, reload: 1.5, recoil: 0.45, range: 14, splash: 0, infinite: false, price: 600, ammoPrice: 55, ammoPack: 10, length: 0.98, startReserve: 20 },
 };
-const WPN_ORDER = ['m9', 'deagle', 'rifle', 'ak47', 'spas', 'aa12', 'glock', 'python', 'mp5', 'type100', 'sig552', 'aug', 'high_power_ar', 'mossberg', 'tac_sniper', 'barrett', 'rpg7', 'javelin', 'm202', 'uzi', 'draco', 'rpd', 'mg42', 'glitter', 'laser_pistol', 'laser_rifle', 'benelli', 'mark_v1', 'duley_boy', 'mp40', 'scorpion', 'p100', 'm16', 'phantom', 'scar_s', 'g6', 'm80', 'm10', 'bulldog', 'pulverizer', 's99', 'l87', 'spec_ops', 'a4', 'sound_blaster'];
+const WPN_ORDER = ['m9', 'deagle', 'rifle', 'ak47', 'spas', 'aa12', 'glock', 'python', 'mp5', 'type100', 'sig552', 'aug', 'high_power_ar', 'mossberg', 'tac_sniper', 'barrett', 'rpg7', 'javelin', 'm202', 'uzi', 'draco', 'rpd', 'mg42', 'glitter', 'laser_pistol', 'laser_rifle', 'benelli', 'mark_v1', 'duley_boy', 'mp40', 'scorpion', 'p100', 'm16', 'phantom', 'scar_s', 'g6', 'm80', 'm10', 'bulldog', 'pulverizer', 's99', 'l87', 'spec_ops', 'a4', 'sound_blaster', 'scar_h', 'm249', 'pkm'];
 // per-gun upgrades: [name, effect]
 const UPGRADES = {
   m9: [['LASER SIGHT', { laser: 1 }], ['EXTENDED MAG', { mag: 35 }], ['HOLLOW POINT', { dmg: 2 }]],
@@ -125,6 +129,9 @@ const UPGRADES = {
   spec_ops: [['PENETRATING ROUNDS', { pierce: 1 }], ['EXTENDED MAG', { mag: 10 }], ['FIRE RATE UP', { rate: 0.7 }]],
   a4: [['STRONGER MISSILE', { dmg: 1.8 }], ['BIGGER EXPLOSION', { splash: 1.5 }], ['FASTER RELOAD', { reload: 0.55 }]],
   sound_blaster: [['AMPLIFIER', { dmg: 1.8 }], ['BASS CELL', { mag: 28 }], ['WIDE WAVE', { range: 1.35 }]],
+  scar_h: [['EXTENDED MAG', { mag: 30 }], ['FOREGRIP', { recoil: 0.5, spread: 0.7 }], ['DOUBLE DAMAGE', { dmg: 2 }]],
+  m249: [['AMMO BOX', { mag: 220 }], ['BIPOD GRIP', { recoil: 0.5, spread: 0.7 }], ['FASTER FEED', { reload: 0.7 }]],
+  pkm: [['AMMO BELT', { mag: 160 }], ['BIPOD GRIP', { recoil: 0.5, spread: 0.7 }], ['DOUBLE DAMAGE', { dmg: 2 }]],
   laser_rifle: [['PENETRATING ROUNDS', { pierce: 1 }], ['EXTENDED CELL', { mag: 16 }], ['QUICK COOLING', { reload: 0.6 }]],
   m202: [['8-ROCKET VOLLEY', { mag: 8 }], ['BIGGER EXPLOSION', { splash: 1.6 }], ['SWITCH MODULE', { rate: 0.6 }]],
 };
@@ -134,7 +141,7 @@ const upgPrice = (id, i) => {
   const base = Math.max([60, 140, 300][i], Math.round((oldP || 80) * [0.8, 1.8, 3.6][i] / 5) * 5);
   return Math.round(base * [1.5, 1.8, 2.2][i] / 5) * 5;
 };
-const AMMO_CLASS = { m9: 'pistol', glock: 'pistol', deagle: 'pistol', python: 'pistol', mp5: 'smg', type100: 'smg', ak47: 'rifle', sig552: 'rifle', aug: 'rifle', rifle: 'rifle', high_power_ar: 'rifle', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'explosive', javelin: 'explosive', m202: 'explosive', uzi: 'smg', draco: 'smg', rpd: 'lmg', mg42: 'lmg', glitter: 'exp', laser_pistol: 'exp', laser_rifle: 'exp', benelli: 'pistol', mark_v1: 'pistol', duley_boy: 'pistol', mp40: 'smg', scorpion: 'smg', p100: 'smg', m16: 'rifle', phantom: 'rifle', scar_s: 'rifle', g6: 'rifle', m80: 'shotgun', m10: 'shotgun', bulldog: 'shotgun', pulverizer: 'shotgun', s99: 'sniper', l87: 'sniper', spec_ops: 'sniper', a4: 'explosive', sound_blaster: 'exp' };
+const AMMO_CLASS = { m9: 'pistol', glock: 'pistol', deagle: 'pistol', python: 'pistol', mp5: 'smg', type100: 'smg', ak47: 'rifle', sig552: 'rifle', aug: 'rifle', rifle: 'rifle', high_power_ar: 'rifle', mossberg: 'shotgun', spas: 'shotgun', aa12: 'shotgun', tac_sniper: 'sniper', barrett: 'sniper', rpg7: 'explosive', javelin: 'explosive', m202: 'explosive', uzi: 'smg', draco: 'smg', rpd: 'lmg', mg42: 'lmg', glitter: 'exp', laser_pistol: 'exp', laser_rifle: 'exp', scar_h: 'rifle', m249: 'lmg', pkm: 'lmg', benelli: 'pistol', mark_v1: 'pistol', duley_boy: 'pistol', mp40: 'smg', scorpion: 'smg', p100: 'smg', m16: 'rifle', phantom: 'rifle', scar_s: 'rifle', g6: 'rifle', m80: 'shotgun', m10: 'shotgun', bulldog: 'shotgun', pulverizer: 'shotgun', s99: 'sniper', l87: 'sniper', spec_ops: 'sniper', a4: 'explosive', sound_blaster: 'exp' };
 const CLASS_INFO = {
   pistol: { name: 'PISTOL', tag: 'PST', color: '#ffd24a' },
   smg: { name: 'SMG', tag: 'SMG', color: '#4fb8ff' },
@@ -157,7 +164,7 @@ const boostPrice = (k, t) => Math.round(BOOSTS[k].base * Math.pow(1.9, t) * [1.5
 const MAX_LEVEL = 12;
 const XP_AT = [0, 15, 40, 75, 120, 175, 240, 315, 400, 495, 600, 715]; // cumulative XP to reach level n+1
 const XP_VAL = { blue: 1, green: 1, red: 2, pink: 2, yellow: 2, purple: 4, white: 2, ink: 2 };
-const GUN_LV = { m9: 1, glock: 1, rifle: 1, deagle: 2, mp5: 2, python: 3, ak47: 3, mossberg: 3, type100: 4, sig552: 5, spas: 5, aug: 6, tac_sniper: 7, high_power_ar: 8, rpg7: 8, aa12: 9, javelin: 10, barrett: 11, m202: 12, uzi: 3, draco: 6, rpd: 7, mg42: 10, glitter: 8, laser_pistol: 9, laser_rifle: 11, benelli: 2, mark_v1: 4, duley_boy: 6, mp40: 2, scorpion: 4, p100: 5, m16: 4, phantom: 6, scar_s: 8, g6: 9, m80: 2, m10: 4, bulldog: 7, pulverizer: 10, s99: 6, l87: 7, spec_ops: 11, a4: 7, sound_blaster: 8 };
+const GUN_LV = { m9: 1, glock: 1, rifle: 1, deagle: 2, mp5: 2, python: 3, ak47: 3, mossberg: 3, type100: 4, sig552: 5, spas: 5, aug: 6, tac_sniper: 7, high_power_ar: 8, rpg7: 8, aa12: 9, javelin: 10, barrett: 11, m202: 12, uzi: 3, draco: 6, rpd: 7, mg42: 10, glitter: 8, laser_pistol: 9, laser_rifle: 11, scar_h: 10, m249: 11, pkm: 12, benelli: 2, mark_v1: 4, duley_boy: 6, mp40: 2, scorpion: 4, p100: 5, m16: 4, phantom: 6, scar_s: 8, g6: 9, m80: 2, m10: 4, bulldog: 7, pulverizer: 10, s99: 6, l87: 7, spec_ops: 11, a4: 7, sound_blaster: 8 };
 const gunLv = (id) => GUN_LV[id] || 1;
 const upgLv = (id, i) => Math.min(MAX_LEVEL, Math.max([2, 5, 8][i], gunLv(id) + [0, 1, 2][i]));
 const bt = (k) => (state.boost && state.boost[k]) || 0;
@@ -201,7 +208,12 @@ const COSTUMES = [
   { id: 'anko:classic', char: 'anko', name: 'CLASSIC', file: 'models/anko.glb', price: 0, c: '#a455ff' },
   { id: 'anko:noir', char: 'anko', name: 'NOIR', file: 'models/anko_noir.glb', price: 400, c: '#2a2a3a' },
   { id: 'anko:valentine', char: 'anko', name: 'VALENTINE', file: 'models/anko_valentine.glb', price: 400, c: '#d0283c' },
+  { id: 'loftie:classic', char: 'loftie', name: 'CLASSIC', file: 'models/loftie.glb', price: 0, c: '#3ee6c4' },
+  { id: 'loftie:santa', char: 'loftie', name: 'SANTA', file: 'models/loftie_santa.glb', price: 400, c: '#d0283c' },
+  { id: 'yumi:classic', char: 'yumi', name: 'CLASSIC', file: 'models/yumi.glb', price: 0, c: '#ff8fd0' },
+  { id: 'yumi:santa', char: 'yumi', name: 'SANTA', file: 'models/yumi_santa.glb', price: 400, c: '#d0283c' },
 ];
+const COST_CHARS = [...new Set(COSTUMES.map((c) => c.char))]; // any character with a costume entry gets the picker + shop listing
 const COST_BY_ID = Object.fromEntries(COSTUMES.map((c) => [c.id, c]));
 function loadCostumes() {
   const d = LS.get('tamakiCostumes', {}) || {};
@@ -214,7 +226,7 @@ const costData = loadCostumes();
 function saveCostumes() { LS.set('tamakiCostumes', costData); }
 const costOwned = (id) => !COST_BY_ID[id].price || costData.owned.includes(id);
 const costEquipped = (ch) => costData.equipped[ch] || COSTUMES.find((c) => c.char === ch && !c.price).id;
-CHAR_DEFS.anko.file = COST_BY_ID[costEquipped('anko')].file;
+for (const ch of COST_CHARS) CHAR_DEFS[ch].file = COST_BY_ID[costEquipped(ch)].file;
 const costPrep = {};
 let costBusy = false;
 
@@ -439,7 +451,21 @@ let STG = null; // Stage (club) scene controller
 
 const charCache = {}; // id -> {gltf, model, mixer, actions, hand, ready}
 const weaponMeshes = {};
-const slimeProto = {};
+const slimeProto = {}, reinProto = {};
+// Reindeer slime material: body is re-colored to the slime type's color (keeps lighting + texture shading); eyes, nose and highlights stay original
+function reindeerMat(mat, kind) {
+  const m = mat.clone(), tint = new THREE.Color((SLIME[kind] || SLIME.blue).color);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTint = { value: tint }; // per-material uniform, one shared shader program for every slime type
+    sh.fragmentShader = 'uniform vec3 uTint;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    { vec3 c0 = diffuseColor.rgb; float mx = max(c0.r, max(c0.g, c0.b)), mn = min(c0.r, min(c0.g, c0.b)); float sat = (mx - mn) / max(mx, 0.001); float lum = dot(c0, vec3(0.299, 0.587, 0.114));
+      float nose = step(c0.g, c0.r * 0.12) * step(c0.b, c0.r * 0.12) * step(0.4, c0.r);
+      float keep = max(1.0 - smoothstep(0.12, 0.34, sat), nose);
+      diffuseColor.rgb = mix(uTint * (0.4 + 1.25 * lum), c0, keep); }`);
+  };
+  m.customProgramCacheKey = () => 'reindeerTint';
+  return m;
+}
 const slimeSize = {};
 let player, weaponHold, curChar = null, curLoco = null;
 const enemies = [], bullets = [], eBullets = [], coins = [], sparks = [], drops = [];
@@ -455,6 +481,7 @@ function stripRoot(clip) {
 function addFloorGuard(ch, danceClip) {
   const bones = []; ch.model.traverse((o) => { if (o.isBone) bones.push(o); });
   const act = ch.actions[danceClip], base = ch.model.position.y, v = new THREE.Vector3();
+  const pad = (CHAR_DEFS[ch.id] && CHAR_DEFS[ch.id].pad) || 0; // per-model extra clearance (boots / armor that hang below the joints)
   const upd = ch.mixer.update.bind(ch.mixer);
   ch.floorLift = 0;
   ch.mixer.update = (dt) => {
@@ -468,7 +495,7 @@ function addFloorGuard(ch, danceClip) {
       let minY = 1e9;
       for (const b of bones) { b.getWorldPosition(v); if (v.y < minY) minY = v.y; }
       // joints sit ~4cm above the skin; keep every joint at least that high so the body is fully visible
-      target = Math.max(0, floor + 0.065 - minY);
+      target = Math.max(0, floor + 0.065 + pad - minY);
     }
     // snap up instantly (never show a sunken body), ease back down when the clip stops needing it
     if (target >= ch.floorLift) ch.floorLift = target; else { ch.floorLift += (target - ch.floorLift) * Math.min(1, 12 * dt); if (ch.floorLift < 0.002) ch.floorLift = 0; }
@@ -763,10 +790,11 @@ async function init() {
   const charIds = Object.keys(CHAR_DEFS);
   const wpnIds = WPN_ORDER;
   const slimeIds = SLIME_IDS;
-  const [cRes, wRes, sRes] = await Promise.all([
+  const [cRes, wRes, sRes, rdG] = await Promise.all([
     Promise.all(charIds.map((id) => loadP(CHAR_DEFS[id].file))),
     Promise.all(wpnIds.map((id) => loadP(WEAPON_DEFS[id].file))),
     Promise.all(slimeIds.map((id) => loadP(SLIME_FILES[id]))),
+    loadP('models/reindeer.glb').catch(() => null),
   ]);
   player = new THREE.Group(); scene.add(player);
   player.userData.shadow = blob(1.2);
@@ -791,11 +819,20 @@ async function init() {
     slimeSize[id] = { h: target, r: Math.max(es.x, es.z) * escale * 0.5 };
   });
   slimeProto.ink = slimeProto.blue; slimeSize.ink = slimeSize.blue;
+  if (rdG) { // Christmas map: one reindeer proto per slime type, sized to that type's slime so hitboxes / animation stay identical
+    const rb = new THREE.Box3().setFromObject(rdG.scene), rh = Math.max(rb.getSize(new THREE.Vector3()).y, 0.01);
+    for (const id of [...slimeIds, 'ink']) {
+      const p = rdG.scene.clone(true), k = slimeSize[id].h * 1.15 / rh;
+      p.scale.setScalar(k); p.position.y = -rb.min.y * k;
+      p.traverse((o) => { if (!o.isMesh || !o.material) return; o.material.emissive = new THREE.Color(0); o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; });
+      reinProto[id] = p;
+    }
+  }
   await loadMap(loadP, mapRoot, curMapId());
   applyMapEnv();
   setCharacter(state.char, true);
   weaponHold = weaponMeshes[state.equipped];
-  costPrep[costEquipped('anko')] = charCache.anko;
+  for (const ch of COST_CHARS) costPrep[costEquipped(ch)] = charCache[ch];
   renderThumbs(); renderSlimeIcon(); renderPortraits(); renderCostPick();
   state.phase = 'ready';
   $('startbtn').disabled = false; $('startbtn').textContent = 'START'; $('loading').textContent = '';
@@ -1330,7 +1367,7 @@ function purpleLeap(e, dt, dist) {
     const L = e.leap;
     if (L.stage === 0) {
       L.t -= dt;
-      const ps = slimeProto.purple.scale;
+      const ps = (e.proto || slimeProto.purple).scale;
       e.model.scale.set(ps.x * 1.25, ps.y * 0.6, ps.z * 1.25);
       setTele(L.tele, 1 - L.t / 0.7, now);
       if (L.t <= 0) { L.stage = 1; L.u = 0; L.sx = o.position.x; L.sz = o.position.z; }
@@ -2383,10 +2420,11 @@ function nextWave() {
 }
 function spawnEnemy(kind, at) {
   const def = SLIME[kind] || SLIME.blue;
-  const proto = slimeProto[kind] || slimeProto.blue;
+  const rp = activeMap === 'xmas' ? reinProto[kind] : null;
+  const proto = rp || slimeProto[kind] || slimeProto.blue;
   const obj = new THREE.Group();
   const m = proto.clone(true);
-  m.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); if (kind === 'ink') inkify(o.material); } });
+  m.traverse((o) => { if (o.isMesh && o.material) { o.material = rp ? reindeerMat(o.material, kind) : o.material.clone(); if (kind === 'ink' && !rp) inkify(o.material); } });
   obj.add(m);
   const p = at || spawnAroundPlayer(player.position.x, player.position.z, 14, 26, 0.65);
   const fly = def.fly || 0;
@@ -2397,17 +2435,17 @@ function spawnEnemy(kind, at) {
   const baseHp = def.hp(state.wave);
   const speed = def.spd + Math.random() * 0.4 + state.wave * def.spdW;
   const e = {
-    obj, model: m, kind, hp: baseHp, maxHp: baseHp, speed, tank: !!def.tank, fly,
+    obj, model: m, proto, kind, hp: baseHp, maxHp: baseHp, speed, tank: !!def.tank, fly,
     phase: Math.random() * 6, hitT: 0, r: slimeSize[kind].r * sc, h: slimeSize[kind].h,
     shadow: blob(def.shadow * sc), dying: 0, atkCd: 0.5 + Math.random(),
     falling: !!(at && at.falling), vy: at && at.falling ? 0 : 0,
     yaw: null, rush: 0,
   };
   if (kind === 'yellow') {
-    const cargo = slimeProto.blue.clone(true);
+    const cargo = (rp ? reinProto.blue : slimeProto.blue).clone(true);
     cargo.scale.setScalar(0.55);
     cargo.position.set(0, -0.28, 0);
-    cargo.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.frustumCulled = false; } });
+    cargo.traverse((o) => { if (o.isMesh && o.material) { o.material = rp ? reindeerMat(o.material, 'blue') : o.material.clone(); o.frustumCulled = false; } });
     obj.add(cargo);
     e.carrying = true; e.cargo = cargo; e.dropIn = 1.6 + Math.random() * 1.2;
   }
@@ -2521,10 +2559,10 @@ let skinGun = null;  // gun being dressed in the SKINS tab
 const SHOP_TABS = {
   pistols: ['m9', 'glock', 'deagle', 'python', 'benelli', 'mark_v1', 'duley_boy'],
   smgs: ['mp5', 'type100', 'uzi', 'draco', 'mp40', 'scorpion', 'p100'],
-  rifles: ['ak47', 'sig552', 'aug', 'rifle', 'high_power_ar', 'm16', 'phantom', 'scar_s', 'g6'],
+  rifles: ['ak47', 'sig552', 'aug', 'rifle', 'high_power_ar', 'm16', 'phantom', 'scar_s', 'g6', 'scar_h'],
   shotguns: ['mossberg', 'spas', 'aa12', 'm80', 'm10', 'bulldog', 'pulverizer'],
   snipers: ['tac_sniper', 'barrett', 's99', 'l87', 'spec_ops'],
-  lmgs: ['rpd', 'mg42'],
+  lmgs: ['rpd', 'mg42', 'm249', 'pkm'],
   experimental: ['glitter', 'laser_pistol', 'laser_rifle', 'sound_blaster'],
   launchers: ['rpg7', 'javelin', 'm202', 'a4'],
   player: [], shields: [],
@@ -3267,17 +3305,17 @@ function update(dt) {
     const dx = player.position.x - o.position.x, dz = player.position.z - o.position.z, dist = Math.hypot(dx, dz) || 0.001;
     e.phase += dt * e.speed * (e.fly ? 4.4 : 3.2);
     const hop = Math.abs(Math.sin(e.phase));
-    const ps = slimeProto[e.kind].scale;
+    const sp = e.proto || slimeProto[e.kind], ps = sp.scale;
     if (e.falling) {
       e.vy = (e.vy || 0) - 18 * dt;
       o.position.y += e.vy * dt;
       if (o.position.y <= 0) { o.position.y = 0; e.falling = false; e.vy = 0; e.fly = 0; }
     } else if (e.fly) {
       o.position.y = e.fly + Math.sin(e.phase) * 0.28;
-      e.model.position.y = slimeProto[e.kind].position.y;
+      e.model.position.y = sp.position.y;
       e.model.scale.set(ps.x * (1 + hop * 0.05), ps.y, ps.z * (1 + hop * 0.05));
     } else {
-      e.model.position.y = slimeProto[e.kind].position.y + hop * (e.tank ? 0.16 : 0.42);
+      e.model.position.y = sp.position.y + hop * (e.tank ? 0.16 : 0.42);
       e.model.scale.set(ps.x * (1 + (1 - hop) * 0.16), ps.y * (0.84 + hop * 0.22), ps.z * (1 + (1 - hop) * 0.16));
     }
     let move = 0;
