@@ -179,7 +179,19 @@ const SHIELD_STEPS = [
   { name: 'KNOCKBACK SHIELD II', kind: 'Knockback', max: 120, price: 610, color: 0xff3344, css: '#ff3344', push: { every: 1.8, r: 3.4, f: 10, dmg: 1 } },
   { name: 'FLAME AURA SHIELD I', kind: 'Flame Aura', max: 140, price: 1000, color: 0xffa020, css: '#ffa020', push: { every: 1.8, r: 3.4, f: 10, dmg: 1 }, burn: { r: 3.0, dps: 2 } },
   { name: 'FLAME AURA SHIELD II', kind: 'Flame Aura', max: 170, price: 1585, color: 0xffa020, css: '#ffa020', push: { every: 1.4, r: 3.8, f: 12, dmg: 2 }, burn: { r: 3.8, dps: 4 } },
+  // p30: SPIKE SHIELD continues the line — more shield, keeps the aura, and every hit taken fires spikes at nearby slimes
+  { name: 'SPIKE SHIELD', kind: 'Spike', max: 210, price: 2400, color: 0xc9d3df, css: '#c9d3df', push: { every: 1.4, r: 3.8, f: 12, dmg: 2 }, burn: { r: 3.8, dps: 4 }, spikes: { n: 12, r: 7.5, spd: 19, cd: 0.3 } },
 ];
+// p30: run-only between-waves upgrades (coins)
+const RUN_UPG = {
+  mshield: { name: 'MOUNT SHIELD', tiers: [{ max: 60, price: 300 }, { max: 100, price: 650 }, { max: 150, price: 1200 }] },
+  xp: { name: 'XP BOOST', tiers: [{ mult: 1.25, price: 150 }, { mult: 1.5, price: 350 }, { mult: 2, price: 800 }] },
+  pet: { name: 'PET TRAINING', tiers: [{ range: 12, spd: 1.3, price: 120 }, { range: 15, spd: 1.6, price: 280 }, { range: 18, spd: 2.0, price: 600 }] },
+};
+const runT = (k) => (state.run && state.run[k]) || 0;
+const xpOrbVal = () => (runT('xp') ? RUN_UPG.xp.tiers[runT('xp') - 1].mult : 1);
+const petUpg = () => (runT('pet') ? RUN_UPG.pet.tiers[runT('pet') - 1] : null);
+const mountShieldMax = () => (runT('mshield') ? RUN_UPG.mshield.tiers[runT('mshield') - 1].max : 0);
 const SKINS = {
   none: { name: 'DEFAULT', css: 'linear-gradient(135deg,#777,#333)' },
   matteblack: { name: 'MATTE BLACK', css: 'linear-gradient(135deg,#3a3a3a,#0a0a0a)' },
@@ -451,7 +463,7 @@ const state = {
   best: +(localStorage.getItem('tamakiBest') || 0),
   shots: 0, kills: 0, coins: 0, char: resolveChar(Q.get('char') || 'anko'),
   slots: ['m9'], equipped: 'm9', ammo: {}, upg: {}, shopT: 0, pending: null, shield: 0, shieldMax: 0, hitT: 99, emoting: false,
-  boost: {}, shStep: -1, waveBonus: 0,
+  boost: {}, shStep: -1, waveBonus: 0, run: { mshield: 0, xp: 0, pet: 0 }, mShield: 0,
   charmT: 0, charmFrom: null, charmImmune: 0, sleepT: 0, statusImmune: 0,
   mode: (Q.has('spectate') || Q.has('arena') || Q.get('mode') === 'arena') ? 'arena' : (Q.get('mode') === 'volley' || Q.has('volley')) ? 'volley' : 'wave',
   spectate: Q.has('spectate'), downT: 0, arenaT: 0,
@@ -1932,7 +1944,7 @@ const orbHaloMat = new THREE.ShaderMaterial({ uniforms: orbU, toneMapped: false,
   fragmentShader: 'uniform float uT;varying vec3 vP;varying vec3 vN;varying vec3 vV;' + ORB_HSV + 'void main(){float r=1.0-abs(dot(normalize(vN),normalize(vV)));float h=fract(uT*0.6+atan(vP.y,vP.x)/6.2832);float a=pow(r,1.6)*(0.85+0.15*sin(uT*7.0));gl_FragColor=vec4(hsv(h,0.85,1.0)*a,1.0);}' });
 function spawnOrbs(pos, n) {
   for (let i = 0; i < n; i++) {
-    if (orbs.length >= 120) { gainXp(1); continue; }
+    if (orbs.length >= 120) { gainXp(xpOrbVal()); continue; }
     const m = new THREE.Mesh(orbGeo, orbMat);
     m.add(new THREE.Mesh(orbHaloGeo, orbHaloMat));
     m.position.set(pos.x + (Math.random() - 0.5) * 0.6, 0.7, pos.z + (Math.random() - 0.5) * 0.6);
@@ -2105,7 +2117,7 @@ function setPet(id) {
   if (id !== 'none' && PET_BY_ID[id]) { pet.mesh = createPetMesh(id); pet.mesh.visible = false; scene.add(pet.mesh); }
 }
 function petPick() {
-  const px = player.position.x, pz = player.position.z; let best = null, bd = 81;
+  const px = player.position.x, pz = player.position.z; let best = null, bd = petUpg() ? petUpg().range ** 2 : 81;
   for (const [arr, kind] of [[coins, 'c'], [diamonds, 'd'], [orbs, 'o']]) for (const it of arr) {
     const m = it.mesh.position, d = (m.x - px) * (m.x - px) + (m.z - pz) * (m.z - pz) + (kind === 'd' ? -9 : 0);
     if (d < bd) { bd = d; best = { arr, it, kind }; }
@@ -2126,19 +2138,19 @@ function tickPet(dt) {
     if (pet.tgt && pet.tgt.arr.indexOf(pet.tgt.it) < 0) pet.tgt = null;
     if (!pet.tgt && (pet.scanT -= dt) <= 0) { pet.scanT = 0.2; pet.tgt = petPick(); }
     if (pet.tgt) {
-      const it = pet.tgt.it, ip = it.mesh.position; tx = ip.x; tz = ip.z; ty = Math.max(0.6, ip.y + 0.15); k = 11;
+      const it = pet.tgt.it, ip = it.mesh.position; tx = ip.x; tz = ip.z; ty = Math.max(0.6, ip.y + 0.15); k = 11 * (petUpg() ? 1 + (petUpg().spd - 1) * 0.6 : 1);
       if (Math.hypot(m.position.x - tx, m.position.z - tz) < 0.55 && Math.abs(m.position.y - ty) < 0.7) {
         const { arr, kind } = pet.tgt, i = arr.indexOf(it); pet.tgt = null;
         if (i >= 0) {
           scene.remove(it.mesh); arr.splice(i, 1);
           if (kind === 'c') { state.coins += it.val || 1; if (state.coins >= 1000) ach('rich'); updateHud(); AU.chime('coin'); }
-          else if (kind === 'o') gainXp(1);
+          else if (kind === 'o') gainXp(xpOrbVal());
           else { addDiamonds(1); AU.chime(); toast(`<span style="color:#4deaff">${DIA_SVG}</span> +1 DIAMOND`); }
         }
       }
     }
   }
-  const dx = tx - m.position.x, dy = ty - m.position.y, dz = tz - m.position.z, f = Math.min(1, dt * k), L = Math.hypot(dx, dy, dz) * f, cap = 15 * dt, sc = L > cap ? cap / L : 1;
+  const dx = tx - m.position.x, dy = ty - m.position.y, dz = tz - m.position.z, f = Math.min(1, dt * k), L = Math.hypot(dx, dy, dz) * f, cap = 15 * (petUpg() ? petUpg().spd : 1) * dt, sc = L > cap ? cap / L : 1;
   m.position.x += dx * f * sc; m.position.y += dy * f * sc; m.position.z += dz * f * sc;
   const face = pet.tgt ? Math.atan2(dx, dz) : yaw;
   m.rotation.y = angLerp(m.rotation.y, face, Math.min(1, dt * 8));
@@ -2420,17 +2432,18 @@ function mountUi(force) {
     st.textContent = '#mountbtn{position:fixed;left:calc(34px + var(--sl,0px));bottom:calc(198px + var(--sb,0px));min-width:64px;padding:7px 11px;border-radius:14px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.7);color:#fff;font-weight:900;font-size:12px;letter-spacing:.04em;display:flex;align-items:center;gap:5px;pointer-events:auto;touch-action:none;z-index:6;-webkit-user-select:none;user-select:none}'
       + '#mountbtn .mi{width:18px;height:18px}#mountbtn.on{background:rgba(255,190,80,.55);border-color:#ffe08a}#mountbtn.off{opacity:.45}'
       + '#mtrow{display:flex;align-items:center;gap:5px;margin-top:3px}#mtrow .mi{width:14px;height:14px;color:#ffd36a;flex:none}#mtbar{position:relative;flex:1;height:8px;border-radius:5px;background:rgba(0,0,0,.55);border:1.5px solid rgba(255,255,255,.85);overflow:hidden}#mtfill{position:absolute;inset:0;width:100%;background:linear-gradient(90deg,#ffb13d,#ffe14a);transition:width .15s}#mttxt{font-size:9px;font-weight:900;min-width:44px;text-align:right}#mtrow.down #mtfill{background:#777}#mtrow.down #mttxt{color:#ff8a8a}'
+      + '#mtsbar{position:relative;flex:1;height:8px;border-radius:5px;background:rgba(0,0,0,.55);border:1.5px solid rgba(200,235,255,.9);overflow:hidden}#mtsfill{position:absolute;inset:0;width:100%;background:linear-gradient(90deg,#3fb4ff,#9fe6ff);transition:width .15s}'
       + 'body.inmenu #mountbtn{display:none!important}';
     document.head.appendChild(st);
     const b = document.createElement('div'); b.id = 'mountbtn'; b.className = 'hidden'; document.body.appendChild(b);
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); toggleMount(); });
-    const row = document.createElement('div'); row.id = 'mtrow'; row.className = 'hidden'; row.innerHTML = HORSE_SVG + '<div id="mtbar"><div id="mtfill"></div></div><span id="mttxt"></span>';
+    const row = document.createElement('div'); row.id = 'mtrow'; row.className = 'hidden'; row.innerHTML = HORSE_SVG + '<div id="mtbar"><div id="mtfill"></div></div><span id="mttxt"></span><div id="mtsbar" class="hidden"><div id="mtsfill"></div></div>';
     const col = $('hpcol'); if (col) col.appendChild(row);
-    _mtUi = { b, row, fill: row.querySelector('#mtfill'), txt: row.querySelector('#mttxt'), key: '' };
+    _mtUi = { b, row, fill: row.querySelector('#mtfill'), txt: row.querySelector('#mttxt'), sbar: row.querySelector('#mtsbar'), sfill: row.querySelector('#mtsfill'), key: '' };
   }
   const def = MT.equipped(), show = !!def && isWaveMode() && (state.phase === 'play' || state.phase === 'pause' || state.phase === 'shop');
   const on = MT.mounted(), down = MT.down(), hp = Math.ceil(MT.hp()), mx = MT.maxHp();
-  const busy = rideActive(), key = [show, on, down, hp, mx, state.phase, busy].join('|');
+  const busy = rideActive(), msx = mountShieldMax(), ms = Math.ceil(state.mShield || 0), key = [show, on, down, hp, mx, state.phase, busy, msx, ms].join('|');
   if (!force && key === _mtUi.key) return; _mtUi.key = key;
   _mtUi.b.classList.toggle('hidden', !show || state.phase !== 'play'); _mtUi.row.classList.toggle('hidden', !show);
   if (!show) return;
@@ -2439,6 +2452,8 @@ function mountUi(force) {
   _mtUi.row.classList.toggle('down', down);
   _mtUi.fill.style.width = (100 * Math.max(0, hp) / Math.max(1, mx)).toFixed(1) + '%';
   _mtUi.txt.textContent = down ? 'DOWN' : `${hp}/${mx}`;
+  _mtUi.sbar.classList.toggle('hidden', !(msx > 0));
+  if (msx > 0) _mtUi.sfill.style.width = (down ? 0 : 100 * Math.max(0, Math.min(ms, msx)) / msx).toFixed(1) + '%';
 }
 function equipTrail(id) { if (!trailData.owned.includes(id) || !TRAIL_BY_ID[id]) return; trailData.equipped = id; saveTrails(trailData); trailSys.setTrail(id); renderTrailPick(); renderTrailShop(); }
 function renderTrailPick() {
@@ -2590,9 +2605,9 @@ function startGame() {
   for (const b of eBullets) killSpit(b); eBullets.length = 0;
   clearInkSplat();
   for (const c of coins) scene.remove(c.mesh); coins.length = 0;
-  clearOrbs(); clearPowers(); state.xp = Q.has('lv') ? XP_AT[Math.max(0, Math.min(MAX_LEVEL, +Q.get('lv')) - 1)] : 0; state.level = Q.has('lv') ? Math.max(1, Math.min(MAX_LEVEL, +Q.get('lv'))) : 1;
+  clearOrbs(); clearSpikes(); clearPowers(); state.xp = Q.has('lv') ? XP_AT[Math.max(0, Math.min(MAX_LEVEL, +Q.get('lv')) - 1)] : 0; state.level = Q.has('lv') ? Math.max(1, Math.min(MAX_LEVEL, +Q.get('lv'))) : 1;
   clearDrops();
-  state.boost = {}; state.shStep = -1; state.maxHp = 100;
+  state.boost = {}; state.shStep = -1; state.maxHp = 100; state.run = { mshield: 0, xp: 0, pet: 0 }; state.mShield = 0; // p30 run-only upgrades reset every run
   state.score = 0; state.wave = 0; state.hp = state.maxHp; state.shots = 0; state.kills = 0;
   state.coins = Q.has('coins') ? +Q.get('coins') : 0;
   state.upg = {}; state.slots = ['m9']; state.equipped = 'm9'; state.pending = null; state.shield = 0; state.shieldMax = 0; state.hitT = 99; state.emoting = false;
@@ -2689,12 +2704,58 @@ function ensureBeretta() {
   equipWeapon('m9');
   maybeEmergencyAmmo();
 }
+// ---------- p30: Spike Shield spikes + mount shield ----------
+let mShieldHitT = 99, spikeCd = 0;
+const spikes = [];
+let spikeGeo = null, spikeMat = null;
+function fireSpikes() {
+  const st = SHIELD_STEPS[state.shStep]; if (!st || !st.spikes || spikeCd > 0) return;
+  spikeCd = st.spikes.cd;
+  if (!spikeGeo) { spikeGeo = new THREE.ConeGeometry(0.07, 0.5, 5); spikeGeo.rotateX(Math.PI / 2); spikeMat = new THREE.MeshStandardMaterial({ color: 0xe8eef5, metalness: 0.7, roughness: 0.3, emissive: 0x556677, emissiveIntensity: 0.4 }); }
+  const n = st.spikes.n, ox = player.position.x, oz = player.position.z, oy = player.position.y + (MT.mounted() ? 1.3 : 0.8);
+  const near = enemies.filter((e) => !e.dying && Math.hypot(e.obj.position.x - ox, e.obj.position.z - oz) < st.spikes.r + 1.5).sort((a, b) => Math.hypot(a.obj.position.x - ox, a.obj.position.z - oz) - Math.hypot(b.obj.position.x - ox, b.obj.position.z - oz));
+  for (let i = 0; i < n; i++) {
+    const tgt = near.length ? near[i % Math.min(near.length, 6)] : null;
+    const ang = tgt ? Math.atan2(tgt.obj.position.x - ox, tgt.obj.position.z - oz) + (Math.random() - 0.5) * 0.12 : (i / n) * Math.PI * 2;
+    let m = spikes.find((s) => !s.on);
+    if (!m) { m = { mesh: new THREE.Mesh(spikeGeo, spikeMat), on: false }; scene.add(m.mesh); spikes.push(m); }
+    m.on = true; m.life = st.spikes.r / st.spikes.spd + 0.05; m.hit = new Set(); m.dmg = 3 + state.wave * 0.25;
+    m.vx = Math.sin(ang) * st.spikes.spd; m.vz = Math.cos(ang) * st.spikes.spd;
+    m.mesh.visible = true; m.mesh.position.set(ox, oy, oz); m.mesh.rotation.set(0, ang, 0);
+  }
+  try { AU.pop(); } catch (e) {}
+}
+function tickSpikes(dt) {
+  spikeCd -= dt;
+  for (const s of spikes) {
+    if (!s.on) continue;
+    s.life -= dt; s.mesh.position.x += s.vx * dt; s.mesh.position.z += s.vz * dt;
+    for (const e of enemies) {
+      if (e.dying || s.hit.has(e)) continue;
+      if (Math.hypot(e.obj.position.x - s.mesh.position.x, e.obj.position.z - s.mesh.position.z) < (e.r || 0.5) + 0.25 && Math.abs((e.obj.position.y || 0) - player.position.y) < 3) {
+        s.hit.add(e); damageEnemy(e, s.dmg, null);
+        e.kv = { x: s.vx * 0.12, z: s.vz * 0.12 };
+      }
+    }
+    if (s.life <= 0) { s.on = false; s.mesh.visible = false; }
+  }
+}
+function clearSpikes() { for (const s of spikes) { s.on = false; s.mesh.visible = false; } }
+function tickMountShield(dt) {
+  const mx = mountShieldMax();
+  if (mx <= 0 || !MT.mounted() || MT.down()) return;
+  if (state.mShield > mx) state.mShield = mx;
+  mShieldHitT += dt;
+  if (mShieldHitT >= 4 && state.mShield < mx) state.mShield = Math.min(mx, state.mShield + 22 * dt);
+}
 function hurt(amt, opts = {}) {
   if (state.phase !== 'play' || state.downT > 0) return;
   state.hitT = 0;
   if (state.mode !== 'arena') amt *= 1 - 0.06 * bt('red');
-  if (MT.mounted() && !opts.soft && amt > 0) { // the mount's HP bar takes the hit first
-    const r = MT.absorb(amt);
+  if (amt > 0 && !opts.soft) fireSpikes(); // p30: Spike Shield answers every hit taken
+  if (MT.mounted() && !opts.soft && amt > 0) { // the mount's shield, then its HP bar, takes the hit first
+    if (state.mShield > 0) { const ab = Math.min(state.mShield, amt); state.mShield -= ab; amt -= ab; mShieldHitT = 0; }
+    const r = amt > 0 ? MT.absorb(amt) : 0;
     if (!opts.soft) { $('flash').style.opacity = 0.6; setTimeout(() => ($('flash').style.opacity = 0), 100); }
     if (r < 0) { toast(`${HORSE_SVG} ${MT.equipped().name} IS DOWN · back next wave`); try { AU.explosion(0.35); } catch (e) {} burst(tmpV2.set(player.position.x, 0.8, player.position.z), 0xffd36a, 12, 4); }
     mountUi(true);
@@ -2767,7 +2828,7 @@ function nextWave() {
     equipWeapon('m9');
   }
   state.wave++;
-  MT.newWave(); mountUi(true); // mounts return at full HP every wave
+  MT.newWave(); state.mShield = mountShieldMax(); mountUi(true); // mounts return at full HP every wave
   const plan = wavePlan(state.wave);
   for (const w of [5, 10, 15, 20]) if (state.wave >= w) ach('wave' + w);
   spawnQueue = [];
@@ -3061,15 +3122,17 @@ function renderPlayerTab(row) {
       `<button class="boost" data-boost="${k}" ${maxed || state.coins < pr ? 'disabled' : ''}>${maxed ? 'MAXED' : 'TIER ' + (t + 1) + '  ' + pr}</button>`;
     row.appendChild(c);
   }
+  row.appendChild(runUpgCard('xp')); row.appendChild(runUpgCard('pet'));
   row.querySelectorAll('[data-hp]').forEach((b) => b.addEventListener('click', shopHealth));
   row.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('click', () => shopBoost(b.dataset.boost)));
+  bindRunUpg(row);
 }
 function renderShieldTab(row) {
   SHIELD_STEPS.forEach((st, i) => {
     const has = state.shStep >= i, next = state.shStep + 1 === i;
     const c = document.createElement('div'); c.className = 'card wide shcard' + (has ? ' owned' : '') + (!has && !next ? ' locked' : '');
     c.style.setProperty('--shc', st.css);
-    const fx = st.burn ? 'Absorbs ' + st.max + ' dmg · pushes slimes back · burns slimes near you' : st.push ? 'Absorbs ' + st.max + ' dmg · auto-pushes nearby slimes back' + (st.push.dmg ? ' harder & more often' : '') : 'Absorbs ' + st.max + ' damage · recharges after 4s';
+    const fx = st.spikes ? 'Absorbs ' + st.max + ' dmg · keeps the flame aura · every hit taken fires ' + st.spikes.n + ' spikes at nearby slimes' : st.burn ? 'Absorbs ' + st.max + ' dmg · pushes slimes back · burns slimes near you' : st.push ? 'Absorbs ' + st.max + ' dmg · auto-pushes nearby slimes back' + (st.push.dmg ? ' harder & more often' : '') : 'Absorbs ' + st.max + ' damage · recharges after 4s';
     c.innerHTML = `<b><span class="dot"></span>${st.name}</b><div class="meta">STEP ${i + 1} / ${SHIELD_STEPS.length}<br>${fx}</div>` +
       `<button class="util" data-shstep="${i}" ${!next || state.coins < st.price ? 'disabled' : ''}>${has ? (state.shStep === i ? '✓ ACTIVE' : '✓ DONE') : next ? 'UPGRADE  ' + st.price : LOCK_SVG + ' LOCKED'}</button>`;
     row.appendChild(c);
@@ -3078,8 +3141,39 @@ function renderShieldTab(row) {
   const rc = document.createElement('div'); rc.className = 'card wide';
   rc.innerHTML = `<b>SHIELD REFILL</b><div class="meta">${state.shieldMax ? Math.ceil(state.shield) + ' / ' + state.shieldMax : 'Buy a shield first'}</div><button class="util" data-sh="refill" ${state.shieldMax && state.shield < state.shieldMax && state.coins >= rp ? '' : 'disabled'}>REFILL  ${rp}</button>`;
   row.appendChild(rc);
+  row.appendChild(runUpgCard('mshield'));
   row.querySelectorAll('[data-shstep]').forEach((b) => b.addEventListener('click', () => shopShield(+b.dataset.shstep)));
   row.querySelectorAll('[data-sh]').forEach((b) => b.addEventListener('click', () => shopShield('refill')));
+  bindRunUpg(row);
+}
+const RUN_ICON = {
+  mshield: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" fill="#7fd0ff" stroke="#eaf7ff" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 19l1.3-5C6.6 13 6.4 12 6.8 11 7.4 9.6 9 9 10.6 9.2L12.3 7.6l.7 1.6 2.6 1.6c.6.4 1 1.1 1 1.8 0 .5-.4.8-.9.7l-1.7-.4-.4 1.9L14.6 19M9.4 19l.4-3.2" fill="none" stroke="#123a5a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  xp: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.7 6.2 6.3.6-4.8 4.4 1.4 6.3L12 16.7 6.4 20l1.4-6.3L3 9.3l6.3-.6z" fill="#c58bff" stroke="#f2e2ff" stroke-width="1.1" stroke-linejoin="round"/></svg>',
+  pet: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14.5" r="4.2" fill="#ffb3d9" stroke="#fff" stroke-width="1.1"/><circle cx="6.3" cy="9" r="2" fill="#ffb3d9" stroke="#fff" stroke-width="1"/><circle cx="17.7" cy="9" r="2" fill="#ffb3d9" stroke="#fff" stroke-width="1"/><circle cx="9.6" cy="5.6" r="1.7" fill="#ffb3d9" stroke="#fff" stroke-width="1"/><circle cx="14.4" cy="5.6" r="1.7" fill="#ffb3d9" stroke="#fff" stroke-width="1"/></svg>',
+};
+function runUpgDesc(k, t) {
+  if (k === 'mshield') return t ? `Mount shield ${RUN_UPG.mshield.tiers[t - 1].max} · recharges after 4s` : 'A shield bar for your mount';
+  if (k === 'xp') return t ? `Each XP orb worth ×${RUN_UPG.xp.tiers[t - 1].mult}` : 'Raises the value of XP orbs';
+  return t ? `Pet range ${RUN_UPG.pet.tiers[t - 1].range} · pickup speed ×${RUN_UPG.pet.tiers[t - 1].spd}` : 'Pet picks up from farther away and faster';
+}
+function runUpgCard(k) {
+  const U = RUN_UPG[k], t = runT(k), maxed = t >= U.tiers.length, nx = maxed ? null : U.tiers[t];
+  const c = document.createElement('div'); c.className = 'card wide' + (t ? ' owned' : '');
+  let hint = '';
+  if (k === 'mshield' && !MT.equipped()) hint = '<br><span class="runhint">' + HORSE_SVG + ' No mount equipped · buy one in the Shop › MOUNTS</span>';
+  if (k === 'pet' && pet.id === 'none') hint = '<br><span class="runhint">' + RUN_ICON.pet + ' No pet equipped · equip one in Character Select</span>';
+  c.innerHTML = `<b>${RUN_ICON[k]} ${U.name}</b><div class="pips">${U.tiers.map((_, i) => `<i class="${i < t ? 'on' : ''}"></i>`).join('')}<span>TIER ${t}/${U.tiers.length}</span></div>` +
+    `<div class="meta">Now: ${t ? runUpgDesc(k, t) : 'none'}${maxed ? '' : '<br>Next: ' + runUpgDesc(k, t + 1)}${hint}</div>` +
+    `<button class="boost" data-run="${k}" ${maxed || state.coins < nx.price ? 'disabled' : ''}>${maxed ? 'MAXED' : 'TIER ' + (t + 1) + '  ' + nx.price}</button>`;
+  return c;
+}
+function bindRunUpg(row) { row.querySelectorAll('[data-run]').forEach((b) => b.addEventListener('click', () => shopRunUpg(b.dataset.run))); }
+function shopRunUpg(k) {
+  const U = RUN_UPG[k], t = runT(k); if (!U || t >= U.tiers.length) return;
+  const pr = U.tiers[t].price; if (state.coins < pr) return;
+  state.coins -= pr; if (!state.run) state.run = { mshield: 0, xp: 0, pet: 0 }; state.run[k] = t + 1;
+  if (k === 'mshield') { state.mShield = Math.max(state.mShield || 0, U.tiers[t].max); mShieldHitT = 99; }
+  AU.chime(); renderShop(); updateHud(); mountUi(true);
 }
 function equipSkin(id, k) {
   if (!WEAPON_DEFS[id] || !SKINS[k] || !skinUnlocked(id, k)) return;
@@ -3109,7 +3203,7 @@ function shopShield(kind) {
     const i = +kind, st = SHIELD_STEPS[i];
     if (!st || i !== state.shStep + 1 || state.coins < st.price) return;
     state.coins -= st.price; state.shStep = i; state.shieldMax = st.max; state.shield = st.max;
-    ach('shield1'); if (st.push) ach('knock'); if (i === SHIELD_STEPS.length - 1) ach('flame');
+    ach('shield1'); if (st.push) ach('knock'); if (i === 5) ach('flame');
   }
   AU.chime();
   renderShop(); updateHud();
@@ -3384,6 +3478,7 @@ function update(dt) {
     if (playing && dd < 0.9 && pickupDrop(d)) { scene.remove(d.mesh); scene.remove(d.glow); drops.splice(i, 1); continue; }
     if (d.life <= 0) { scene.remove(d.mesh); scene.remove(d.glow); drops.splice(i, 1); }
   }
+  if (playing && state.mode === 'wave') { tickSpikes(dt); tickMountShield(dt); }
   if (bubble) {
     const on = state.shield > 0 && state.phase !== 'ready' && state.phase !== 'dead';
     bubble.visible = on;
@@ -3895,7 +3990,7 @@ function update(dt) {
       o.mesh.position.y += (0.8 - o.mesh.position.y) * 8 * dt;
       o.v.set(0, 0, 0);
     }
-    if (playing && dist < 0.7) { scene.remove(o.mesh); orbs.splice(i, 1); gainXp(1); }
+    if (playing && dist < 0.7) { scene.remove(o.mesh); orbs.splice(i, 1); gainXp(xpOrbVal()); }
     else if (o.life <= 0) { scene.remove(o.mesh); orbs.splice(i, 1); }
   }
 
