@@ -2578,6 +2578,8 @@ function playControls(on) {
 }
 
 function startGame() {
+  if (state.mode !== 'arena') { $('restart').textContent = 'RETRY'; $('overmenu').textContent = 'MAIN MENU'; }
+  podClear(); podS.pending = null;
   startViewOffset(false); if (curChar) curChar.model.rotation.y = 0;
   if (state.mode === 'volley' && VB) {
     clearArena(true);
@@ -5335,7 +5337,7 @@ function kcUi() {
     + '#podium3 .p1 .blk{height:44px;background:linear-gradient(#ffe27a,#f0a51c)}#podium3 .p2 .blk{height:32px;background:linear-gradient(#eef2fa,#aab4c8)}#podium3 .p3 .blk{height:24px;background:linear-gradient(#e8a36a,#b06a34)}'
     + '#podium3 .pd .pn{font-weight:800;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:2px}'
     + '#podium3 .pd.me .pn{color:#fff27a}#over.ao #overboard #podium3 + .ar.hd{margin-top:2px}'
-    + '#over.ao{background:rgba(8,12,20,.72)}';
+    + '#over.ao{background:rgba(8,12,20,.72)}#over.podlive{background:transparent!important}#podium3 .pd img{visibility:hidden}';
   document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'killcam';
   el.innerHTML = '<div class="kc-top"></div><div class="kc-bot"></div><div class="kc-lbl">FINAL KILL</div><div class="kc-sub"></div><button class="kc-skip">SKIP</button>';
@@ -5370,6 +5372,7 @@ function kcFinish() {
   for (const b of bullets) b.mesh.visible = true;
   if (kc.tr) for (const m of kc.tr) m.visible = false;
   $('over').classList.remove('hidden');
+  if (podS.pending) { podStage(podS.pending); podS.pending = null; }
 }
 const _kcq = new THREE.Quaternion(), _kcv = new THREE.Vector3();
 function kcFrame(dt) {
@@ -5554,6 +5557,75 @@ function standings() {
 }
 let arenaSimulating = false;
 
+// p38b: podium shows the real character models (idle / dance), drawn by the normal scene render
+const podS = { on: false, items: [], hid: [], bg: null, rows: null, pending: null };
+function podModel(f) {
+  const src = f.isPlayer ? curChar : f.char;
+  if (!src || !src.model) return null;
+  const g = SkeletonUtils.clone(src.model);
+  g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = true;
+  g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  const mx = new THREE.AnimationMixer(g), acts = {};
+  for (const c of src.gltf.animations) acts[c.name] = mx.clipAction(c);
+  return { g, mx, acts, id: f.charId };
+}
+function podStage(rows) {
+  podClear();
+  const top = rows.slice(0, 3);
+  for (const o of scene.children) if (o.visible && !o.isLight) { podS.hid.push(o); o.visible = false; }
+  if (!podS.bg) { podS.bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x0a0e1a, depthWrite: false, depthTest: false, fog: false })); podS.bg.renderOrder = -1000; podS.bg.frustumCulled = false; }
+  scene.add(podS.bg); podS.bg.visible = true;
+  top.forEach((f, i) => {
+    const m = podModel(f); if (!m) return;
+    const dance = CHAR_DEFS[f.charId] && CHAR_DEFS[f.charId].dance;
+    const a = (i === 0 && dance && m.acts[dance]) ? m.acts[dance] : (m.acts.Idle_9 || Object.values(m.acts)[0]);
+    if (a) { a.reset().play(); }
+    m.mx.update(0.01);
+    scene.add(m.g);
+    podS.items.push({ m, i, el: null });
+  });
+  podS.on = true; podS.rows = rows;
+  $('over').classList.add('podlive');
+}
+function podClear() {
+  if (!podS.on && !podS.items.length) return;
+  for (const it of podS.items) scene.remove(it.m.g);
+  podS.items.length = 0;
+  if (podS.bg) scene.remove(podS.bg);
+  for (const o of podS.hid) o.visible = true;
+  podS.hid.length = 0; podS.on = false;
+  const ov = $('over'); if (ov) ov.classList.remove('podlive');
+}
+const _podV = new THREE.Vector3();
+function podFrame(dt) {
+  if (!podS.on) return;
+  const W = innerWidth, H = innerHeight;
+  camera.position.set(0, 1.7, 9); camera.lookAt(0, 1.1, 0); camera.updateMatrixWorld(true);
+  // backdrop far behind everything, filling the view
+  podS.bg.position.copy(camera.position); podS.bg.quaternion.copy(camera.quaternion); podS.bg.translateZ(-60); podS.bg.scale.set(300, 300, 1);
+  for (const it of podS.items) {
+    it.m.mx.update(dt);
+    const slot = document.querySelector('#podium3 .pd.p' + (it.i + 1));
+    const blk = slot && slot.querySelector('.blk');
+    if (!blk) { it.m.g.visible = false; continue; }
+    it.m.g.visible = true;
+    const r = blk.getBoundingClientRect();
+    const sx = r.left + r.width / 2, sy = r.top + 1;
+    _podV.set((sx / W) * 2 - 1, -(sy / H) * 2 + 1, 0.5).unproject(camera);
+    const dir = _podV.sub(camera.position).normalize();
+    const dist = 9;
+    const pos = camera.position.clone().addScaledVector(dir, dist);
+    // screen pixels per world unit at that distance
+    const ppu = H / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const want = (it.i === 0 ? 80 : 66) * (H < 430 ? 0.86 : 1);
+    if (!it.m.h) { const bb = new THREE.Box3().setFromObject(it.m.g, true); it.m.h = Math.max(0.05, (bb.max.y - bb.min.y) / it.m.g.scale.y); it.m.foot = (bb.min.y - it.m.g.position.y) / it.m.g.scale.y; }
+    const sc = want / (it.m.h * ppu);
+    it.m.g.scale.setScalar(sc);
+    it.m.g.position.copy(pos); it.m.g.position.y -= (it.m.foot || 0) * sc;
+    it.m.g.rotation.y = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
+  }
+}
+let _podLast = 0; function dt0() { const n = performance.now(); const d = _podLast ? (n - _podLast) / 1000 : 0.016; _podLast = n; return d; }
 function podiumResults(rows, deltas) {
   const board = $('overboard'); if (!board) return;
   kcUi();
@@ -5561,6 +5633,7 @@ function podiumResults(rows, deltas) {
   const pod = '<div id="podium3">' + order.map((i) => { const f = top[i]; const nm = f.isPlayer ? displayName() : f.name; return `<div class="pd p${i + 1}${f.isPlayer ? ' me' : ''}"><span class="pn">${nm}</span>${portraitImg(f.charId)}<div class="blk">${i + 1}</div></div>`; }).join('') + '</div>';
   board.innerHTML = pod + board.innerHTML;
   $('restart').textContent = 'REMATCH'; $('overmenu').textContent = 'MENU';
+  podS.pending = rows;
 }
 function endArena() {
   if (arenaEnded || arenaSimulating) return;
@@ -5620,7 +5693,7 @@ function endArena() {
     return `<div class="ar${f.isPlayer ? ' me' : ''}"><span class="pl">${i + 1}</span>${emblemHtml(sr)}<span class="nm${gold}">${nm}</span><span class="fr">${f.kills}</span><span class="dth">${f.deaths || 0}</span><span class="srd${delta < 0 ? ' neg' : ''}">${ds}</span><span class="srv">${sr}</span></div>`;
   }).join('');
   podiumResults(rows, deltas);
-  if (!(state.mode === 'arena' && kcStart())) setTimeout(() => { if (!kc.on) $('over').classList.remove('hidden'); }, 600);
+  if (!(state.mode === 'arena' && kcStart())) setTimeout(() => { if (!kc.on) { $('over').classList.remove('hidden'); if (podS.pending) { podStage(podS.pending); podS.pending = null; } } }, 600);
 }
 
 function tickArena(dt) {
@@ -6081,6 +6154,8 @@ function renderAch() {
 }
 window.__viewer = viewer;
 function goMenu() {
+  $('restart').textContent = 'RETRY'; $('overmenu').textContent = 'MAIN MENU';
+  podClear(); podS.pending = null;
   if (VB && VB.active) VB.stop();
   clearArena();
   const ot = $('overtitle'); if (ot) ot.textContent = 'GAME OVER';
@@ -6303,6 +6378,7 @@ function frame(now) {
   if (player) update(dt);
   tickMap(state.phase === 'pause' ? 0 : dt, now / 1000, camera);
   if (curScreen === 'armory') renderViewer(dt);
+  if (podS.on) podFrame(Math.min(0.05, dt0()));
   if (kc.on) kcFrame(Math.min(0.05, (performance.now() - (kc.rt0 || performance.now())) / 1000)); kc.rt0 = performance.now();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
